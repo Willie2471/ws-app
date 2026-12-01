@@ -54,7 +54,10 @@ retired duplicate of Quick Add and was not moved.
 save open jobs to Drive in the old app first, then use "Open from Drive" here; re-enter the shared key in ⚙ Settings only if your script uses one.
 It still opens the estimator at its old address (⚙ Settings → estimator URL) until the Landscape Estimator is moved.
 
-Next in suggested order: Landscape Estimator → Mowing Estimator.
+**Done: Landscape Estimator** (`tools/estimator.html`; SuiteDash avatar/back link removed). It keeps only settings on the phone (Apps Script URL, shared key, PM emails),
+so nothing needs saving first; re-enter the shared key in its settings only if your script uses one. Its Change Order and Pamphlet links still open their own pages.
+
+Next in suggested order: Mowing Estimator.
 (Time Tracker is a tab inside Brainstorm Room; move Brainstorm Room last, admin only.)
 
 ## Navigation (phone-style)

@@ -92,6 +92,7 @@ function go(route) {
   const r = name === "tool" ? "tool/" + arg : name;
   for (const [k, id] of Object.entries(pages)) $(id).hidden = k !== name;
   $("app").dataset.page = name;
+  document.querySelector('meta[name="theme-color"]').content = name === "home" ? "#F3F6F1" : "#21A348";   // phone status bar: blends into Home, green over the green bar
   if (name === "home") { depth = 0; ensureHome(); }
   else { let n = history.state && history.state.n; if (n == null) n = depth + 1; depth = n; }
   if (name !== "tool") setFrame($("toolFrame"), "about:blank");

@@ -1,0 +1,2246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Landscaping Cost Estimator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    /* BASE STYLES */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; overflow: auto; -webkit-overflow-scrolling: touch; }
+    body { font-family: 'Space Mono', 'Courier New', monospace; background: #ffffff; padding: 0; color: #2c3e50; margin: 0; }
+    .container { max-width: none; width: 100%; margin: 0; background: #ffffff; border-radius: 0; border: none; box-shadow: none; }
+    .header { position: sticky; top: 0; z-index: 20; background: linear-gradient(90deg, #2ecc71 0%, #27ae60 100%); padding: 20px 100px 20px 24px; border-bottom: 1px solid #27ae60; color: #ffffff; }
+    .header h1 { font-size: 24px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px; color: #ffffff; }
+    .header p { opacity: 0.95; font-size: 12px; letter-spacing: 0.3px; color: #ffffff; }
+    .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #e0e0e0; }
+    .left-panel { background: #ffffff; padding: 24px; }
+    .right-panel { background: #ffffff; padding: 24px; }
+    .section { margin-bottom: 32px; }
+    .section h2 { font-size: 18px; font-weight: 700; margin-bottom: 20px; color: #27ae60; text-transform: uppercase; letter-spacing: 1px; }
+    input, select, textarea { width: 100%; padding: 12px 16px; margin-bottom: 12px; background: #ffffff; border: 2px solid #e0e0e0; border-radius: 8px; color: #2c3e50; font-size: 14px; font-family: inherit; outline: none; transition: border-color 0.2s; }
+    input:focus, select:focus, textarea:focus { border-color: #27ae60; }
+    input::placeholder, textarea::placeholder { color: #95a5a6; opacity: 0.8; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { display: block; margin-bottom: 8px; font-size: 13px; opacity: 0.9; color: #2c3e50; }
+    .checkbox-label { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 8px; cursor: pointer; border: 2px solid #e0e0e0; transition: all 0.2s; background: #ffffff; }
+    .checkbox-label.active { background: #e8f5e9; border-color: #27ae60; }
+    .info-box { background: #f8f9fa; border: 2px solid #e0e0e0; border-radius: 8px; padding: 20px; margin-bottom: 24px; }
+    .info-box h3 { font-size: 14px; font-weight: 700; margin-bottom: 16px; color: #27ae60; text-transform: uppercase; letter-spacing: 1px; }
+    .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: #2c3e50; }
+    .info-row span:first-child { opacity: 0.7; }
+    .info-row span:last-child { font-weight: 600; }
+    .divider { border-top: 2px solid #e0e0e0; margin: 12px 0; padding-top: 12px; }
+    .price-box { border-radius: 8px; padding: 24px; margin-bottom: 24px; border: 2px solid; }
+    .price-box.success { background: #e8f5e9; border-color: #27ae60; }
+    .price-box.warning { background: #fff3e0; border-color: #f39c12; }
+    .price-box h3 { font-size: 14px; font-weight: 700; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 1px; }
+    .big-price { font-size: 28px; font-weight: 700; margin-bottom: 12px; }
+    .price-box.success .big-price, .price-box.success h3 { color: #27ae60; }
+    .price-box.warning .big-price, .price-box.warning h3 { color: #f39c12; }
+    .status-badge { font-size: 12px; opacity: 0.9; padding: 12px; background: rgba(255,255,255,0.8); border-radius: 6px; margin-bottom: 12px; color: #2c3e50; }
+    button { width: 100%; padding: 16px; background: linear-gradient(90deg, #27ae60 0%, #2ecc71 100%); border: none; border-radius: 8px; color: #ffffff; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; font-family: inherit; transition: all 0.2s; box-shadow: 0 2px 8px rgba(39,174,96,0.3); }
+    button:hover { background: linear-gradient(90deg, #2ecc71 0%, #27ae60 100%); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(39,174,96,0.4); }
+    .footer { background: #f8f9fa; padding: 16px 32px; border-top: 1px solid #e0e0e0; text-align: center; font-size: 12px; opacity: 0.7; color: #7f8c8d; }
+    @media (max-width: 968px) { .main-grid { grid-template-columns: 1fr; } }
+    input[type="range"] { -webkit-appearance: none; appearance: none; outline: none; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #27ae60; cursor: pointer; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); transition: all 0.2s ease; }
+    input[type="range"]::-webkit-slider-thumb:hover { background: #2ecc71; transform: scale(1.1); }
+    input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #27ae60; cursor: pointer; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+    .notes-section { background: #f0f8ff; border: 2px solid #3498db; border-radius: 8px; padding: 16px; margin-top: 12px; }
+    .notes-section textarea { min-height: 60px; resize: vertical; margin-bottom: 8px; border-color: #b0d4f1; font-size: 13px; }
+    .notes-section textarea:focus { border-color: #3498db; }
+    .send-to-breakdown-btn { background: linear-gradient(90deg, #e67e22 0%, #d35400 100%); box-shadow: 0 2px 8px rgba(230,126,34,0.3); margin-top: 8px; }
+    .send-to-breakdown-btn:hover { background: linear-gradient(90deg, #d35400 0%, #e67e22 100%); }
+    /* Portal avatar / back link (top right, like the home screen) */
+    .avatar-link { position:absolute; top:50%; right:20px; transform:translateY(-50%); display:block; text-decoration:none; line-height:0; z-index:3; }
+    .avatar-link .avatar-label { display:none; }
+    .avatar-link img, .avatar-link svg { width:56px; height:56px; border-radius:50%; object-fit:cover; border:2px solid #ffffff; background:#ffffff; box-shadow:0 2px 8px rgba(0,0,0,0.25); display:block; }
+    .avatar-link:hover { opacity:0.85; }
+    .header-inner { display:flex; align-items:center; gap:16px; justify-content:center; }
+    .header-inner img.hdr-logo { height:64px; width:auto; filter:drop-shadow(0 2px 8px rgba(0,0,0,0.2)); }
+    @media (max-width: 900px) {
+      .header { padding: 12px 72px 14px 14px; }
+      .avatar-link { top:12px; right:12px; transform:none; }
+      .avatar-link img, .avatar-link svg { width:46px; height:46px; }
+      .header-inner { gap:12px; justify-content:flex-start; }
+      .header-inner img.hdr-logo { height:48px; }
+      .header h1 { font-size: 17px !important; letter-spacing: 0 !important; line-height:1.2; }
+      .header p { font-size: 11px !important; }
+    }
+    /* Modal */
+    .modal-overlay { position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.55);z-index:1000;display:flex;align-items:center;justify-content:center; }
+    .modal-box { background:white;border-radius:12px;padding:24px;max-width:620px;width:92%;max-height:80vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,0.25); }
+    .modal-box h3 { font-size:18px;font-weight:700;margin-bottom:16px;color:#2c3e50; }
+    .project-row { display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:2px solid #e0e0e0;border-radius:8px;margin-bottom:8px;cursor:pointer;transition:all 0.15s; }
+    .project-row:hover { border-color:#27ae60;background:#f0fff4; }
+    .proj-name { font-weight:700;font-size:14px;color:#2c3e50; }
+    .proj-addr { font-size:12px;color:#7f8c8d;margin-top:2px; }
+    .proj-date { font-size:11px;color:#95a5a6;white-space:nowrap;margin-left:12px; }
+    .drive-status { font-size:11px;padding:3px 8px;border-radius:12px;font-weight:600; }
+    .drive-status.ok { background:rgba(46,204,113,0.2);color:#27ae60; }
+    .drive-status.err { background:rgba(231,76,60,0.2);color:#e74c3c; }
+    .drive-status.loading { background:rgba(52,152,219,0.2);color:#3498db; }
+    #toast { position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#27ae60;color:white;padding:12px 24px;border-radius:8px;font-weight:700;font-size:14px;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,0.2);display:none; }
+    #custSummary { display:none; position:fixed; inset:0; z-index:1500; background:#fff; overflow:auto; -webkit-overflow-scrolling:touch; }
+    #custSummary .cs-bar { position:sticky; top:0; background:linear-gradient(90deg,#2ecc71,#27ae60); padding:10px 14px; display:flex; gap:10px; align-items:center; z-index:2; }
+    #custSummary .cs-bar button { width:auto; padding:10px 16px; font-size:13px; letter-spacing:0; text-transform:none; background:#fff; color:#27ae60; box-shadow:none; }
+    #custSummary .cs-bar span { color:#fff; font-weight:700; flex:1; }
+    #custBody { max-width:820px; margin:0 auto; padding:20px; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; font-size:14px; line-height:1.4; }
+    #custBody h1 { font-size:22px; } #custBody h2 { font-size:13px; letter-spacing:1px; text-transform:uppercase; color:#27ae60; margin:20px 0 8px; }
+    #custBody table { width:100%; border-collapse:collapse; margin:6px 0; }
+    #custBody th, #custBody td { border-bottom:1px solid #e0e0e0; padding:6px 4px; text-align:left; vertical-align:top; }
+    #custBody th { font-size:12px; color:#7f8c8d; text-transform:uppercase; }
+    .cs-photos { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .cs-photos .pg { break-inside:avoid; } .cs-photos img { width:100%; border-radius:6px; border:1px solid #e0e0e0; display:block; }
+    .cs-foot { margin-top:24px; padding-top:10px; border-top:2px solid #27ae60; font-size:12px; color:#7f8c8d; text-align:center; }
+    /* ACTUAL COSTS PAGE (full screen, same pattern as the Customer Summary) */
+    #actualPage { display:none; position:fixed; inset:0; z-index:1500; background:#fff; overflow:auto; -webkit-overflow-scrolling:touch; }
+    #actualPage .cs-bar { position:sticky; top:0; background:linear-gradient(90deg,#9b59b6,#8e44ad); padding:10px 14px; display:flex; gap:10px; align-items:center; z-index:2; }
+    #actualPage .cs-bar button { width:auto; padding:10px 16px; font-size:13px; letter-spacing:0; text-transform:none; background:#fff; color:#8e44ad; box-shadow:none; }
+    #actualPage .cs-bar span { color:#fff; font-weight:700; flex:1; }
+    .act-wrap { max-width:860px; margin:0 auto; padding:16px; }
+    .act-proj { font-size:13px; color:#7f8c8d; margin-bottom:12px; }
+    .act-proj b { color:#2c3e50; }
+    .act-card { background:#f8f9fa; border:2px solid #e0e0e0; border-radius:8px; padding:16px; margin-bottom:16px; }
+    .act-card h3 { font-size:16px; margin:0 0 12px; color:#2c3e50; }
+    .act-hint { font-size:12px; color:#7f8c8d; margin-bottom:8px; }
+    .act-bh { font-size:12px; font-weight:700; color:#8e44ad; text-transform:uppercase; letter-spacing:.5px; margin:16px 0 4px; padding-bottom:4px; border-bottom:2px solid #e0e0e0; }
+    .act-row { display:grid; grid-template-columns:minmax(0,1fr) 84px 118px 84px; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid #eee; }
+    .act-row input { margin-bottom:0; padding:9px 10px; text-align:right; }
+    .act-head { font-size:11px; font-weight:700; color:#7f8c8d; text-transform:uppercase; border-bottom:2px solid #e0e0e0; padding-bottom:4px; }
+    .act-lbl { font-size:13px; font-weight:600; color:#2c3e50; overflow-wrap:anywhere; }
+    .act-lbl small { display:block; font-size:11px; font-weight:400; color:#7f8c8d; margin-top:2px; }
+    .act-bud { font-size:12px; text-align:right; color:#2c3e50; }
+    .act-var { font-size:12px; font-weight:700; text-align:right; }
+    .act-extra .act-lbl { font-weight:400; color:#7f8c8d; }
+    .act-sub { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0; }
+    .act-sub label { font-size:11px; margin-bottom:4px; }
+    .act-sub input { margin-bottom:0; background:#eef1f5; font-weight:700; }
+    .act-go { width:100%; padding:16px; background:linear-gradient(90deg,#27ae60,#229954); color:#fff; border:none; border-radius:8px; font-weight:700; font-size:15px; cursor:pointer; margin-bottom:24px; }
+    .act-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
+    .act-tools button { width:auto; padding:10px 14px; font-size:13px; letter-spacing:0; text-transform:none; background:linear-gradient(90deg,#3498db,#2980b9); }
+    .act-tools button.sec { background:#fff; color:#8e44ad; border:2px solid #8e44ad; box-shadow:none; }
+    .act-tools button.drv { background:linear-gradient(90deg,#27ae60,#229954); }
+    #actMsg { font-size:12px; color:#27ae60; flex:1 1 100%; }
+    #actBody { font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; font-size:14px; line-height:1.4; }
+    #actBody h1 { font-size:22px; } #actBody h2 { font-size:13px; letter-spacing:1px; text-transform:uppercase; color:#27ae60; margin:20px 0 8px; }
+    #actBody table { width:100%; border-collapse:collapse; margin:6px 0; }
+    #actBody th, #actBody td { border-bottom:1px solid #e0e0e0; padding:6px 4px; text-align:left; vertical-align:top; }
+    #actBody th { font-size:12px; color:#7f8c8d; text-transform:uppercase; }
+    #actBody ul { margin:4px 0 0 18px; padding:0; } #actBody li { margin-bottom:5px; }
+    @media (max-width:640px) {
+      .act-row { grid-template-columns:1fr 1fr; } .act-row .act-lbl { grid-column:1 / 3; }
+      .act-head { display:none; } .act-sub { grid-template-columns:1fr; }
+    }
+    @media print {
+      body.pa .container, body.pa #toast, body.pa .modal-overlay { display:none !important; }
+      body.pa #actualPage { display:block !important; position:static !important; overflow:visible !important; }
+      body.pa #actEntry { display:none !important; }
+      body.pa .act-sec, body.pa #actBody tr { break-inside:avoid; page-break-inside:avoid; }
+      body.pa .act-sec[data-pagebreak] { break-before:page; page-break-before:always; }
+      body.pc .container, body.pc #toast, body.pc .modal-overlay { display:none !important; }
+      body.pc #custSummary { display:block !important; position:static !important; overflow:visible !important; }
+      .no-print { display:none !important; }
+      @page { size: letter; margin: 0.5in; }
+      .left-panel { display: none !important; }
+      .main-grid { grid-template-columns: 1fr !important; display: block !important; }
+      button { display: none !important; }
+      .footer { display: none !important; }
+      body { background: white !important; font-size: 11pt; line-height: 1.4; color: #000000 !important; }
+      * { max-height: none !important; overflow: visible !important; color: #000000 !important; }
+      .container { max-width: 100% !important; padding: 0 !important; margin: 0 !important; width: 100% !important; }
+      .right-panel { max-height: none !important; overflow: visible !important; height: auto !important; display: block !important; }
+      div { overflow: visible !important; height: auto !important; max-height: none !important; }
+      #summaryContent { display: block !important; overflow: visible !important; height: auto !important; }
+    }
+  </style>
+</head>
+<body>
+<div id="toast"></div>
+<div class="container">
+  <div class="header">
+    <!-- SuiteDash back/avatar link removed: the app's Home avatar and back arrow replace it -->
+    <div class="header-inner">
+      <img class="hdr-logo" src="https://static.wixstatic.com/media/99a075_f0b64d954a90417ba2ac87c06f85804a~mv2.png" alt="WS Lawn Care Services">
+      <div><h1 style="margin-bottom:4px;">Landscaping Cost Estimator</h1><p style="margin:0;">Professional project estimation &amp; job costing</p></div>
+    </div>
+  </div>
+  <div class="main-grid">
+    <div class="left-panel">
+      <div class="section">
+        <h2>📋 Project Details</h2>
+        <input type="text" id="projectName" placeholder="Project Name">
+        <input type="text" id="propertyAddress" placeholder="Property Address">
+        <input type="text" id="projectType" placeholder="Project Type">
+        <label class="checkbox-label" id="coLabel" style="margin-top:4px;"><input type="checkbox" id="changeOrder" onchange="toggleChangeOrder()"><span><b>🔄 Change Order Request</b> — customer is amending an estimate</span></label>
+        <textarea id="changeOrderNote" style="display:none;margin-top:8px;min-height:60px;" placeholder="What changed? e.g. Customer upgraded from Pine Bark mulch to 3&quot; Brown River Rock" oninput="calculate()"></textarea>
+        <input type="number" inputmode="decimal" step="0.01" id="changeOrderOld" style="display:none;margin-top:8px;" placeholder="Previous estimate total ($) — what the customer was originally quoted">
+      </div>
+      <div class="section">
+        <h2>📦 Material Selection</h2>
+        <select id="materialCategory">
+          <option value="mulch">Mulch</option>
+          <option value="rock">Decorative Rock</option>
+          <option value="dirt">Dirt/Soil</option>
+          <option value="sod">Sod</option>
+          <option value="none">None (Skip Material)</option>
+        </select>
+        <select id="materialType"></select>
+        <div id="materialCostDisplay" style="background:linear-gradient(135deg,#27ae60 0%,#229954 100%);padding:16px;border-radius:8px;margin-top:12px;display:none;">
+          <div style="color:rgba(255,255,255,0.9);font-size:11px;font-weight:600;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">Material Cost</div>
+          <div id="materialCostAmount" style="color:white;font-size:28px;font-weight:700;margin-bottom:4px;">$0.00</div>
+          <div id="materialCostDetails" style="color:rgba(255,255,255,0.85);font-size:12px;"></div>
+        </div>
+        <div class="notes-section" style="margin-top:12px;">
+          <div style="font-size:12px;font-weight:700;color:#3498db;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">📝 Material Notes</div>
+          <input type="text" id="materialAreaLabel" placeholder="Area label (e.g. Side of Pool, Back of Shed, Front Beds)" style="margin-bottom:8px;border-color:#b0d4f1;font-size:13px;">
+        </div>
+        <button class="send-to-breakdown-btn" onclick="sendMaterialToBreakdown()">➕ Add to Cost Breakdown</button>
+        <div style="font-size:11px;color:#7f8c8d;margin-top:6px;text-align:center;">Add this material to the estimate, then select another material type above</div>
+      </div>
+      <div class="section"><h2>📐 Dimensions</h2><div id="dimensionsContainer"></div></div>
+      <div class="section">
+        <h2>🧱 Additional Materials & Add-ons</h2>
+        <div style="border:2px solid #27ae60;border-radius:8px;padding:16px;background:#f8fdf9;">
+          <div style="font-size:12px;font-weight:700;color:#27ae60;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;">📦 Additional Materials <span style="font-weight:400;text-transform:none;opacity:0.8;">(10% markup applied)</span></div>
+          <div id="additionalMaterialsContainer"></div>
+          <button onclick="addMaterialRow()" style="width:100%;padding:10px;background:#27ae60;color:white;border:none;border-radius:6px;cursor:pointer;margin-top:8px;">➕ Add Material Row</button>
+          <div style="margin-top:18px;padding-top:16px;border-top:2px dashed #b7dfc5;">
+            <div style="font-size:12px;font-weight:700;color:#27ae60;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;">➕ Add-ons</div>
+            <label class="checkbox-label" id="geoTextileLabel"><input type="checkbox" id="includeGeoTextile"><span>Geo-Textile Weed Fabric ($1.20/ft)</span></label>
+            <input type="number" id="geoTextileLinearFt" placeholder="Linear feet" style="display:none;">
+            <label class="checkbox-label" id="edgingLabel"><input type="checkbox" id="includeEdging"><span>Composite Edging ($1.98/ft)</span></label>
+            <input type="number" id="edgingLinearFt" placeholder="Linear feet" style="display:none;">
+          </div>
+        </div>
+      </div>
+      <div class="section">
+        <h2>🚜 Equipment Rental</h2>
+        <p style="font-size:13px;color:#7f8c8d;margin-bottom:12px;">Select equipment for this project</p>
+        <div id="equipmentRentalList"></div>
+        <button onclick="addEquipmentRental()" style="width:100%;padding:12px;background:#3498db;color:white;border:none;border-radius:6px;cursor:pointer;font-weight:600;margin-top:8px;">➕ Add Equipment</button>
+      </div>
+      <div class="section">
+        <h2>🔧 Additional Equipment</h2>
+        <div id="equipmentContainer"></div>
+        <button onclick="addEquipmentRow()" style="width:100%;padding:10px;background:#27ae60;color:white;border:none;border-radius:6px;cursor:pointer;margin-top:8px;">➕ Add Equipment Row</button>
+      </div>
+      <div class="section">
+        <h2>💵 Labor & Additional Costs</h2>
+        <div class="grid-2">
+          <div><label>Labor Hours</label><input type="number" id="laborHours" placeholder="0"></div>
+          <div><label>Rate ($/hr)</label><input type="number" id="laborRate" value="158"></div>
+        </div>
+        <div class="grid-2">
+          <div><label>Delivery Fee</label><input type="number" id="deliveryFee" placeholder="0"></div>
+          <div><label>Haul Away</label><input type="number" id="haulAway" placeholder="0"></div>
+        </div>
+        <div><label>Markup (%)</label><input type="number" id="markupPercent" value="0"></div>
+        <div style="margin-top:24px;padding-top:24px;border-top:2px solid #e0e0e0;">
+          <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <span style="font-weight:700;color:#27ae60;">🎯 Target Profit Margin</span>
+            <span id="profitMarginDisplay" style="font-size:20px;font-weight:700;color:#27ae60;">40%</span>
+          </label>
+          <input type="range" id="profitMarginSlider" min="0" max="100" value="40" step="1" style="width:100%;height:8px;border-radius:4px;background:linear-gradient(90deg,#e74c3c 0%,#f39c12 25%,#27ae60 40%,#2ecc71 100%);cursor:pointer;-webkit-appearance:none;appearance:none;">
+          <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:#7f8c8d;"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+          <div style="margin-top:12px;padding:12px;background:#e8f5e9;border-radius:6px;font-size:12px;color:#2c3e50;">💡 <strong>Tip:</strong> 40% is your target. The calculation automatically accounts for 3% CC fees.</div>
+        </div>
+      </div>
+      <div class="section">
+        <h2>📋 Project Notes</h2>
+        <div style="background:#fff9e6;border:2px solid #f39c12;border-radius:8px;padding:16px;">
+          <div style="font-size:12px;color:#7f8c8d;margin-bottom:12px;line-height:1.5;">Use this section to capture important project details for your records and order planning.</div>
+          <div style="margin-bottom:12px;"><label style="font-weight:700;color:#e67e22;font-size:13px;">📦 Order Notes</label><textarea id="orderNotes" placeholder="e.g. Order 5 cu yds brown mulch, 3 pallets Floratam sod (400 sq ft/pallet), delivery by Tuesday..."></textarea></div>
+          <div style="margin-bottom:12px;"><label style="font-weight:700;color:#3498db;font-size:13px;">🚜 Equipment Notes</label><textarea id="equipmentNotes" placeholder="e.g. Rent mini skid steer full day, need sod cutter 4 hours, call Sun Belt at 7am day before..."></textarea></div>
+          <div><label style="font-weight:700;color:#27ae60;font-size:13px;">📐 Measurements & Site Notes</label><textarea id="siteNotes" placeholder="e.g. Back beds are 3 areas: 15x8, 20x6, 12x5. Gate is 36 inches wide. Park trailer on street..."></textarea></div>
+          <div style="margin-top:16px;padding-top:16px;border-top:2px dashed #f0c674;">
+            <label style="font-weight:700;color:#8e44ad;font-size:13px;">✉️ Send Order Details to Project Manager</label>
+            <input type="email" multiple id="pmEmail" placeholder="Email(s), separate multiple with commas" style="margin-bottom:8px;border-color:#d5b8e6;font-size:13px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button onclick="emailProjectManager('gmail')" style="padding:12px;background:linear-gradient(90deg,#8e44ad 0%,#9b59b6 100%);font-size:12px;letter-spacing:0;text-transform:none;">✉️ Email via Gmail</button>
+              <button onclick="emailProjectManager('mailto')" style="padding:12px;background:#7f8c8d;font-size:12px;letter-spacing:0;text-transform:none;box-shadow:none;">📧 Default Mail App</button>
+            </div>
+            <div style="font-size:11px;color:#7f8c8d;margin-top:8px;line-height:1.5;">Opens a ready-to-send email with the material order totals, area breakdown, equipment and all three notes. Prices are left out. Separate multiple addresses with commas. Emails are remembered on this device.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-panel">
+      <!-- PROJECT MANAGEMENT — DRIVE -->
+      <div style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);padding:16px;border-radius:8px;margin-bottom:24px;color:white;">
+        <h3 style="margin:0 0 10px 0;font-size:16px;display:flex;align-items:center;gap:8px;">
+          ☁️ Project Management
+          <span id="driveStatusBadge" class="drive-status loading" style="margin-left:auto;">Connecting...</span>
+        </h3>
+        <!-- Collapsible URL config — hidden once connected -->
+        <div id="urlConfigPanel" style="margin-bottom:10px;">
+          <div style="font-size:11px;opacity:0.85;margin-bottom:5px;">Apps Script Web App URL (one-time setup):</div>
+          <input type="text" id="appsScriptUrl" placeholder="Paste your deployed Web App URL here..." style="font-size:12px;padding:8px;margin-bottom:5px;border-color:#9b8ec4;background:rgba(255,255,255,0.15);color:white;">
+          <div style="font-size:11px;opacity:0.85;margin:6px 0 5px;">Shared key (only if you set SHARED_KEY in the script; otherwise leave blank):</div>
+          <input type="password" id="sharedKeyInput" placeholder="Optional shared key" style="font-size:12px;padding:8px;margin-bottom:5px;border-color:#9b8ec4;background:rgba(255,255,255,0.15);color:white;">
+          <button onclick="saveScriptUrl()" style="padding:8px;font-size:12px;background:rgba(255,255,255,0.2);color:white;border:1px solid rgba(255,255,255,0.5);border-radius:6px;width:100%;letter-spacing:0;">💾 Save URL & Connect</button>
+        </div>
+        <!-- Shown only when connected — small gear link to re-open URL config -->
+        <div id="urlConfigToggle" style="display:none;margin-bottom:10px;text-align:right;">
+          <span onclick="toggleUrlConfig()" style="font-size:11px;opacity:0.7;cursor:pointer;text-decoration:underline;text-underline-offset:2px;">⚙ Change connection URL</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+          <button onclick="saveProject()" style="padding:10px;background:white;color:#667eea;border:none;border-radius:6px;font-weight:600;cursor:pointer;font-size:13px;letter-spacing:0;text-transform:none;">💾 Save to Drive</button>
+          <button onclick="openLoadModal()" style="padding:10px;background:rgba(255,255,255,0.2);color:white;border:2px solid white;border-radius:6px;font-weight:600;cursor:pointer;font-size:13px;letter-spacing:0;text-transform:none;">📂 Load Project</button>
+        </div>
+        <button onclick="openSurveyModal()" style="width:100%;padding:10px;margin-bottom:8px;background:linear-gradient(90deg,#f39c12 0%,#e67e22 100%);color:white;border:none;border-radius:6px;font-weight:700;cursor:pointer;font-size:13px;letter-spacing:0;text-transform:none;">📥 Import Site Survey (from Field Survey app)</button>
+        <div id="surveyLinkBox" style="display:none;font-size:11px;background:rgba(255,255,255,0.18);border-radius:6px;padding:8px;margin-bottom:8px;line-height:1.5;"></div>
+        <button onclick="newEstimate()" style="width:100%;padding:10px;background:linear-gradient(90deg,#e74c3c 0%,#c0392b 100%);color:white;border:none;border-radius:6px;font-weight:600;cursor:pointer;font-size:13px;letter-spacing:0;text-transform:none;">🆕 New Estimate (Clear All)</button>
+        <div style="font-size:11px;margin-top:10px;opacity:0.9;line-height:1.5;">💡 Projects saved to shared Google Drive — any staff member can load, update, and save.</div>
+      </div>
+
+      <h2>📊 Estimate Summary</h2>
+      <div id="summaryContent"></div>
+
+      <div style="margin-top:32px;padding-top:32px;border-top:3px solid #e0e0e0;">
+        <button id="toggleActualCosts" onclick="openActualPage()" style="width:100%;padding:16px;background:linear-gradient(90deg,#9b59b6 0%,#8e44ad 100%);color:white;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;margin-bottom:16px;">📈 Track Actual Costs (Budget vs Actual)</button>
+      </div>
+    </div>
+  </div>
+  <div class="footer">Professional landscaping estimator • Projects saved to Google Drive • WS Lawn Care Services LLC</div>
+</div>
+
+<!-- Load Modal -->
+<div id="loadModal" class="modal-overlay" style="display:none;" onclick="closeModalOnOverlay(event)">
+  <div class="modal-box">
+    <h3>📂 Load Project from Drive</h3>
+    <div id="modalStatus" style="font-size:13px;color:#7f8c8d;margin-bottom:12px;"></div>
+    <div id="projectListContainer"></div>
+    <div style="margin-top:16px;text-align:right;">
+      <button onclick="closeLoadModal()" style="width:auto;padding:10px 20px;background:#7f8c8d;font-size:13px;letter-spacing:0;text-transform:none;">✕ Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="custSummary">
+  <div class="cs-bar no-print">
+    <button onclick="closeCustomerSummary()">‹ Back to estimate</button>
+    <span>Customer Summary</span>
+    <button onclick="buildCustomerSummary()">↻ Refresh</button>
+    <button onclick="printCustomerSummary()">🖨️ Print / Save as PDF</button>
+  </div>
+  <div id="custBody"></div>
+</div>
+
+<div id="actualPage">
+  <div class="cs-bar no-print">
+    <button type="button" onclick="closeActualPage()">&lsaquo; Back to estimate</button>
+    <span id="actTitle">Actual Costs</span>
+  </div>
+  <div id="actEntry" class="act-wrap">
+    <div class="act-proj" id="actProj"></div>
+    <div class="act-card">
+      <h3>&#128176; Enter Actual Costs</h3>
+      <div class="act-hint">Each line comes from this estimate. Type what you actually spent on it. Leave a line blank if it did not apply.</div>
+      <div id="actLines"></div>
+    </div>
+    <div class="act-card">
+      <h3>&#129518; Labor &amp; Totals</h3>
+      <label style="font-size:13px;font-weight:600;">Labor (Actual)</label>
+      <input type="number" id="actualLabor" placeholder="0.00" style="margin-bottom:4px;" oninput="updateActualComparison()">
+      <div class="act-hint" id="actLaborBud"></div>
+      <div class="act-sub">
+        <div><label>Materials total</label><input type="number" id="actualMaterials" placeholder="0.00" readonly></div>
+        <div><label>Equipment total</label><input type="number" id="actualEquipment" placeholder="0.00" readonly></div>
+        <div><label>Other total</label><input type="number" id="actualOther" placeholder="0.00" readonly></div>
+      </div>
+      <div style="padding-top:14px;border-top:2px solid #e0e0e0;">
+        <label style="font-size:13px;font-weight:600;color:#27ae60;">&#128181; Total Price Charged to Customer</label>
+        <input type="number" id="totalPriceCharged" placeholder="0.00" style="padding:12px;border-color:#27ae60;font-weight:600;font-size:16px;margin-bottom:4px;" oninput="updateActualComparison()">
+        <div class="act-hint">Enter the final amount the customer paid</div>
+      </div>
+    </div>
+    <div style="background:#e8f5e9;border:2px solid #27ae60;border-radius:8px;padding:20px;margin-bottom:16px;">
+            <h3 style="margin:0 0 16px 0;color:#27ae60;font-size:16px;">⏱️ Time Tracking & Efficiency</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+              <div><label style="display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:#2c3e50;">Budget Hours</label><input type="number" id="budgetHours" placeholder="0" step="0.5" style="width:100%;padding:8px;border:2px solid #27ae60;border-radius:6px;font-family:inherit;text-align:center;font-weight:600;" oninput="updateTimeTracking()" readonly><div style="font-size:10px;color:#7f8c8d;margin-top:4px;text-align:center;">From estimate</div></div>
+              <div><label style="display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:#2c3e50;">Actual Hours</label><input type="number" id="actualHours" placeholder="0" step="0.5" style="width:100%;padding:8px;border:2px solid #3498db;border-radius:6px;font-family:inherit;text-align:center;font-weight:600;" oninput="updateTimeTracking()"><div style="font-size:10px;color:#7f8c8d;margin-top:4px;text-align:center;">Hours worked</div></div>
+            </div>
+            <div id="timeTrackingDisplay" style="display:none;"></div>
+          </div>
+          <div style="background:#fff9e6;border:2px solid #f39c12;border-radius:8px;padding:20px;margin-bottom:16px;">
+            <h3 style="margin:0 0 16px 0;color:#f39c12;font-size:16px;display:flex;align-items:center;gap:8px;">📝 Project Summary Notes <span style="font-size:10px;padding:3px 8px;background:rgba(243,156,18,0.2);border-radius:12px;font-weight:normal;">Optional</span></h3>
+            <div style="margin-bottom:16px;"><label style="display:block;margin-bottom:6px;font-size:13px;font-weight:600;color:#2c3e50;">✅ What Went Well</label><textarea id="notesWentWell" placeholder="Example: Crew arrived on time, equipment worked perfectly..." style="width:100%;min-height:70px;padding:10px;border:2px solid #27ae60;border-radius:6px;font-family:inherit;font-size:13px;resize:vertical;"></textarea></div>
+            <div style="margin-bottom:16px;"><label style="display:block;margin-bottom:6px;font-size:13px;font-weight:600;color:#2c3e50;">⚠️ Challenges / Issues</label><textarea id="notesChallenges" placeholder="Example: Unexpected underground utilities, equipment breakdown..." style="width:100%;min-height:70px;padding:10px;border:2px solid #e74c3c;border-radius:6px;font-family:inherit;font-size:13px;resize:vertical;"></textarea></div>
+            <div><label style="display:block;margin-bottom:6px;font-size:13px;font-weight:600;color:#2c3e50;">🎯 Action Steps for Future Jobs</label><textarea id="notesActionSteps" placeholder="Example: Add 2 hours buffer for similar properties..." style="width:100%;min-height:70px;padding:10px;border:2px solid #3498db;border-radius:6px;font-family:inherit;font-size:13px;resize:vertical;"></textarea></div>
+          </div>
+    <div id="comparisonDisplay" style="display:none;margin-bottom:16px;"></div>
+    <button type="button" class="act-go" onclick="showActualReport()">&#128202; View Final Report</button>
+  </div>
+  <div id="actReportWrap" class="act-wrap" style="display:none;">
+    <div class="act-tools no-print">
+      <button type="button" class="sec" onclick="showActualEntry()">&lsaquo; Edit actuals</button>
+      <button type="button" onclick="printActualReport()">&#128424;&#65039; Print / Save as PDF</button>
+      <button type="button" class="drv" onclick="saveActualReportToDrive()">&#9729; Save project + report to customer folder</button>
+      <span id="actMsg"></span>
+    </div>
+    <div id="actBody"></div>
+  </div>
+</div>
+
+<div id="surveyModal" class="modal-overlay" style="display:none;" onclick="if(event.target===this)closeSurveyModal()">
+  <div class="modal-box">
+    <h3>📥 Import Site Survey</h3>
+    <div id="surveyModalStatus" style="font-size:13px;color:#7f8c8d;margin-bottom:12px;"></div>
+    <div id="surveyListContainer"></div>
+    <button onclick="closeSurveyModal()" style="margin-top:12px;background:#95a5a6;box-shadow:none;">Close</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// APPS SCRIPT URL — configured once, stored in localStorage
+// ============================================================
+var DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxD_YPo7UBIKGj5jpbP3TACQfB9eJGi5oLNsEoUN-2oLsn-Cq9ZjhJdy6RAxClMyePRNw/exec'; // built in; a URL saved on this device overrides it
+var APPS_SCRIPT_URL = localStorage.getItem('ws_apps_script_url') || DEFAULT_APPS_SCRIPT_URL;
+var SHARED_KEY = localStorage.getItem('ws_shared_key') || '';
+
+function saveScriptUrl() {
+  var url = document.getElementById('appsScriptUrl').value.trim();
+  if (!url) { alert('Please paste your Apps Script Web App URL.'); return; }
+  APPS_SCRIPT_URL = url;
+  localStorage.setItem('ws_apps_script_url', url);
+  SHARED_KEY = (document.getElementById('sharedKeyInput').value || '').trim();
+  localStorage.setItem('ws_shared_key', SHARED_KEY);
+  checkDriveConnection();
+}
+
+function checkDriveConnection() {
+  if (!APPS_SCRIPT_URL) { setBadge('Not configured', 'err'); return; }
+  setBadge('Connecting...', 'loading');
+  fetchFromDrive('list').then(r => {
+    if (r && r.success) setBadge('✓ Drive Connected', 'ok');
+    else setBadge('Connection Error', 'err');
+  }).catch(() => setBadge('Connection Error', 'err'));
+}
+
+function setBadge(text, type) {
+  var b = document.getElementById('driveStatusBadge');
+  if (!b) return;
+  b.textContent = text;
+  b.className = 'drive-status ' + type;
+  var panel = document.getElementById('urlConfigPanel');
+  var toggle = document.getElementById('urlConfigToggle');
+  if (type === 'ok') {
+    if (panel) panel.style.display = 'none';
+    if (toggle) toggle.style.display = 'block';
+  }
+}
+
+function toggleUrlConfig() {
+  var panel = document.getElementById('urlConfigPanel');
+  var toggle = document.getElementById('urlConfigToggle');
+  if (!panel || !toggle) return;
+  var opening = panel.style.display === 'none';
+  panel.style.display = opening ? 'block' : 'none';
+  toggle.innerHTML = opening
+    ? '<span onclick="toggleUrlConfig()" style="font-size:11px;opacity:0.7;cursor:pointer;text-decoration:underline;text-underline-offset:2px;">▲ Hide connection settings</span>'
+    : '<span onclick="toggleUrlConfig()" style="font-size:11px;opacity:0.7;cursor:pointer;text-decoration:underline;text-underline-offset:2px;">⚙ Change connection URL</span>';
+}
+
+function fetchFromDrive(action, params) {
+  if (!APPS_SCRIPT_URL) return Promise.reject('No URL configured');
+  var url = APPS_SCRIPT_URL + '?action=' + action + (SHARED_KEY ? '&key=' + encodeURIComponent(SHARED_KEY) : '');
+  if (params) Object.keys(params).forEach(k => url += '&' + k + '=' + encodeURIComponent(params[k]));
+  return fetch(url).then(r => r.json());
+}
+
+function postToDrive(action, body) {
+  if (!APPS_SCRIPT_URL) return Promise.reject('No URL configured');
+  var payload = Object.assign({ action: action, key: SHARED_KEY }, body);
+  return fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(payload)
+  }).then(r => r.json());
+}
+
+// ============================================================
+// DATA
+// ============================================================
+let equipmentRows = [];
+let additionalMaterialRows = [];
+let completedMaterials = [];
+let currentFileId = null;
+let surveyRef = null; // { folderId, folderUrl, customer, importedAt } — link back to the Field Survey photos
+
+const MATERIALS = {
+  mulch: [
+    { name: 'Pine Bark', pricePerYard: 34, pricePerHalf: 17 },
+    { name: 'Brown Mulch', pricePerYard: 34, pricePerHalf: 17 },
+    { name: 'Red Mulch', pricePerYard: 34, pricePerHalf: 17 },
+    { name: 'Chocolate Mulch', pricePerYard: 34, pricePerHalf: 17 }
+  ],
+  rock: [
+    { name: '2\" Granite', pricePerYard: 180, pricePerHalf: 90 },
+    { name: '3/4\" Brown Pea Stone', pricePerYard: 200, pricePerHalf: 100 },
+    { name: '1.5\" Brown River Rock', pricePerYard: 220, pricePerHalf: 110 },
+    { name: '1-3\" Brown River Rock', pricePerYard: 230, pricePerHalf: 115 },
+    { name: 'Red Lava Rock', pricePerYard: 230, pricePerHalf: 115 }
+  ],
+  dirt: [{ name: 'Fill Dirt/Top Soil', pricePerYard: 40, pricePerHalf: 20 }],
+  sod: [
+    { name: 'Argentine Bahia', pricePerPallet: 200, pricePerSqFt: 0.50 },
+    { name: 'St. Augustine Floratam', pricePerPallet: 299, pricePerSqFt: 0.7475 },
+    { name: 'St. Augustine Pro Vista', pricePerPallet: 299, pricePerSqFt: 0.7475 },
+    { name: 'St. Augustine Citra Blue', pricePerPallet: 319, pricePerSqFt: 0.7975 },
+    { name: 'Icon Zoysia', pricePerPallet: 299, pricePerSqFt: 0.7475 },
+    { name: 'Seville St. Augustine (Shade Tolerant)', pricePerPallet: 299, pricePerSqFt: 0.7475 },
+    { name: 'Bimini Bermuda', pricePerPallet: 195, pricePerSqFt: 0.4875 }
+  ]
+};
+
+// SOD PRICING (running total per sod type across all areas)
+// Whole pallets (400 sq ft each) + the leftover sold by the piece (16"x24" = 2.66 sq ft, $3 each).
+// If the leftover is 200 sq ft or more, the customer pays for another full pallet instead.
+const SOD_PIECE = { price: 3, sqFt: 2.66, maxSqFt: 200, palletSqFt: 400 };
+
+function sodSplit(totalSq) {
+  if (!(totalSq > 0)) return { pallets: 0, pieces: 0 };
+  let pallets = Math.floor(totalSq / SOD_PIECE.palletSqFt + 1e-9);
+  const rem = totalSq - pallets * SOD_PIECE.palletSqFt;
+  let pieces = 0;
+  if (rem > 1e-9) {
+    if (rem < SOD_PIECE.maxSqFt) pieces = Math.ceil(rem / SOD_PIECE.sqFt - 1e-9);
+    else pallets += 1;
+  }
+  return { pallets, pieces };
+}
+
+function sodSplitText(s) {
+  const parts = [];
+  if (s.pallets > 0) parts.push(`${s.pallets} pallet${s.pallets === 1 ? '' : 's'}`);
+  if (s.pieces > 0) parts.push(`${s.pieces} piece${s.pieces === 1 ? '' : 's'}`);
+  return parts.join(' + ') || '0';
+}
+
+function sodCostForTotal(totalSq, material) {
+  const s = sodSplit(totalSq);
+  return s.pallets * (material.pricePerPallet || 0) + s.pieces * SOD_PIECE.price;
+}
+
+function getSodPricing(sqFt, material) {
+  const s = sodSplit(sqFt);
+  return { pallets: s.pallets, pieces: s.pieces, cost: sodCostForTotal(sqFt, material),
+    details: `${sqFt.toFixed(0)} sq ft`, short: `${sodSplitText(s)} (${sqFt.toFixed(0)} sq ft)` };
+}
+
+// Re-prices every sod entry from the running total of its sod type (saved areas + the area being entered).
+// Each area's cost is its share (by sq ft) of the combined cost. Returns the current area's cost and running total.
+function allocateSodCosts(curName, curSq) {
+  const names = new Set(completedMaterials.filter(m => m.category === 'sod').map(m => m.materialName));
+  if (curName && curSq > 0) names.add(curName);
+  let curCost = 0, curTotal = 0;
+  names.forEach(name => {
+    const mat = MATERIALS.sod.find(m => m.name === name);
+    if (!mat) return;
+    const entries = completedMaterials.filter(m => m.category === 'sod' && m.materialName === name);
+    const curShare = name === curName ? curSq : 0;
+    const total = entries.reduce((s, m) => s + getMaterialQty(m).sq, 0) + curShare;
+    const groupCost = sodCostForTotal(total, mat);
+    entries.forEach(m => { m.cost = total > 0 ? groupCost * getMaterialQty(m).sq / total : 0; });
+    if (name === curName) { curCost = total > 0 ? groupCost * curShare / total : 0; curTotal = total; }
+  });
+  return { curCost, curTotal };
+}
+
+const ADDONS = {
+  geoTextile: { name: 'Geo-Textile Weed Fabric', pricePerLinearFt: 1.20 },
+  edging: { name: 'Composite Edging', pricePerLinearFt: 1.98, pieceFt: 20, stakeSpacingFt: 5 } // $1.98/ft = $32.02 per 20 ft piece + one $1.88 stake every 5 ft
+};
+
+const EQUIPMENT_RENTAL = [
+  { name: 'Stump Grinder 13 HP', fourHourRate: 132, dailyRate: 188, weekRate: 752, fourWeekRate: 2256 },
+  { name: '1-Ton Mini Excavator', fourHourRate: 262, dailyRate: 349, weekRate: 1047, fourWeekRate: 2618 },
+  { name: '1.5-2 Ton Mini Excavator', fourHourRate: 277, dailyRate: 369, weekRate: 1107, fourWeekRate: 2768 },
+  { name: '700-1,200 lb Tracked Skid Steer', fourHourRate: 292, dailyRate: 389, weekRate: 1167, fourWeekRate: 2918 },
+  { name: 'Skid Steer Tracked (ROC 1400-1900 lbs)', fourHourRate: 329, dailyRate: 439, weekRate: 1229, fourWeekRate: 3073 },
+  { name: 'Mini Skid Steer (1182lb/500lb capacity)', fourHourRate: 247, dailyRate: 329, weekRate: 987, fourWeekRate: 2468 },
+  { name: 'Mini Skid Steer (4420lb/860lb capacity)', fourHourRate: 262, dailyRate: 349, weekRate: 1047, fourWeekRate: 2618 },
+  { name: 'Compact Stump Grinder', fourHourRate: 107, dailyRate: 153, weekRate: 612, fourWeekRate: 1836 },
+  { name: 'Lawn Roller', fourHourRate: 19, dailyRate: 27, weekRate: 108, fourWeekRate: 324 },
+  { name: 'Sod Cutter (18 width, 20 cpm)', fourHourRate: 90, dailyRate: 129, weekRate: 516, fourWeekRate: 1548 },
+  { name: 'PRO Sod Cutter', fourHourRate: 104, dailyRate: 149, weekRate: 596, fourWeekRate: 1788 }
+];
+
+let equipmentRentalSelections = [];
+let equipmentRentalIdCounter = 0;
+
+const materialCategory = document.getElementById('materialCategory');
+const materialType = document.getElementById('materialType');
+const dimensionsContainer = document.getElementById('dimensionsContainer');
+const includeGeoTextile = document.getElementById('includeGeoTextile');
+const geoTextileLinearFt = document.getElementById('geoTextileLinearFt');
+const includeEdging = document.getElementById('includeEdging');
+const edgingLinearFt = document.getElementById('edgingLinearFt');
+const summaryContent = document.getElementById('summaryContent');
+
+function init() {
+  var savedUrl = localStorage.getItem('ws_apps_script_url') || DEFAULT_APPS_SCRIPT_URL;
+  if (savedUrl) { document.getElementById('appsScriptUrl').value = savedUrl; APPS_SCRIPT_URL = savedUrl; }
+  var sk = document.getElementById('sharedKeyInput'); if (sk) sk.value = SHARED_KEY;
+  checkDriveConnection();
+  try { const pm = localStorage.getItem('ws_pm_email'); if (pm) document.getElementById('pmEmail').value = pm; } catch(err) {}
+
+  updateMaterialOptions();
+  updateDimensionsInputs();
+
+  includeGeoTextile.addEventListener('change', e => { geoTextileLinearFt.style.display = e.target.checked ? 'block' : 'none'; document.getElementById('geoTextileLabel').classList.toggle('active', e.target.checked); calculate(); });
+  includeEdging.addEventListener('change', e => { edgingLinearFt.style.display = e.target.checked ? 'block' : 'none'; document.getElementById('edgingLabel').classList.toggle('active', e.target.checked); calculate(); });
+
+  const pms = document.getElementById('profitMarginSlider');
+  const pmd = document.getElementById('profitMarginDisplay');
+  if (pms && pmd) pms.addEventListener('input', e => { pmd.textContent = e.target.value + '%'; calculate(); });
+
+  materialCategory.addEventListener('change', () => { updateMaterialOptions(); updateDimensionsInputs(); calculate(); });
+  materialType.addEventListener('change', () => calculate());
+
+  document.querySelectorAll('input, select, textarea').forEach(el => el.addEventListener('input', () => calculate()));
+  const ah = document.getElementById('actualHours');
+  if (ah) ah.addEventListener('input', calculateLaborFromHours);
+
+  calculate();
+
+  // Deep link from the Field Survey app: estimator/?survey=<driveFolderId>
+  try {
+    var sid = new URLSearchParams(location.search).get('survey');
+    if (sid) {
+      history.replaceState(null, '', location.pathname);
+      if (APPS_SCRIPT_URL) importSurvey(sid);
+      else alert('Enter your Apps Script URL under Project Management first, then open the survey link again.');
+    }
+  } catch (e) {}
+}
+
+function calculateLaborFromHours() {
+  const actualHours = parseFloat(document.getElementById('actualHours').value) || 0;
+  const laborRate = parseFloat(document.getElementById('laborRate').value) || 158;
+  const alf = document.getElementById('actualLabor');
+  if (alf) { alf.value = actualHours > 0 ? (actualHours * laborRate).toFixed(2) : ''; updateActualComparison(); }
+}
+
+function updateMaterialOptions() {
+  const cat = materialCategory.value;
+  if (cat === 'none') { materialType.innerHTML = '<option value="">No material selected</option>'; return; }
+  materialType.innerHTML = MATERIALS[cat].map(m => {
+    const price = cat === 'sod' ? `$${m.pricePerSqFt.toFixed(2)}/sq ft` : `$${m.pricePerYard}/yard`;
+    return `<option value="${m.name.replace(/"/g, '&quot;')}">${m.name} - ${price}</option>`;
+  }).join('');
+}
+
+function updateDimensionsInputs() {
+  const cat = materialCategory.value;
+  if (cat === 'none') {
+    dimensionsContainer.innerHTML = '<p style="color:#7f8c8d;font-size:13px;text-align:center;padding:20px;">No material selected. Choose a material category or proceed with labor/equipment only.</p>';
+  } else if (cat === 'sod') {
+    dimensionsContainer.innerHTML = `<div class="grid-2"><div><label>Length (ft)</label><input type="number" id="length" placeholder="0"></div><div><label>Width (ft)</label><input type="number" id="width" placeholder="0"></div></div>`;
+  } else {
+    dimensionsContainer.innerHTML = `<div class="grid-2"><div><label>Length (ft)</label><input type="number" id="length" placeholder="0"></div><div><label>Width (ft)</label><input type="number" id="width" placeholder="0"></div></div><label>Depth (inches)</label><input type="number" id="depth" value="1">`;
+  }
+  dimensionsContainer.querySelectorAll('input').forEach(el => el.addEventListener('input', () => calculate()));
+}
+
+function formatCurrency(v) { return new Intl.NumberFormat('en-US', { style:'currency', currency:'USD', minimumFractionDigits:2 }).format(v || 0); }
+
+function sendMaterialToBreakdown() {
+  const cat = materialCategory.value;
+  if (!cat || cat === 'none') { alert('Please select a material category first.'); return; }
+  const sel = materialType.value;
+  const name = sel.replace(/&quot;/g, '"');
+  const material = MATERIALS[cat]?.find(m => m.name === name);
+  if (!material) { alert('Please select a material type.'); return; }
+  let cost = 0, details = '', orderInfo = '', qCy = 0, qSq = 0, qPieces = 0;
+  if (cat === 'sod') {
+    const l = parseFloat(document.getElementById('length')?.value) || 0, w = parseFloat(document.getElementById('width')?.value) || 0;
+    const sqFt = l * w;
+    if (sqFt <= 0) { alert('Please enter dimensions.'); return; }
+    const sodInfo = getSodPricing(sqFt, material);
+    cost = sodInfo.cost; qSq = sqFt;
+    details = sodInfo.details; orderInfo = '';
+  } else {
+    const l = parseFloat(document.getElementById('length')?.value) || 0, w = parseFloat(document.getElementById('width')?.value) || 0, d = parseFloat(document.getElementById('depth')?.value) || 1;
+    if (l <= 0 || w <= 0) { alert('Please enter dimensions.'); return; }
+    const cy = (l * w * d) / 12 / 27;
+    cost = cy * material.pricePerYard; qCy = cy; qSq = l * w;
+    details = `${l}' × ${w}' × ${d}" = ${cy.toFixed(2)} cu yds`;
+    orderInfo = `Order: ${(Math.ceil(cy * 10) / 10).toFixed(1)} cu yds (rounded up)`;
+  }
+  const areaLabel = document.getElementById('materialAreaLabel')?.value?.trim() || '';
+  const notes = document.getElementById('materialNotes')?.value || '';
+  const entryId = `mat_${Date.now()}_${Math.random().toString(36).substr(2,6)}`;
+  completedMaterials.push({ entryId, category: cat, materialName: name, areaLabel, cost, details, orderInfo, notes, cy: qCy, sqFt: qSq, pieces: qPieces });
+  ['materialAreaLabel','materialNotes','length','width'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  const de = document.getElementById('depth'); if(de) de.value = '1';
+  const mcd = document.getElementById('materialCostDisplay'); if(mcd) mcd.style.display = 'none';
+  calculate();
+  const btn = document.querySelector('.send-to-breakdown-btn');
+  const lbl = areaLabel ? ` — ${areaLabel}` : '';
+  btn.textContent = `✓ ${name}${lbl} Added!`;
+  btn.style.background = 'linear-gradient(90deg,#27ae60 0%,#2ecc71 100%)';
+  setTimeout(() => { btn.textContent = '➕ Add to Cost Breakdown'; btn.style.background = ''; btn.className = 'send-to-breakdown-btn'; }, 2500);
+}
+
+function removeCompletedMaterial(entryId) {
+  const entry = completedMaterials.find(m => m.entryId === entryId);
+  const label = entry ? (entry.areaLabel ? `${entry.materialName} (${entry.areaLabel})` : entry.materialName) : 'this material';
+  if (!confirm(`Remove ${label} from this estimate?`)) return;
+  completedMaterials = completedMaterials.filter(m => m.entryId !== entryId);
+  calculate();
+}
+
+function addEquipmentRental() {
+  const id = equipmentRentalIdCounter++;
+  const container = document.getElementById('equipmentRentalList');
+  const div = document.createElement('div');
+  div.id = `equipment-rental-${id}`;
+  div.style.cssText = 'background:#f8f9fa;border:2px solid #3498db;border-radius:8px;padding:16px;margin-bottom:12px;position:relative;';
+  div.innerHTML = `
+    <button onclick="removeEquipmentRental(${id})" style="position:absolute;top:8px;right:8px;background:#e74c3c;color:white;border:none;border-radius:4px;width:24px;height:24px;cursor:pointer;font-size:16px;line-height:1;padding:0;">×</button>
+    <div style="margin-bottom:12px;"><label style="display:block;margin-bottom:4px;font-weight:600;font-size:13px;">Equipment</label>
+    <select id="equipment-rental-type-${id}" onchange="updateEquipmentRentalCost(${id})" style="width:100%;padding:10px;border:2px solid #e0e0e0;border-radius:6px;font-family:inherit;">
+      <option value="">Select Equipment</option>
+      ${EQUIPMENT_RENTAL.map(eq => `<option value="${eq.name}">${eq.name} - $${eq.dailyRate}/day</option>`).join('')}
+    </select></div>
+    <div style="margin-bottom:12px;"><label style="display:block;margin-bottom:4px;font-weight:600;font-size:13px;">Duration</label>
+    <select id="equipment-rental-duration-${id}" onchange="updateEquipmentRentalCost(${id})" style="width:100%;padding:10px;border:2px solid #e0e0e0;border-radius:6px;font-family:inherit;">
+      <option value="4hour">4 Hours</option><option value="full" selected>Full Day</option><option value="week">Week</option><option value="4week">4 Weeks</option>
+    </select></div>
+    <div style="background:white;padding:12px;border-radius:6px;border:2px solid #3498db;">
+      <div style="font-size:12px;color:#7f8c8d;margin-bottom:4px;">Rental Cost (with tax & insurance)</div>
+      <div id="equipment-rental-cost-${id}" style="font-size:20px;font-weight:700;color:#3498db;">$0.00</div>
+      <div id="equipment-rental-details-${id}" style="font-size:11px;color:#7f8c8d;margin-top:4px;"></div>
+    </div>`;
+  container.appendChild(div);
+  equipmentRentalSelections.push({ id, name: '', duration: 'full', cost: 0 });
+  updateEquipmentRentalCost(id);
+}
+
+function removeEquipmentRental(id) {
+  const el = document.getElementById(`equipment-rental-${id}`); if(el) el.remove();
+  equipmentRentalSelections = equipmentRentalSelections.filter(e => e.id !== id);
+  calculate();
+}
+
+function updateEquipmentRentalCost(id) {
+  const equipName = document.getElementById(`equipment-rental-type-${id}`).value;
+  const duration = document.getElementById(`equipment-rental-duration-${id}`).value;
+  if (!equipName) {
+    document.getElementById(`equipment-rental-cost-${id}`).textContent = '$0.00';
+    document.getElementById(`equipment-rental-details-${id}`).textContent = '';
+    const sel = equipmentRentalSelections.find(e => e.id === id);
+    if (sel) { sel.name = ''; sel.cost = 0; }
+    calculate(); return;
+  }
+  const equipment = EQUIPMENT_RENTAL.find(e => e.name === equipName);
+  if (!equipment) return;
+  let baseCost = 0, details = '';
+  if (duration === '4hour') { baseCost = equipment.fourHourRate; details = '4 hour rental'; }
+  else if (duration === 'full') { baseCost = equipment.dailyRate; details = 'Full day rental'; }
+  else if (duration === 'week') { baseCost = equipment.weekRate; details = 'Week rental'; }
+  else if (duration === '4week') { baseCost = equipment.fourWeekRate; details = '4 weeks rental'; }
+  const insurance = baseCost * 0.15;
+  const salesTax = (baseCost + insurance) * 0.07;
+  const total = baseCost + insurance + salesTax;
+  document.getElementById(`equipment-rental-cost-${id}`).textContent = formatCurrency(total);
+  document.getElementById(`equipment-rental-details-${id}`).textContent = `${details} | Base: ${formatCurrency(baseCost)} + Insurance (15%): ${formatCurrency(insurance)} + Tax (7%): ${formatCurrency(salesTax)}`;
+  const sel = equipmentRentalSelections.find(e => e.id === id);
+  if (sel) { sel.name = equipName; sel.duration = duration; sel.baseCost = baseCost; sel.insurance = insurance; sel.salesTax = salesTax; sel.cost = total; sel.details = details; }
+  calculate();
+}
+
+function addMaterialRow() {
+  const container = document.getElementById('additionalMaterialsContainer');
+  const id = Date.now() + Math.random();
+  const div = document.createElement('div');
+  div.id = `addmat-${id}`;
+  div.style.cssText = 'display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-bottom:8px;';
+  div.innerHTML = `
+    <input type="text" placeholder="Material description" class="addmat-desc" data-rowid="${id}" style="padding:10px;border:2px solid #e0e0e0;border-radius:6px;font-family:inherit;">
+    <input type="number" placeholder="Cost" class="addmat-cost" data-rowid="${id}" style="padding:10px;border:2px solid #e0e0e0;border-radius:6px;font-family:inherit;">
+    <button onclick="removeMaterialRow('${id}')" style="padding:10px;background:#e74c3c;color:white;border:none;border-radius:6px;cursor:pointer;">✕</button>`;
+  container.appendChild(div);
+  additionalMaterialRows.push({ id: String(id), description: '', cost: 0 });
+  div.querySelector('.addmat-desc').addEventListener('input', e => { const r = additionalMaterialRows.find(r => r.id === String(id)); if(r) r.description = e.target.value; calculate(); });
+  div.querySelector('.addmat-cost').addEventListener('input', e => { const r = additionalMaterialRows.find(r => r.id === String(id)); if(r) r.cost = parseFloat(e.target.value)||0; calculate(); });
+}
+
+function removeMaterialRow(id) {
+  const el = document.getElementById(`addmat-${id}`); if(el) el.remove();
+  additionalMaterialRows = additionalMaterialRows.filter(r => String(r.id) !== String(id));
+  calculate();
+}
+
+function addEquipmentRow() {
+  const container = document.getElementById('equipmentContainer');
+  const id = Date.now() + Math.random();
+  const div = document.createElement('div');
+  div.id = `equipment-${id}`;
+  div.style.cssText = 'display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin-bottom:8px;';
+  div.innerHTML = `
+    <input type="text" id="equipment-desc-${id}" placeholder="Equipment description" style="padding:10px;border:2px solid #e0e0e0;border-radius:6px;font-family:inherit;">
+    <input type="number" id="equipment-cost-${id}" placeholder="Cost" style="padding:10px;border:2px solid #e0e0e0;border-radius:6px;font-family:inherit;">
+    <button onclick="removeEquipmentRow('${id}')" style="padding:10px;background:#e74c3c;color:white;border:none;border-radius:6px;cursor:pointer;">✕</button>`;
+  container.appendChild(div);
+  equipmentRows.push({ id, description: '', cost: 0 });
+  document.getElementById(`equipment-desc-${id}`).addEventListener('input', e => { const r = equipmentRows.find(r => r.id == id); if(r) r.description = e.target.value; calculate(); });
+  document.getElementById(`equipment-cost-${id}`).addEventListener('input', e => { const r = equipmentRows.find(r => r.id == id); if(r) r.cost = parseFloat(e.target.value)||0; calculate(); });
+}
+
+function removeEquipmentRow(id) {
+  const el = document.getElementById(`equipment-${id}`); if(el) el.remove();
+  equipmentRows = equipmentRows.filter(r => r.id != id);
+  calculate();
+}
+
+function calculate() {
+  const cat = materialCategory.value;
+  // Sod: price from the running total across all areas of the same sod type
+  let sodAlloc = { curCost: 0, curTotal: 0 };
+  {
+    const sn = cat === 'sod' ? materialType.value.replace(/&quot;/g, '"') : '';
+    const sl = cat === 'sod' ? (parseFloat(document.getElementById('length')?.value) || 0) : 0;
+    const sw = cat === 'sod' ? (parseFloat(document.getElementById('width')?.value) || 0) : 0;
+    sodAlloc = allocateSodCosts(sn, sl * sw);
+  }
+  if (cat === 'none') {
+    const mcd = document.getElementById('materialCostDisplay'); if(mcd) mcd.style.display = 'none';
+    calculateTotalsAndDisplay(0, { category:'none', materialName:'None', cubicYards:0, cubicFeet:0, totalSqFt:0, totalLinearFt:0 }, completedMaterials.reduce((s,m) => s+m.cost, 0));
+    return;
+  }
+  const selName = materialType.value.replace(/&quot;/g, '"');
+  const material = MATERIALS[cat]?.find(m => m.name === selName);
+  if (!material) return;
+  let cost = 0, cy = 0, cf = 0, sqFt = 0, linFt = 0, sodInfo = null;
+  if (cat === 'sod') {
+    const l = parseFloat(document.getElementById('length')?.value)||0, w = parseFloat(document.getElementById('width')?.value)||0;
+    sqFt = l * w; sodInfo = getSodPricing(sodAlloc.curTotal, material); cost = sodAlloc.curCost;
+  } else {
+    const l = parseFloat(document.getElementById('length')?.value)||0, w = parseFloat(document.getElementById('width')?.value)||0, d = parseFloat(document.getElementById('depth')?.value)||1;
+    sqFt = l * w; linFt = l; cf = (l*w*d)/12; cy = cf/27; cost = cy * material.pricePerYard;
+  }
+  const mcd = document.getElementById('materialCostDisplay'), mca = document.getElementById('materialCostAmount'), mcdet = document.getElementById('materialCostDetails');
+  if (cost > 0 && mcd && mca && mcdet) {
+    mcd.style.display = 'block'; mca.textContent = formatCurrency(cost);
+    mcdet.textContent = cat === 'sod' ? (sodAlloc.curTotal > sqFt + 0.5 ? `${sqFt.toFixed(0)} sq ft • running total ${sodInfo.short}` : sodInfo.short) : `${sqFt.toFixed(0)} sq ft × ${document.getElementById('depth')?.value||1}" depth = ${cy.toFixed(2)} yards`;
+  } else if (mcd) { mcd.style.display = 'none'; }
+  calculateTotalsAndDisplay(cost, { category:cat, materialName:selName, cubicYards:cy, cubicFeet:cf, totalSqFt:sqFt, totalLinearFt:linFt }, completedMaterials.reduce((s,m) => s+m.cost, 0));
+}
+
+function calculateTotalsAndDisplay(curCost, curData, completedCost) {
+  const geoFt = parseFloat(geoTextileLinearFt.value)||0, edgFt = parseFloat(edgingLinearFt.value)||0;
+  const geoCost = includeGeoTextile.checked ? geoFt * ADDONS.geoTextile.pricePerLinearFt : 0;
+  const edgCost = includeEdging.checked ? edgFt * ADDONS.edging.pricePerLinearFt : 0;
+  const addOnsCost = geoCost + edgCost;
+  const laborHours = parseFloat(document.getElementById('laborHours').value)||0;
+  const laborRate = parseFloat(document.getElementById('laborRate').value)||0;
+  const laborCost = laborHours * laborRate;
+  const eqCost = equipmentRows.reduce((s,r) => s+(r.cost||0), 0);
+  const erCost = equipmentRentalSelections.reduce((s,r) => s+(r.cost||0), 0);
+  const totalEqCost = eqCost + erCost;
+  const validAddMat = [];
+  additionalMaterialRows.forEach(row => {
+    const de = document.querySelector(`.addmat-desc[data-rowid="${row.id}"]`);
+    const ce = document.querySelector(`.addmat-cost[data-rowid="${row.id}"]`);
+    if (de && ce) { const desc = de.value.trim(), cost = parseFloat(ce.value)||0; if(desc && cost>0) validAddMat.push({description:desc,cost}); }
+  });
+  const addMatBase = validAddMat.reduce((s,m) => s+m.cost, 0);
+  const addMatMarkup = addMatBase * 0.10;
+  const addMatCost = addMatBase + addMatMarkup;
+  const delivery = parseFloat(document.getElementById('deliveryFee').value)||0;
+  const haul = parseFloat(document.getElementById('haulAway').value)||0;
+  const subtotal = curCost + completedCost + addMatCost + addOnsCost + laborCost + totalEqCost + delivery + haul;
+  const markupAmt = subtotal * ((parseFloat(document.getElementById('markupPercent').value)||0)/100);
+  const totalWM = subtotal + markupAmt;
+  const bh = document.getElementById('budgetHours'); if(bh && laborHours>0) bh.value = laborHours;
+  const targetPct = parseFloat(document.getElementById('profitMarginSlider')?.value)||40;
+  const targetM = targetPct/100, ccRate = 0.03;
+  const recPrice = totalWM / (1 - targetM - ccRate);
+  const ccFee = recPrice * ccRate;
+  const profit = recPrice - totalWM - ccFee;
+  const profitMargin = (profit / recPrice) * 100;
+
+  displaySummary({
+    projectName: document.getElementById('projectName')?.value||'',
+    propertyAddress: document.getElementById('propertyAddress')?.value||'',
+    projectType: document.getElementById('projectType')?.value||'',
+    changeOrder: !!document.getElementById('changeOrder')?.checked, changeOrderNote: document.getElementById('changeOrderNote')?.value||'', changeOrderOld: document.getElementById('changeOrderOld')?.value||'',
+    materialCost: curCost, completedMaterials, completedMaterialsCost: completedCost,
+    additionalMaterialsBase: addMatBase, additionalMaterialsMarkup: addMatMarkup, additionalMaterialsCost: addMatCost,
+    additionalMaterials: validAddMat, addOnsCost, geoTextileCost: geoCost, edgingCost: edgCost,
+    geoTextileLinearFt: geoFt, edgingLinearFt: edgFt,
+    laborCost, laborHours,
+    equipmentCost: eqCost, equipmentRows: equipmentRows.filter(r=>r.description&&r.description.trim()).map(r=>({description:r.description,cost:r.cost})),
+    equipmentRentalCost: erCost, equipmentRentalSelections: equipmentRentalSelections.filter(r=>r.name&&r.cost>0),
+    totalEquipmentCost: totalEqCost, deliveryFee: delivery, haulAway: haul,
+    subtotal, markupAmount: markupAmt, totalWithMarkup: totalWM,
+    targetProfit: profit, ccFee, recommendedPrice: recPrice, profitMargin, targetMarginPercent: targetPct,
+    cubicYards: curData.cubicYards, cubicFeet: curData.cubicFeet, totalSqFt: curData.totalSqFt, totalLinearFt: curData.totalLinearFt,
+    category: curData.category, materialName: curData.materialName,
+    orderNotes: document.getElementById('orderNotes')?.value||'',
+    equipmentNotes: document.getElementById('equipmentNotes')?.value||'',
+    siteNotes: document.getElementById('siteNotes')?.value||''
+  });
+}
+
+function getMaterialQty(m) {
+  let cy = m.cy, sq = m.sqFt;
+  if (m.category !== 'sod' && cy === undefined) { const x = /=\s*([\d.]+)\s*cu yds/.exec(m.details || ''); cy = x ? parseFloat(x[1]) : 0; }
+  if (m.category === 'sod' && sq === undefined) { const x = /^([\d.,]+)\s*sq ft/.exec(m.details || ''); sq = x ? parseFloat(x[1].replace(/,/g, '')) : 0; }
+  return { cy: cy || 0, sq: sq || 0, pieces: m.pieces || 0 };
+}
+
+// Groups every selected material by category (mulch, rock, dirt, sod) for ordering
+const ORDER_CATS = [['mulch','Mulch','🪵'],['rock','Decorative Rock','🪨'],['dirt','Dirt / Soil','🟤'],['sod','Sod','🌱']];
+const roundUpTenth = v => (Math.ceil(v * 10 - 1e-9) / 10).toFixed(1);
+
+// Sod quantity text: whole pallets plus leftover pieces
+function sodQtyText(sqft, pallets, pieces, sep) {
+  return `${sqft.toFixed(0)} sq ft${sep}${sodSplitText({ pallets, pieces })}`;
+}
+
+// Edging purchase counts: 20 ft pieces, plus one 12\" stake every 5 ft and one extra to close the end of the run
+function edgingOrder(ft) {
+  ft = parseFloat(ft) || 0;
+  if (ft <= 0) return null;
+  return { ft: ft, pieces: Math.ceil(ft / ADDONS.edging.pieceFt), stakes: Math.ceil(ft / ADDONS.edging.stakeSpacingFt) + 1 };
+}
+
+function groupMaterials(e) {
+  const items = [];
+  (e.completedMaterials || []).forEach(m => { const q = getMaterialQty(m); items.push({ category: m.category, name: m.materialName, area: m.areaLabel || '', cost: m.cost || 0, cy: q.cy, sq: q.sq }); });
+  const hasCurrent = !!(e.category && e.category !== 'none' && e.materialCost > 0);
+  if (hasCurrent) items.push({ category: e.category, name: e.materialName, area: (document.getElementById('materialAreaLabel')?.value || '').trim(), cost: e.materialCost, cy: e.category === 'sod' ? 0 : (e.cubicYards || 0), sq: e.category === 'sod' ? (e.totalSqFt || 0) : 0 });
+  const addOns = [];
+  if (e.geoTextileCost > 0) addOns.push(['Geo-Textile Weed Fabric', `${e.geoTextileLinearFt} linear ft`, '🧵']);
+  if (e.edgingCost > 0) addOns.push(['Composite Edging', `${e.edgingLinearFt} linear ft`, '🔲']);
+  const groups = [];
+  ORDER_CATS.forEach(([key, label, icon]) => {
+    const list = items.filter(i => i.category === key);
+    if (!list.length) return;
+    const byName = new Map();
+    list.forEach(i => { const g = byName.get(i.name) || { name: i.name, cost: 0, cy: 0, sq: 0 }; g.cost += i.cost; g.cy += i.cy; g.sq += i.sq; byName.set(i.name, g); });
+    const isSod = key === 'sod';
+    const rows = [...byName.values()].map(g => ({ ...g, ...(isSod ? sodSplit(g.sq) : { pallets: 0, pieces: 0 }) }));
+    groups.push({ key, label, icon, isSod, rows,
+      totCost: rows.reduce((t, r) => t + r.cost, 0), totCy: rows.reduce((t, r) => t + r.cy, 0),
+      totSq: rows.reduce((t, r) => t + r.sq, 0), totPallets: isSod ? rows.reduce((t, r) => t + r.pallets, 0) : 0, totPieces: rows.reduce((t, r) => t + r.pieces, 0) });
+  });
+  return { items, groups, addOns, hasCurrent, edging: e.edgingCost > 0 ? edgingOrder(e.edgingLinearFt) : null };
+}
+
+// Running order totals grouped by material category for easier ordering
+function buildOrderSummary(e) {
+  const { groups, addOns, hasCurrent, edging } = groupMaterials(e);
+  if (!groups.length && !addOns.length) return '';
+  let html = '<div class="info-box"><h3>🛒 Material Order Summary</h3>';
+  groups.forEach(g => {
+    const rows = g.rows.map(r => {
+      const qty = g.isSod ? sodQtyText(r.sq, r.pallets, r.pieces, ' • ') : `${r.cy.toFixed(2)} cu yd (order ${roundUpTenth(r.cy)})`;
+      return `<div style="display:flex;justify-content:space-between;font-size:12px;color:#2c3e50;margin-bottom:4px;"><span>• ${r.name}: ${qty}</span><span>${formatCurrency(r.cost)}</span></div>`;
+    }).join('');
+    const totalLine = g.isSod ? `${g.totSq.toFixed(0)} sq ft • ${[g.totPallets > 0 ? g.totPallets + ' pallet' + (g.totPallets === 1 ? '' : 's') : '', g.totPieces > 0 ? g.totPieces + ' piece' + (g.totPieces === 1 ? '' : 's') : ''].filter(Boolean).join(' + ')} total` : `${g.totCy.toFixed(2)} cu yd → order ${roundUpTenth(g.totCy)} cu yd`;
+    html += `<div style="border-left:4px solid #27ae60;background:#fff;padding:10px 14px;margin-bottom:10px;border-radius:4px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><div style="font-size:13px;font-weight:700;color:#2c3e50;">${g.icon} ${g.label} Total</div><div style="font-size:15px;font-weight:700;color:#27ae60;">${formatCurrency(g.totCost)}</div></div>
+      ${rows}
+      <div style="border-top:1px solid #e0e0e0;margin-top:6px;padding-top:6px;font-size:12px;font-weight:700;color:#27ae60;">${totalLine}</div>
+    </div>`;
+  });
+  if (addOns.length) html += `<div style="font-size:12px;color:#2c3e50;padding:0 4px;">${addOns.map(a => `<div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>${a[2]} ${a[0]}</span><span style="font-weight:600;">${a[1]}</span></div>`).join('')}${edging ? `<div style="margin:2px 0 6px 22px;padding-left:8px;border-left:3px solid #27ae60;"><div style="display:flex;justify-content:space-between;margin-bottom:2px;"><span>Edging pieces (20 ft)</span><span style="font-weight:600;">${edging.pieces}</span></div><div style="display:flex;justify-content:space-between;"><span>📍 Edging stakes (12 in, every 5 ft)</span><span style="font-weight:600;">${edging.stakes}</span></div></div>` : ''}</div>`;
+  if (hasCurrent) html += '<div style="font-size:10px;color:#7f8c8d;margin-top:6px;">Includes the material currently being configured (not yet added).</div>';
+  return html + '</div>';
+}
+
+// Plain-text ordering email (quantities only, no prices)
+function buildOrderEmail() {
+  const e = window.lastSummaryData || {};
+  const { items, groups, addOns, edging } = groupMaterials(e);
+  const name = (e.projectName || '').trim(), addr = (e.propertyAddress || '').trim();
+  const subject = 'Material Order' + (name ? ' - ' + name : '') + (addr ? ' - ' + addr : '');
+  const L = [];
+  L.push('Hi,', '', 'Please see the ordering details for this project below.', '');
+  L.push('PROJECT: ' + (name || '(not entered)'));
+  if (addr) L.push('ADDRESS: ' + addr);
+  if (e.projectType) L.push('TYPE: ' + e.projectType);
+  if (groups.length || addOns.length) {
+    L.push('', 'MATERIAL ORDER (TOTALS)');
+    groups.forEach(g => {
+      L.push(g.label + ': ' + (g.isSod ? `${g.totSq.toFixed(0)} sq ft = ${[g.totPallets > 0 ? g.totPallets + ' pallet' + (g.totPallets === 1 ? '' : 's') : '', g.totPieces > 0 ? g.totPieces + ' piece' + (g.totPieces === 1 ? '' : 's') : ''].filter(Boolean).join(' + ')}` : `${g.totCy.toFixed(2)} cu yd (order ${roundUpTenth(g.totCy)})`));
+      g.rows.forEach(r => L.push('   - ' + r.name + ': ' + (g.isSod ? sodQtyText(r.sq, r.pallets, r.pieces, ' = ') : `${r.cy.toFixed(2)} cu yd (order ${roundUpTenth(r.cy)})`)));
+    });
+    addOns.forEach(a => L.push(a[0] + ': ' + a[1]));
+    if (edging) L.push('   - Edging pieces (1 in x 4 in x 20 ft): ' + edging.pieces, '   - Edging stakes (2 in x 12 in): ' + edging.stakes + '  (every 5 ft + 1 for the end; sold 100 per box)');
+  }
+  if (items.some(i => i.area)) {
+    L.push('', 'BREAKDOWN BY AREA');
+    items.forEach(i => L.push('   - ' + (i.area || '(no label)') + ': ' + i.name + ', ' + (i.category === 'sod' ? `${i.sq.toFixed(0)} sq ft` : `${i.cy.toFixed(2)} cu yd`)));
+  }
+  const addMats = (e.additionalMaterials || []).map(m => '   - ' + m.description);
+  if (addMats.length) L.push('', 'ADDITIONAL MATERIALS', ...addMats);
+  const eq = [...(e.equipmentRentalSelections || []).map(r => '   - ' + r.name + ' (' + (r.details || r.duration) + ')'), ...(e.equipmentRows || []).map(r => '   - ' + r.description)];
+  if (eq.length) L.push('', 'EQUIPMENT', ...eq);
+  if ((e.orderNotes || '').trim()) L.push('', 'ORDER NOTES:', e.orderNotes.trim());
+  if ((e.equipmentNotes || '').trim()) L.push('', 'EQUIPMENT NOTES:', e.equipmentNotes.trim());
+  if ((e.siteNotes || '').trim()) L.push('', 'SITE & MEASUREMENTS:', e.siteNotes.trim());
+  L.push('', 'Thank you,', 'WS Lawn Care Services LLC');
+  return { subject, body: L.join('\n') };
+}
+
+function emailProjectManager(mode) {
+  const raw = (document.getElementById('pmEmail')?.value || '').trim();
+  const list = raw.split(/[,;\s]+/).filter(Boolean);
+  const bad = list.filter(a => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a));
+  if (!list.length || bad.length) { alert(bad.length ? 'This email address looks invalid: ' + bad[0] : 'Please enter at least one email address first.'); return; }
+  try { localStorage.setItem('ws_pm_email', list.join(', ')); } catch(err) {}
+  const to = list.join(',');
+  const { subject, body } = buildOrderEmail();
+  const enc = encodeURIComponent;
+  const make = b => mode === 'mailto'
+    ? `mailto:${list.map(enc).join(',')}?subject=${enc(subject)}&body=${enc(b)}`
+    : `https://mail.google.com/mail/?view=cm&fs=1&to=${enc(to)}&su=${enc(subject)}&body=${enc(b)}`;
+  let url = make(body);
+  if (url.length > 7000) {
+    // Too long for a link: copy the full text and let the user paste it
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(body).catch(() => {});
+    url = make('(The order details are too long to pre-fill. They were copied to your clipboard. Paste them here.)');
+    alert('The order details are long, so they were copied to your clipboard. Paste them into the email body.');
+  }
+  const a = document.createElement('a');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function matIcon(cat) { return cat==='mulch'?'🪵':cat==='rock'?'🪨':cat==='dirt'?'🟤':cat==='sod'?'🌱':'📦'; }
+
+function displaySummary(e) {
+  const tg = e.targetMarginPercent||40, meetsGoal = e.profitMargin >= (tg-0.5);
+  const sd = document.getElementById('summaryContent');
+  window.lastSummaryData = e;
+  sd.setAttribute('data-materials', (e.materialCost||0)+(e.completedMaterialsCost||0)+(e.additionalMaterialsCost||0));
+  sd.setAttribute('data-labor', e.laborCost||0);
+  sd.setAttribute('data-equipment', e.totalEquipmentCost||0);
+  sd.setAttribute('data-other', (e.deliveryFee||0)+(e.haulAway||0)+(e.addOnsCost||0));
+
+  summaryContent.innerHTML = `
+    <div class="info-box"><h3>📏 Measurements</h3>
+      ${e.category!=='sod'?`<div class="info-row"><span>Area:</span><span>${(e.totalSqFt||0).toFixed(2)} sq ft</span></div><div class="info-row"><span>Volume:</span><span>${(e.cubicYards||0).toFixed(2)} cu yd</span></div><div class="info-row"><span>Cubic Feet:</span><span>${(e.cubicFeet||0).toFixed(2)} cu ft</span></div>`
+      :`<div class="info-row"><span>Area:</span><span>${(e.totalSqFt||0).toFixed(2)} sq ft</span></div>`}
+    </div>
+    ${buildOrderSummary(e)}
+    <div class="info-box"><h3>💰 Cost Breakdown</h3>
+      ${(e.projectName||e.propertyAddress||e.projectType)?`
+        <div style="background:#fff;border:2px solid #3498db;border-radius:8px;padding:16px;margin-bottom:16px;">
+          <div style="font-weight:700;font-size:14px;color:#2c3e50;margin-bottom:12px;border-bottom:2px solid #3498db;padding-bottom:8px;">📋 Project Information</div>
+          ${e.projectName?`<div style="margin-bottom:8px;"><span style="color:#7f8c8d;font-size:12px;font-weight:600;">Project:</span><span style="color:#2c3e50;font-size:13px;font-weight:600;margin-left:8px;">${e.projectName}</span></div>`:''}
+          ${e.propertyAddress?`<div style="margin-bottom:8px;"><span style="color:#7f8c8d;font-size:12px;font-weight:600;">Address:</span><span style="color:#2c3e50;font-size:13px;margin-left:8px;">${e.propertyAddress}</span></div>`:''}
+          ${e.changeOrder?`<div style="margin-top:6px;padding:6px 10px;background:#fff3cd;border:2px solid #f39c12;border-radius:6px;font-size:12px;font-weight:700;color:#d35400;">🔄 CHANGE ORDER REQUEST${e.changeOrderNote?`<div style="font-weight:400;color:#2c3e50;margin-top:2px;">${e.changeOrderNote.replace(/</g,'&lt;')}</div>`:''}</div>`:''}
+          ${e.projectType?`<div><span style="color:#7f8c8d;font-size:12px;font-weight:600;">Type:</span><span style="color:#2c3e50;font-size:13px;margin-left:8px;">${e.projectType}</span></div>`:''}
+        </div>`:''}
+      ${e.completedMaterials&&e.completedMaterials.length>0?e.completedMaterials.map(mat=>`
+        <div style="border-left:4px solid #3498db;background:#f8f9fa;padding:12px 16px;margin-bottom:8px;border-radius:4px;position:relative;">
+          <button onclick="removeCompletedMaterial('${mat.entryId}')" style="position:absolute;top:8px;right:8px;background:#e74c3c;color:white;border:none;border-radius:4px;width:24px;height:24px;cursor:pointer;font-size:16px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;">×</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;padding-right:32px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:18px;">${matIcon(mat.category)}</span>
+              <div>
+                <div style="font-size:13px;font-weight:700;color:#2c3e50;">${mat.materialName}${mat.areaLabel?`<span style="font-size:11px;background:#3498db;color:white;padding:2px 7px;border-radius:10px;margin-left:6px;font-weight:600;">${mat.areaLabel}</span>`:''}</div>
+                <div style="font-size:11px;color:#7f8c8d;">${mat.details}</div>
+                <div style="font-size:11px;color:#3498db;font-weight:600;">${mat.orderInfo||''}</div>
+                ${mat.notes?`<div style="font-size:11px;color:#e67e22;margin-top:2px;font-style:italic;">📝 ${mat.notes}</div>`:''}
+              </div>
+            </div>
+            <div style="font-size:18px;font-weight:700;color:#2c3e50;">${formatCurrency(mat.cost)}</div>
+          </div>
+        </div>`).join(''):''}
+      ${e.category!=='none'&&e.materialCost>0?`
+        <div style="border-left:4px solid #27ae60;background:#f8f9fa;padding:12px 16px;margin-bottom:8px;border-radius:4px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:18px;">${matIcon(e.category)}</span>
+              <div>
+                <div style="font-size:13px;font-weight:700;color:#2c3e50;">${e.materialName||'Primary Material'} <span style="font-size:10px;background:#27ae60;color:white;padding:2px 6px;border-radius:4px;margin-left:4px;">CURRENT</span></div>
+                <div style="font-size:11px;color:#7f8c8d;">${e.category==='sod'?`${(e.totalSqFt||0).toFixed(0)} sq ft`:`${(e.totalSqFt||0).toFixed(0)} sq ft × depth = ${(e.cubicYards||0).toFixed(2)} yds`}</div>
+              </div>
+            </div>
+            <div style="font-size:18px;font-weight:700;color:#27ae60;">${formatCurrency(e.materialCost)}</div>
+          </div>
+        </div>`:''}
+      ${e.additionalMaterialsCost>0?`
+        ${e.additionalMaterials&&e.additionalMaterials.length>0?`<div style="margin-bottom:8px;">${e.additionalMaterials.map(m=>`<div style="display:flex;justify-content:space-between;font-size:13px;color:#2c3e50;margin-bottom:4px;"><span>• ${m.description}</span><span>${formatCurrency(m.cost)}</span></div>`).join('')}</div>`:''}
+        <div class="info-row" style="margin-left:16px;font-size:12px;opacity:0.8;"><span>Materials Subtotal:</span><span>${formatCurrency(e.additionalMaterialsBase)}</span></div>
+        <div class="info-row" style="margin-left:16px;font-size:12px;opacity:0.8;"><span>10% Markup:</span><span>${formatCurrency(e.additionalMaterialsMarkup)}</span></div>
+        <div class="info-row"><span>Additional Materials Total:</span><span>${formatCurrency(e.additionalMaterialsCost)}</span></div>`:''}
+      ${e.addOnsCost>0?`${e.geoTextileCost>0?`<div class="info-row"><span>🧵 Geo-Textile Weed Fabric (${e.geoTextileLinearFt} linear ft):</span><span>${formatCurrency(e.geoTextileCost)}</span></div>`:''}${e.edgingCost>0?`<div class="info-row"><span>🔲 Composite Edging (${e.edgingLinearFt} linear ft):</span><span>${formatCurrency(e.edgingCost)}</span></div>`:''}`:''}
+      ${e.laborCost>0?`<div class="info-row"><span>Labor${e.laborHours>0?` (${e.laborHours} ${e.laborHours===1?'hour':'hours'})`:''}:</span><span>${formatCurrency(e.laborCost)}</span></div>`:''}
+      ${e.equipmentCost>0||e.equipmentRentalCost>0?`
+        ${e.equipmentCost>0?`<div class="info-row"><span>Equipment:</span><span>${formatCurrency(e.equipmentCost)}</span></div>${e.equipmentRows&&e.equipmentRows.length>0?`<div style="margin-left:16px;margin-bottom:8px;">${e.equipmentRows.map(eq=>`<div style="display:flex;justify-content:space-between;font-size:12px;color:#7f8c8d;margin-bottom:4px;"><span>• ${eq.description}</span><span>${formatCurrency(eq.cost)}</span></div>`).join('')}</div>`:''}`:''}
+        ${e.equipmentRentalCost>0?`<div class="info-row"><span>Equipment Rental:</span><span>${formatCurrency(e.equipmentRentalCost)}</span></div>${e.equipmentRentalSelections&&e.equipmentRentalSelections.length>0?`<div style="margin-left:16px;margin-bottom:8px;">${e.equipmentRentalSelections.map(eq=>`<div style="display:flex;justify-content:space-between;font-size:12px;color:#7f8c8d;margin-bottom:4px;"><span>• ${eq.name} (${eq.details||eq.duration})</span><span>${formatCurrency(eq.cost)}</span></div>`).join('')}</div>`:''}`:''}`:''} 
+      ${e.deliveryFee>0?`<div class="info-row"><span>Delivery:</span><span>${formatCurrency(e.deliveryFee)}</span></div>`:''}
+      ${e.haulAway>0?`<div class="info-row"><span>Haul Away:</span><span>${formatCurrency(e.haulAway)}</span></div>`:''}
+      <div class="info-row divider" style="font-weight:700;"><span>Subtotal:</span><span>${formatCurrency(e.subtotal)}</span></div>
+      ${e.markupAmount>0?`<div class="info-row"><span>Markup:</span><span>${formatCurrency(e.markupAmount)}</span></div>`:''}
+      <div class="info-row" style="font-weight:700;margin-top:8px;"><span>Total with Markup:</span><span>${formatCurrency(e.totalWithMarkup)}</span></div>
+    </div>
+    ${(e.orderNotes||e.equipmentNotes||e.siteNotes)?`
+      <div style="background:#fff9e6;border:2px solid #f39c12;border-radius:8px;padding:16px;margin-bottom:20px;">
+        <div style="font-weight:700;font-size:14px;color:#e67e22;margin-bottom:12px;">📋 Project Notes</div>
+        ${e.orderNotes?`<div style="margin-bottom:12px;"><div style="font-size:12px;font-weight:700;color:#e67e22;margin-bottom:4px;">📦 ORDER NOTES</div><div style="font-size:13px;color:#2c3e50;background:white;padding:10px;border-radius:6px;line-height:1.5;white-space:pre-wrap;">${e.orderNotes}</div></div>`:''}
+        ${e.equipmentNotes?`<div style="margin-bottom:12px;"><div style="font-size:12px;font-weight:700;color:#3498db;margin-bottom:4px;">🚜 EQUIPMENT NOTES</div><div style="font-size:13px;color:#2c3e50;background:white;padding:10px;border-radius:6px;line-height:1.5;white-space:pre-wrap;">${e.equipmentNotes}</div></div>`:''}
+        ${e.siteNotes?`<div><div style="font-size:12px;font-weight:700;color:#27ae60;margin-bottom:4px;">📐 SITE & MEASUREMENTS</div><div style="font-size:13px;color:#2c3e50;background:white;padding:10px;border-radius:6px;line-height:1.5;white-space:pre-wrap;">${e.siteNotes}</div></div>`:''}
+      </div>`:''}
+    <div class="price-box ${meetsGoal?'success':'warning'}">
+      <h3>🎯 Pricing Recommendation</h3>
+      <div class="big-price">${formatCurrency(e.recommendedPrice)}</div>
+      <div style="font-size:13px;margin-bottom:12px;"><div style="opacity:0.8;margin-bottom:4px;">+ 3% CC Fee: ${formatCurrency(e.ccFee)}</div></div>
+      <div style="font-size:13px;opacity:0.9;margin-bottom:12px;">Target profit margin: ${e.profitMargin.toFixed(1)}%</div>
+      <div class="status-badge">${meetsGoal?`✓ This project meets the ${tg}% profit margin goal`:`⚠ This project is below the ${tg}% profit margin goal`}</div>
+      <div style="font-size:12px;opacity:0.7;">Expected profit: ${formatCurrency(e.targetProfit)}</div>
+    </div>
+    <button onclick="openCustomerSummary()" style="background:linear-gradient(90deg,#f39c12 0%,#e67e22 100%);border:none;margin-bottom:10px;">📄 Customer Summary (Site Survey Report)</button>
+    <button onclick="printWithTitle()" style="background:linear-gradient(90deg,#3498db 0%,#2980b9 100%);border:none;">🖨️ Print / Save as PDF</button>
+  `;
+}
+
+// ============================================================
+// SAVE / LOAD — Google Drive
+// ============================================================
+async function saveProject() {
+  if (!APPS_SCRIPT_URL) { alert('Please configure your Apps Script URL first.'); return; }
+  const pname = document.getElementById('projectName')?.value?.trim();
+  if (!pname) { alert('Please enter a Project Name before saving.'); return; }
+  const data = captureProjectData();
+  setBadge('Saving...', 'loading');
+  try {
+    if (currentFileId) {
+      const choice = confirm('This project is already saved on Drive.\n\nOK = Update existing file\nCancel = Save as a new file');
+      if (choice) {
+        const r = await postToDrive('overwrite', { fileId: currentFileId, data });
+        if (r.success) { setBadge('✓ Drive Connected', 'ok'); showToast('✓ Project updated on Drive!'); }
+        else throw new Error(r.error||'Save failed');
+        return;
+      }
+    }
+    const result = await postToDrive('save', { data });
+    if (result.success) {
+      currentFileId = result.fileId;
+      setBadge('✓ Drive Connected', 'ok');
+      showToast('✓ Project saved to Drive!');
+    } else if (result.conflict) {
+      const addr = document.getElementById('propertyAddress')?.value?.trim()||'';
+      const ow = confirm(`A project named "${pname}" at "${addr}" already exists on Drive.\n\nOK = Overwrite it\nCancel = Do not save`);
+      if (ow) {
+        const r2 = await postToDrive('overwrite', { fileId: result.fileId, data });
+        if (r2.success) { currentFileId = result.fileId; setBadge('✓ Drive Connected', 'ok'); showToast('✓ Project updated on Drive!'); }
+        else throw new Error(r2.error||'Overwrite failed');
+      }
+    } else throw new Error(result.error||'Save failed');
+  } catch(err) { setBadge('Save Error', 'err'); alert('Error saving to Drive: ' + err.message); }
+}
+
+async function openLoadModal() {
+  if (!APPS_SCRIPT_URL) { alert('Please configure your Apps Script URL first.'); return; }
+  document.getElementById('loadModal').style.display = 'flex';
+  document.getElementById('modalStatus').textContent = 'Loading projects from Drive...';
+  document.getElementById('projectListContainer').innerHTML = '';
+  try {
+    const result = await fetchFromDrive('list');
+    if (!result.success) throw new Error(result.error||'Failed to list projects');
+    const projects = result.projects||[];
+    const ms = document.getElementById('modalStatus');
+    const plc = document.getElementById('projectListContainer');
+    if (projects.length === 0) { ms.textContent = 'No saved projects found on Drive.'; return; }
+    ms.textContent = `${projects.length} project${projects.length!==1?'s':''} found — click to load:`;
+    plc.innerHTML = projects.map(p => {
+      const d = new Date(p.lastModified).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+      const safeName = (p.projectName||'').replace(/'/g,'&#39;');
+      return `
+        <div class="project-row" onclick="loadProjectFromDrive('${p.fileId}')">
+          <div>
+            <div class="proj-name">📋 ${p.projectName||'Unnamed'}</div>
+            <div class="proj-addr">${p.propertyAddress||'No address'}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="proj-date">${d}</div>
+            <button onclick="event.stopPropagation();deleteProjectFromDrive('${p.fileId}','${safeName}')"
+              style="width:auto;padding:4px 8px;background:#e74c3c;color:white;border:none;border-radius:4px;font-size:11px;cursor:pointer;letter-spacing:0;text-transform:none;box-shadow:none;">🗑 Delete</button>
+          </div>
+        </div>`;
+    }).join('');
+  } catch(err) { document.getElementById('modalStatus').textContent = 'Error: ' + err.message; }
+}
+
+async function loadProjectFromDrive(fileId) {
+  try {
+    document.getElementById('modalStatus').textContent = 'Loading...';
+    const result = await fetchFromDrive('load', { fileId });
+    if (!result.success) throw new Error(result.error||'Load failed');
+    closeLoadModal();
+    restoreProjectData(result.data);
+    currentFileId = fileId;
+    showToast('✓ Project loaded from Drive!');
+  } catch(err) { alert('Error loading project: ' + err.message); }
+}
+
+async function deleteProjectFromDrive(fileId, name) {
+  if (!confirm(`Delete "${name}" from Drive? This cannot be undone.`)) return;
+  try {
+    const result = await postToDrive('delete', { fileId });
+    if (result.success) { showToast('Project deleted from Drive.'); openLoadModal(); }
+    else throw new Error(result.error);
+  } catch(err) { alert('Error deleting: ' + err.message); }
+}
+
+function closeLoadModal() { document.getElementById('loadModal').style.display = 'none'; }
+function closeModalOnOverlay(e) { if(e.target === document.getElementById('loadModal')) closeLoadModal(); }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.style.display = 'none'; }, 3000);
+}
+
+// ============================================================
+// SITE SURVEY IMPORT  (from the WS Field Survey app)
+// ============================================================
+function renderSurveyLink() {
+  var box = document.getElementById('surveyLinkBox'); if (!box) return;
+  if (surveyRef && surveyRef.folderUrl) {
+    box.style.display = 'block';
+    box.innerHTML = '📎 Linked survey: <b>' + String(surveyRef.customer || 'survey').replace(/</g, '&lt;') + '</b> — <a href="' + surveyRef.folderUrl + '" target="_blank" rel="noopener" style="color:#fff;font-weight:700;">open photos in Drive ↗</a>';
+  } else { box.style.display = 'none'; box.innerHTML = ''; }
+}
+function closeSurveyModal() { document.getElementById('surveyModal').style.display = 'none'; }
+async function openSurveyModal() {
+  if (!APPS_SCRIPT_URL) { alert('Please configure your Apps Script URL first.'); return; }
+  document.getElementById('surveyModal').style.display = 'flex';
+  var st = document.getElementById('surveyModalStatus'), lc = document.getElementById('surveyListContainer');
+  st.textContent = 'Loading surveys from Drive...'; lc.innerHTML = '';
+  try {
+    var r = await fetchFromDrive('listSurveys');
+    if (!r.success) throw new Error(r.error || 'Failed to list surveys');
+    var list = r.surveys || [];
+    if (!list.length) { st.textContent = 'No site surveys found on Drive yet.'; return; }
+    st.textContent = list.length + ' survey' + (list.length !== 1 ? 's' : '') + ' — click to import:';
+    lc.innerHTML = list.map(function (s) {
+      var d = new Date(s.lastModified).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      var nm = String(s.customerName || 'Unnamed').replace(/</g, '&lt;'), ad = String(s.propertyAddress || 'No address').replace(/</g, '&lt;');
+      return '<div class="project-row" onclick="importSurvey(\'' + s.folderId + '\')"><div><div class="proj-name">🏡 ' + nm + '</div><div class="proj-addr">' + ad + ' · ' + s.itemCount + ' items · ' + s.photoCount + ' photos</div></div><div class="proj-date">' + d + '</div></div>';
+    }).join('');
+  } catch (err) { st.textContent = 'Error: ' + err.message; }
+}
+async function importSurvey(folderId) {
+  try {
+    var st = document.getElementById('surveyModalStatus'); if (st) st.textContent = 'Importing...';
+    var r = await fetchFromDrive('loadSurvey', { folderId: folderId });
+    if (!r.success) throw new Error(r.error || 'Load failed');
+    closeSurveyModal();
+    applySurvey(r.survey, folderId, r.folderUrl);
+  } catch (err) { closeSurveyModal(); alert('Error importing survey: ' + err.message); }
+}
+function applySurvey(s, folderId, folderUrl) {
+  if (!s || !Array.isArray(s.items)) { alert('That survey file looks empty or damaged.'); return; }
+  var hasData = completedMaterials.length > 0 || (document.getElementById('siteNotes').value || '').trim() || (document.getElementById('projectName').value || '').trim();
+  if (surveyRef && surveyRef.folderId === folderId && !confirm('This survey was already imported into this estimate. Import it again? (Materials will be added twice.)')) return;
+  if (hasData && !(surveyRef && surveyRef.folderId === folderId) && !confirm('This estimate already has data.\n\nOK = ADD the survey items to it\nCancel = stop (use New Estimate first for a clean start)')) return;
+  var J = s.job || {};
+  var setIfBlank = function (id, v) { var el = document.getElementById(id); if (el && v && !el.value.trim()) el.value = v; };
+  setIfBlank('projectName', J.customerName); setIfBlank('propertyAddress', J.propertyAddress); setIfBlank('projectType', J.projectType);
+  var matCount = 0, warnCount = 0, edgingFt = 0, fabricFt = 0, notes = [];
+  s.items.forEach(function (it) {
+    var q = parseFloat(it.value) || 0; if (!(q > 0)) return;
+    var tag = it.verified ? '' : (it.method === 'photo' ? ' (≈ photo estimate)' : ' (unverified)');
+    var dimTxt = (it.dims && it.dims.length) ? 'Sections: ' + it.dims.map(function (d) { return d[0] + '×' + d[1]; }).join(' + ') + ' ft. ' : '';
+    var catMap = { mulch: 'mulch', rock: 'rock', dirt: 'dirt', sod: 'sod' };
+    var cat = catMap[it.service];
+    if (cat) {
+      var list = MATERIALS[cat], mat = list.find(function (m) { return m.name === it.material; }), warn = '';
+      if (!mat) { mat = list[0]; warn = '⚠ Material not chosen in survey — verify. '; warnCount++; }
+      var cost = 0, cy = 0, details = '', orderInfo = '';
+      if (cat === 'sod') { var si = getSodPricing(q, mat); cost = si.cost; details = si.details; }
+      else { var d = parseFloat(it.depthIn) || 1; cy = q * d / 12 / 27; cost = cy * mat.pricePerYard; details = q.toFixed(0) + ' sq ft × ' + d + '" = ' + cy.toFixed(2) + ' cu yds'; orderInfo = 'Order: ' + (Math.ceil(cy * 10 - 1e-9) / 10).toFixed(1) + ' cu yds (rounded up)'; }
+      completedMaterials.push({ entryId: 'mat_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6), category: cat, materialName: mat.name, areaLabel: it.name || '', cost: cost, details: details, orderInfo: orderInfo, notes: (warn + dimTxt + (it.notes || '') + tag).trim(), cy: cy, sqFt: q, pieces: 0 });
+      matCount++;
+    } else if (it.service === 'edging') { edgingFt += q; }
+    else if (it.service === 'fabric') { fabricFt += q; }
+    else {
+      var unit = it.measure === 'count' ? 'ea' : it.measure === 'length' ? 'lin ft' : 'sq ft';
+      var lbl = { hedge: 'Hedge/Shrub Trim', plants: 'Plants/Trees', removal: 'Removal/Haul-off', other: 'Other' }[it.service] || it.service;
+      notes.push('• ' + lbl + ' — ' + (it.name || '') + ': ' + q + ' ' + unit + (it.heightFt ? ', ' + it.heightFt + ' ft tall' : '') + (it.notes ? ' — ' + it.notes : '') + (dimTxt ? ' (' + dimTxt.trim() + ')' : '') + tag);
+    }
+  });
+  var addOn = function (cbId, ftId, lblId, add) {
+    if (!(add > 0)) return;
+    var cb = document.getElementById(cbId), ft = document.getElementById(ftId);
+    var cur = cb.checked ? (parseFloat(ft.value) || 0) : 0;
+    cb.checked = true; ft.style.display = 'block'; ft.value = (Math.round((cur + add) * 10) / 10);
+    document.getElementById(lblId).classList.add('active');
+  };
+  addOn('includeEdging', 'edgingLinearFt', 'edgingLabel', edgingFt);
+  addOn('includeGeoTextile', 'geoTextileLinearFt', 'geoTextileLabel', fabricFt);
+  var head = '— Site survey' + (s.crew ? ' by ' + s.crew : '') + (s.createdAt ? ' (' + new Date(s.createdAt).toLocaleDateString('en-US') + ')' : '') + ' —';
+  var lines = [head];
+  if (edgingFt > 0) lines.push('• Composite Edging: ' + (Math.round(edgingFt * 10) / 10) + ' lin ft (added to Add-ons)');
+  if (fabricFt > 0) lines.push('• Geo-Textile Weed Fabric: ' + (Math.round(fabricFt * 10) / 10) + ' lin ft (added to Add-ons)');
+  lines = lines.concat(notes);
+  if (s.siteNotes) lines.push('Site notes: ' + s.siteNotes);
+  (s.photos || []).forEach(function (ph, i) { if (ph.notes) lines.push('Photo ' + (i + 1) + (ph.caption ? ' (' + ph.caption + ')' : '') + ' notes: ' + ph.notes); });
+  var lab = s.labor && parseFloat(s.labor.hours) > 0 ? parseFloat(s.labor.hours) : 0;
+  var lh = document.getElementById('laborHours');
+  if (lab > 0 && !(parseFloat(lh.value) > 0)) { lh.value = lab; lines.push('Labor hours (' + lab + ') were suggested from the survey production rates — verify.'); }
+  var sn = document.getElementById('siteNotes'); sn.value = (sn.value ? sn.value.trim() + '\n\n' : '') + lines.join('\n');
+  surveyRef = { folderId: folderId, folderUrl: folderUrl || '', customer: J.customerName || '', importedAt: new Date().toISOString() };
+  renderSurveyLink(); calculate();
+  var msg = '✓ Survey imported: ' + matCount + ' material area' + (matCount !== 1 ? 's' : '') + (edgingFt || fabricFt ? ' + add-ons' : '');
+  showToast(msg);
+  if (warnCount) alert(warnCount + ' item(s) had no material chosen in the survey. They were added with the first material in that category and flagged in the notes — please check them under Cost Breakdown.');
+}
+
+// ============================================================
+// CAPTURE / RESTORE
+// ============================================================
+function captureProjectData() {
+  additionalMaterialRows.forEach(row => {
+    const de = document.querySelector(`.addmat-desc[data-rowid="${row.id}"]`);
+    const ce = document.querySelector(`.addmat-cost[data-rowid="${row.id}"]`);
+    if(de) row.description = de.value; if(ce) row.cost = parseFloat(ce.value)||0;
+  });
+  const data = {
+    timestamp: new Date().toISOString(),
+    projectDetails: { projectName: document.getElementById('projectName')?.value||'', propertyAddress: document.getElementById('propertyAddress')?.value||'', projectType: document.getElementById('projectType')?.value||'' },
+    materials: { category: document.getElementById('materialCategory')?.value||'mulch', type: document.getElementById('materialType')?.value||'' },
+    dimensions: {},
+    addOns: { geoTextile: document.getElementById('includeGeoTextile')?.checked||false, geoTextileLinearFt: document.getElementById('geoTextileLinearFt')?.value||'', edging: document.getElementById('includeEdging')?.checked||false, edgingLinearFt: document.getElementById('edgingLinearFt')?.value||'' },
+    labor: { laborHours: document.getElementById('laborHours')?.value||'', laborRate: document.getElementById('laborRate')?.value||'158', deliveryFee: document.getElementById('deliveryFee')?.value||'', haulAway: document.getElementById('haulAway')?.value||'', markupPercent: document.getElementById('markupPercent')?.value||'0', profitMargin: document.getElementById('profitMarginSlider')?.value||'40' },
+    equipment: equipmentRows.map(r => ({ description: document.getElementById(`equipment-desc-${r.id}`)?.value||'', cost: parseFloat(document.getElementById(`equipment-cost-${r.id}`)?.value)||0 })).filter(e => e.description.trim()),
+    equipmentRental: equipmentRentalSelections.filter(r => r.name&&r.cost>0).map(r => ({ name:r.name, duration:r.duration, baseCost:r.baseCost, insurance:r.insurance, salesTax:r.salesTax, cost:r.cost, details:r.details })),
+    additionalMaterials: additionalMaterialRows.map(r => ({ id:r.id, description:r.description, cost:r.cost })).filter(m => m.description||m.cost),
+    actualCosts: { materials: document.getElementById('actualMaterials')?.value||'', labor: document.getElementById('actualLabor')?.value||'', equipment: document.getElementById('actualEquipment')?.value||'', other: document.getElementById('actualOther')?.value||'', totalPriceCharged: document.getElementById('totalPriceCharged')?.value||'', lines: actualLines },
+    timeTracking: { budgetHours: document.getElementById('budgetHours')?.value||'', actualHours: document.getElementById('actualHours')?.value||'' },
+    projectNotes: { wentWell: document.getElementById('notesWentWell')?.value||'', challenges: document.getElementById('notesChallenges')?.value||'', actionSteps: document.getElementById('notesActionSteps')?.value||'' },
+    generalNotes: { orderNotes: document.getElementById('orderNotes')?.value||'', equipmentNotes: document.getElementById('equipmentNotes')?.value||'', siteNotes: document.getElementById('siteNotes')?.value||'', materialNotes: document.getElementById('materialNotes')?.value||'', materialAreaLabel: document.getElementById('materialAreaLabel')?.value||'' },
+    completedMaterials: completedMaterials||[],
+    changeOrder: { on: !!document.getElementById('changeOrder')?.checked, note: document.getElementById('changeOrderNote')?.value||'', old: document.getElementById('changeOrderOld')?.value||'' },
+    survey: surveyRef
+  };
+  const dc = document.getElementById('dimensionsContainer');
+  if(dc) dc.querySelectorAll('input').forEach(input => { if(input.id) data.dimensions[input.id] = input.value; });
+  return data;
+}
+
+function restoreProjectData(data) {
+  if (!data) return;
+  actualLines = {};
+  if (data.projectDetails) {
+    ['projectName','propertyAddress','projectType'].forEach(id => { const el = document.getElementById(id); if(el) el.value = data.projectDetails[id]||''; });
+  }
+  if (data.materials) {
+    const mc = document.getElementById('materialCategory');
+    if (mc) { mc.value = data.materials.category||'mulch'; updateMaterialOptions(); updateDimensionsInputs(); }
+    setTimeout(() => {
+      const mt = document.getElementById('materialType'); if(mt) mt.value = data.materials.type||'';
+      if (data.dimensions) Object.keys(data.dimensions).forEach(k => { const el = document.getElementById(k); if(el) el.value = data.dimensions[k]; });
+    }, 100);
+  }
+  if (data.addOns) {
+    ['includeGeoTextile','includeEdging'].forEach(id => {
+      const key = id === 'includeGeoTextile' ? 'geoTextile' : 'edging';
+      const ftKey = id === 'includeGeoTextile' ? 'geoTextileLinearFt' : 'edgingLinearFt';
+      const cb = document.getElementById(id); const ftEl = document.getElementById(ftKey);
+      if (cb) { cb.checked = data.addOns[key]||false; if(ftEl) { ftEl.style.display = data.addOns[key]?'block':'none'; ftEl.value = data.addOns[ftKey]||''; } }
+    });
+  }
+  if (data.labor) {
+    [['laborHours','laborHours'],['laborRate','laborRate'],['deliveryFee','deliveryFee'],['haulAway','haulAway'],['markupPercent','markupPercent']].forEach(([elId,key]) => { const el = document.getElementById(elId); if(el) el.value = data.labor[key]||''; });
+    if (document.getElementById('laborRate') && !data.labor.laborRate) document.getElementById('laborRate').value = '158';
+    const pms = document.getElementById('profitMarginSlider'); const pmd = document.getElementById('profitMarginDisplay');
+    if (pms) { pms.value = data.labor.profitMargin||'40'; if(pmd) pmd.textContent = (data.labor.profitMargin||'40')+'%'; }
+  }
+  if (data.equipment && data.equipment.length > 0) {
+    equipmentRows = []; document.getElementById('equipmentContainer').innerHTML = '';
+    data.equipment.forEach(eq => {
+      addEquipmentRow();
+      const lr = equipmentRows[equipmentRows.length-1];
+      setTimeout(() => {
+        const de = document.getElementById(`equipment-desc-${lr.id}`); const ce = document.getElementById(`equipment-cost-${lr.id}`);
+        if(de) { de.value = eq.description; lr.description = eq.description; }
+        if(ce) { ce.value = eq.cost; lr.cost = parseFloat(eq.cost)||0; }
+      }, 50);
+    });
+  }
+  if (data.equipmentRental && data.equipmentRental.length > 0) {
+    equipmentRentalSelections = []; equipmentRentalIdCounter = 0; document.getElementById('equipmentRentalList').innerHTML = '';
+    data.equipmentRental.forEach(rental => {
+      addEquipmentRental(); const id = equipmentRentalIdCounter-1;
+      setTimeout(() => {
+        const te = document.getElementById(`equipment-rental-type-${id}`); const de = document.getElementById(`equipment-rental-duration-${id}`);
+        if(te) te.value = rental.name; if(de) de.value = rental.duration;
+        updateEquipmentRentalCost(id);
+      }, 50);
+    });
+  }
+  if (data.additionalMaterials && data.additionalMaterials.length > 0) {
+    additionalMaterialRows = []; document.getElementById('additionalMaterialsContainer').innerHTML = '';
+    data.additionalMaterials.forEach(mat => {
+      addMaterialRow(); const lr = additionalMaterialRows[additionalMaterialRows.length-1];
+      setTimeout(() => {
+        const de = document.querySelector(`.addmat-desc[data-rowid="${lr.id}"]`); const ce = document.querySelector(`.addmat-cost[data-rowid="${lr.id}"]`);
+        if(de) { de.value = mat.description||''; lr.description = mat.description||''; }
+        if(ce) { ce.value = mat.cost||''; lr.cost = parseFloat(mat.cost)||0; }
+      }, 50);
+    });
+  }
+  if (data.actualCosts) {
+    ['actualMaterials','actualLabor','actualEquipment','actualOther','totalPriceCharged'].forEach(id => { const el = document.getElementById(id); if(el) el.value = data.actualCosts[id.replace('actual','').replace('totalPriceCharged','totalPriceCharged').toLowerCase()]||data.actualCosts[id]||''; });
+    if (document.getElementById('actualMaterials')) document.getElementById('actualMaterials').value = data.actualCosts.materials||'';
+    if (document.getElementById('actualLabor')) document.getElementById('actualLabor').value = data.actualCosts.labor||'';
+    if (document.getElementById('actualEquipment')) document.getElementById('actualEquipment').value = data.actualCosts.equipment||'';
+    if (document.getElementById('actualOther')) document.getElementById('actualOther').value = data.actualCosts.other||'';
+    if (document.getElementById('totalPriceCharged')) document.getElementById('totalPriceCharged').value = data.actualCosts.totalPriceCharged||'';
+    if (data.actualCosts.lines && typeof data.actualCosts.lines === 'object') actualLines = Object.assign({}, data.actualCosts.lines);
+    else { [['materials','mat'],['equipment','eq'],['other','oth']].forEach(([k,sec]) => { if (parseFloat(data.actualCosts[k])>0) actualLines['x|'+sec] = String(data.actualCosts[k]); }); } // older saves had totals only
+    if (data.actualCosts.materials||data.actualCosts.labor) setTimeout(() => updateActualComparison(), 300);
+    setTimeout(() => { if (typeof actRefreshBtn === 'function') actRefreshBtn(); }, 350);
+  }
+  if (data.timeTracking) {
+    if (document.getElementById('budgetHours')) document.getElementById('budgetHours').value = data.timeTracking.budgetHours||'';
+    if (document.getElementById('actualHours')) document.getElementById('actualHours').value = data.timeTracking.actualHours||'';
+    if (data.timeTracking.actualHours) setTimeout(() => updateTimeTracking(), 300);
+  }
+  if (data.projectNotes) {
+    if (document.getElementById('notesWentWell')) document.getElementById('notesWentWell').value = data.projectNotes.wentWell||'';
+    if (document.getElementById('notesChallenges')) document.getElementById('notesChallenges').value = data.projectNotes.challenges||'';
+    if (document.getElementById('notesActionSteps')) document.getElementById('notesActionSteps').value = data.projectNotes.actionSteps||'';
+  }
+  if (data.generalNotes) {
+    if (document.getElementById('orderNotes')) document.getElementById('orderNotes').value = data.generalNotes.orderNotes||'';
+    if (document.getElementById('equipmentNotes')) document.getElementById('equipmentNotes').value = data.generalNotes.equipmentNotes||'';
+    if (document.getElementById('siteNotes')) document.getElementById('siteNotes').value = data.generalNotes.siteNotes||'';
+    if (document.getElementById('materialNotes')) document.getElementById('materialNotes').value = data.generalNotes.materialNotes||'';
+    if (document.getElementById('materialAreaLabel')) document.getElementById('materialAreaLabel').value = data.generalNotes.materialAreaLabel||'';
+  }
+  if (data.completedMaterials) completedMaterials = data.completedMaterials;
+  if (document.getElementById('changeOrder')) { document.getElementById('changeOrder').checked = !!(data.changeOrder && data.changeOrder.on); document.getElementById('changeOrderNote').value = (data.changeOrder && data.changeOrder.note) || ''; document.getElementById('changeOrderOld').value = (data.changeOrder && data.changeOrder.old) || ''; toggleChangeOrder(); }
+  surveyRef = data.survey || null; renderSurveyLink();
+  setTimeout(() => { const dc = document.getElementById('dimensionsContainer'); dc?.querySelectorAll('input').forEach(input => input.addEventListener('input', () => calculate())); }, 150);
+  setTimeout(() => calculate(), 300);
+}
+
+function toggleChangeOrder() {
+  var on = !!(document.getElementById('changeOrder') || {}).checked;
+  var lab = document.getElementById('coLabel'), note = document.getElementById('changeOrderNote');
+  if (lab) { lab.style.background = on ? '#fff3cd' : ''; lab.style.borderColor = on ? '#f39c12' : ''; }
+  if (note) note.style.display = on ? 'block' : 'none';
+  var old = document.getElementById('changeOrderOld'); if (old) old.style.display = on ? 'block' : 'none';
+  if (typeof calculate === 'function') calculate();
+}
+
+function newEstimate() {
+  if (!confirm('Start a new estimate? This will clear all current data.')) return;
+  surveyRef = null; renderSurveyLink();
+  document.querySelectorAll('input[type="text"], input[type="number"]').forEach(input => {
+    if (!['profitMarginSlider','appsScriptUrl'].includes(input.id)) input.value = '';
+  });
+  document.querySelectorAll('textarea').forEach(ta => ta.value = '');
+  if (document.getElementById('laborRate')) document.getElementById('laborRate').value = '158';
+  if (document.getElementById('profitMarginSlider')) { document.getElementById('profitMarginSlider').value = '40'; document.getElementById('profitMarginDisplay').textContent = '40%'; }
+  if (document.getElementById('markupPercent')) document.getElementById('markupPercent').value = '0';
+  document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+  toggleChangeOrder();
+  if (document.getElementById('geoTextileLinearFt')) document.getElementById('geoTextileLinearFt').style.display = 'none';
+  if (document.getElementById('edgingLinearFt')) document.getElementById('edgingLinearFt').style.display = 'none';
+  if (document.getElementById('materialCategory')) { document.getElementById('materialCategory').value = 'mulch'; updateMaterialOptions(); updateDimensionsInputs(); }
+  equipmentRows = []; document.getElementById('equipmentContainer').innerHTML = '';
+  equipmentRentalSelections = []; equipmentRentalIdCounter = 0; document.getElementById('equipmentRentalList').innerHTML = '';
+  additionalMaterialRows = []; document.getElementById('additionalMaterialsContainer').innerHTML = '';
+  completedMaterials = []; currentFileId = null; actualLines = {};
+  ['actualMaterials','actualLabor','actualEquipment','actualOther','totalPriceCharged','budgetHours','actualHours'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  const acs = document.getElementById('actualCostsSection'); if(acs) acs.style.display = 'none';
+  const tb = document.getElementById('toggleActualCosts'); if(tb) { tb.textContent = '📈 Track Actual Costs (Budget vs Actual)'; tb.style.background = 'linear-gradient(90deg,#9b59b6 0%,#8e44ad 100%)'; }
+  calculate();
+}
+
+// ============================================================
+// ACTUAL COSTS PAGE  (opens full screen; line items come from the loaded estimate)
+// ============================================================
+var actualLines = {};   // line key -> actual $ typed for that estimate line (saved with the project)
+var actItemList = [];   // [{key,sec,label,short,sub,budget}] rebuilt from the estimate every time the page opens
+var ACT_SEC = { mat: ['🧱 Materials', 'materials'], eq: ['🚜 Equipment', 'equipment'], oth: ['📦 Add-ons, delivery & other', 'costs'] };
+var ACT_IDS = { mat: 'actualMaterials', eq: 'actualEquipment', oth: 'actualOther' };
+
+function actNum(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+function actVal(id) { var el = document.getElementById(id); return el ? el.value : ''; }
+function actCust() { return ((document.getElementById('projectName') || {}).value || '').replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+// One line per thing in the estimate: every material (mulch, rock, dirt, sod), extra materials, equipment, rentals, add-ons, delivery, haul-away
+function actItems() {
+  calculate();
+  var e = window.lastSummaryData || {}, g = groupMaterials(e), out = [], seen = {};
+  var add = function (sec, base, label, short, sub, budget) {
+    var key = base; seen[key] = (seen[key] || 0) + 1; if (seen[key] > 1) key += '#' + seen[key];
+    out.push({ key: key, sec: sec, label: label, short: short, sub: sub || '', budget: budget || 0 });
+  };
+  // Same material = one line (bulk purchases can't be split by bed), so combine areas that use the same product
+  var byMat = {}, order = [];
+  g.items.forEach(function (i) {
+    var k = i.category + '|' + i.name, a = byMat[k];
+    if (!a) { a = byMat[k] = { category: i.category, name: i.name, cost: 0, cy: 0, sq: 0, areas: [] }; order.push(k); }
+    a.cost += i.cost || 0; a.cy += i.cy || 0; a.sq += i.sq || 0; if (i.area && a.areas.indexOf(i.area) < 0) a.areas.push(i.area);
+  });
+  order.forEach(function (k) {
+    var a = byMat[k];
+    var q = a.category === 'sod' ? (a.sq > 0 ? Math.round(a.sq).toLocaleString('en-US') + ' sq ft' : '') : (a.cy > 0 ? a.cy.toFixed(2) + ' cu yd' : '');
+    var cat = { mulch: 'Mulch', rock: 'Decorative rock', dirt: 'Dirt / soil', sod: 'Sod' }[a.category] || '';
+    var areaTxt = a.areas.length > 1 ? a.areas.length + ' areas combined' : (a.areas[0] || '');
+    add('mat', 'm|' + a.category + '|' + a.name, matIcon(a.category) + ' ' + a.name, a.name, [cat, q, areaTxt].filter(Boolean).join(' · '), a.cost);
+  });
+  (e.additionalMaterials || []).forEach(function (m) { add('mat', 'am|' + m.description, '📦 ' + m.description, m.description, 'Extra material · estimate includes 10% markup', (m.cost || 0) * 1.10); });
+  (e.equipmentRows || []).forEach(function (r) { add('eq', 'eq|' + r.description, '🔧 ' + r.description, r.description, '', r.cost); });
+  (e.equipmentRentalSelections || []).forEach(function (r) { add('eq', 'rent|' + r.name + '|' + (r.duration || ''), '🚜 ' + r.name, r.name, 'Rental' + (r.duration ? ' · ' + r.duration : ''), r.cost); });
+  if (e.geoTextileCost > 0) add('oth', 'geo', '🧵 Geo-Textile Weed Fabric', 'Geo-textile weed fabric', (e.geoTextileLinearFt || 0) + ' lin ft', e.geoTextileCost);
+  if (e.edgingCost > 0) add('oth', 'edg', '🔲 Composite Edging', 'Composite edging', (e.edgingLinearFt || 0) + ' lin ft', e.edgingCost);
+  if (e.deliveryFee > 0) add('oth', 'del', '🚚 Delivery fee', 'Delivery fee', '', e.deliveryFee);
+  if (e.haulAway > 0) add('oth', 'haul', '🗑️ Haul-away / disposal', 'Haul-away / disposal', '', e.haulAway);
+  return out;
+}
+function actRow(i) {
+  var cur = actualLines[i.key];
+  return '<div class="act-row' + (i.extra ? ' act-extra' : '') + '"><div class="act-lbl">' + escH(i.label) + (i.sub ? '<small>' + escH(i.sub) + '</small>' : '') + '</div>'
+    + '<div class="act-bud">' + (i.extra ? '—' : formatCurrency(i.budget)) + '</div>'
+    + '<input type="number" inputmode="decimal" step="0.01" min="0" placeholder="Spent $" data-key="' + escH(i.key) + '" data-sec="' + i.sec + '" data-bud="' + (i.extra ? '' : i.budget) + '" value="' + escH(cur == null ? '' : cur) + '" oninput="actLineInput(this)">'
+    + '<div class="act-var"></div></div>';
+}
+function actVar(row) {
+  var inp = row.querySelector('input'), out = row.querySelector('.act-var'); if (!inp || !out) return;
+  if (inp.dataset.bud === '' || inp.value === '') { out.textContent = ''; return; }
+  var bud = actNum(inp.dataset.bud), d = actNum(inp.value) - bud, tol = Math.max(1, bud * 0.05);
+  out.style.color = d > tol ? '#e74c3c' : d < -tol ? '#2980b9' : '#27ae60';
+  out.textContent = (d > 0 ? '+' : '') + formatCurrency(d);
+}
+function actRenderLines() {
+  actItemList = actItems();
+  var html = '<div class="act-row act-head"><div>Item</div><div class="act-bud">Estimate</div><div style="text-align:right">Actual spent</div><div class="act-var">Over / under</div></div>';
+  if (!actItemList.length) html += '<p style="color:#7f8c8d;font-size:13px;">No materials, equipment or add-ons are in this estimate yet. Use the “other” lines below, or add items to the estimate first.</p>';
+  ['mat', 'eq', 'oth'].forEach(function (sec) {
+    html += '<div class="act-bh">' + ACT_SEC[sec][0] + '</div>';
+    actItemList.filter(function (i) { return i.sec === sec; }).forEach(function (i) { html += actRow(i); });
+    html += actRow({ key: 'x|' + sec, sec: sec, label: '➕ Other ' + ACT_SEC[sec][1] + ' not in the estimate', sub: 'Anything bought or used that was not planned', budget: 0, extra: true });
+  });
+  var host = document.getElementById('actLines'); host.innerHTML = html;
+  Array.prototype.forEach.call(host.querySelectorAll('.act-row'), actVar);
+}
+function actLineInput(inp) {
+  if (inp.value === '') delete actualLines[inp.dataset.key]; else actualLines[inp.dataset.key] = inp.value;
+  actVar(inp.parentNode); actRollup();
+}
+// Section totals feed the same fields the budget-vs-actual comparison already uses
+function actRollup() {
+  var tot = { mat: 0, eq: 0, oth: 0 }, any = { mat: false, eq: false, oth: false };
+  Array.prototype.forEach.call(document.querySelectorAll('#actLines input[data-key]'), function (i) {
+    if (i.value !== '') { tot[i.dataset.sec] += actNum(i.value); any[i.dataset.sec] = true; }
+  });
+  Object.keys(ACT_IDS).forEach(function (k) { var el = document.getElementById(ACT_IDS[k]); if (el) el.value = any[k] ? tot[k].toFixed(2) : ''; });
+  updateActualComparison();
+}
+function openActualPage() {
+  calculate();
+  var e = window.lastSummaryData || {};
+  actRenderLines(); actRollup();
+  var nm = (e.projectName || '').trim(), ad = (e.propertyAddress || '').trim();
+  document.getElementById('actProj').innerHTML = nm || ad ? '<b>' + escH(nm || 'Untitled project') + '</b>' + (ad ? ' · ' + escH(ad) : '') : '<i>No project name entered yet.</i>';
+  document.getElementById('actLaborBud').textContent = 'Estimate: ' + formatCurrency(e.laborCost || 0) + ' (' + (e.laborHours || 0) + ' h). Fills in automatically from Actual Hours below; you can also type it.';
+  document.getElementById('actTitle').textContent = 'Actual Costs';
+  showActualEntry(true);
+  var pg = document.getElementById('actualPage'); pg.style.display = 'block'; pg.scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+  updateTimeTracking();
+}
+function closeActualPage() { document.getElementById('actualPage').style.display = 'none'; document.body.style.overflow = ''; actRefreshBtn(); }
+function toggleActualCostsSection() { openActualPage(); }
+function actRefreshBtn() {
+  var tb = document.getElementById('toggleActualCosts'); if (!tb) return;
+  var any = ['actualMaterials', 'actualLabor', 'actualEquipment', 'actualOther', 'totalPriceCharged', 'actualHours'].some(function (id) { return actNum(actVal(id)) > 0; });
+  tb.textContent = any ? '✓ Actual Costs Tracking Active (tap to open)' : '📈 Track Actual Costs (Budget vs Actual)';
+  tb.style.background = any ? 'linear-gradient(90deg,#27ae60 0%,#229954 100%)' : 'linear-gradient(90deg,#9b59b6 0%,#8e44ad 100%)';
+}
+function showActualEntry(keepTop) {
+  document.getElementById('actReportWrap').style.display = 'none';
+  document.getElementById('actEntry').style.display = 'block';
+  document.getElementById('actTitle').textContent = 'Actual Costs';
+  if (!keepTop) document.getElementById('actualPage').scrollTop = 0;
+}
+function showActualReport() {
+  actRollup();
+  buildActualReport();
+  document.getElementById('actEntry').style.display = 'none';
+  document.getElementById('actReportWrap').style.display = 'block';
+  document.getElementById('actTitle').textContent = 'Final Report';
+  document.getElementById('actMsg').textContent = '';
+  document.getElementById('actualPage').scrollTop = 0;
+}
+
+// ---------- Final report: budget vs actual, what went well, what to improve ----------
+function buildActualReport() {
+  calculate();
+  var e = window.lastSummaryData || {}, sc = document.getElementById('summaryContent');
+  var cats = [['mat', 'Materials'], ['lab', 'Labor'], ['eq', 'Equipment'], ['oth', 'Add-ons, delivery & other']];
+  var bud = { mat: actNum(sc.getAttribute('data-materials')), lab: actNum(sc.getAttribute('data-labor')), eq: actNum(sc.getAttribute('data-equipment')), oth: actNum(sc.getAttribute('data-other')) };
+  var act = { mat: actNum(actVal('actualMaterials')), lab: actNum(actVal('actualLabor')), eq: actNum(actVal('actualEquipment')), oth: actNum(actVal('actualOther')) };
+  var budT = bud.mat + bud.lab + bud.eq + bud.oth, actT = act.mat + act.lab + act.eq + act.oth;
+  var price = actNum(actVal('totalPriceCharged')), target = actNum(actVal('profitMarginSlider')) || 40;
+  var bh = actNum(actVal('budgetHours')), ah = actNum(actVal('actualHours'));
+  var money = formatCurrency, sgn = function (d) { return (d > 0 ? '+' : '') + money(d); };
+  var missing = cats.filter(function (c) { return bud[c[0]] > 0 && act[c[0]] === 0; }).map(function (c) { return c[1]; });
+  var ap = price - actT, apm = price > 0 ? ap / price * 100 : 0, diffT = actT - budT, pctT = budT > 0 ? diffT / budT * 100 : 0;
+
+  // line items with an actual typed in
+  var rows = actItemList.filter(function (i) { return actualLines[i.key] != null && actualLines[i.key] !== ''; })
+    .map(function (i) { var a = actNum(actualLines[i.key]); return { sec: i.sec, name: i.short, sub: i.sub, bud: i.budget, act: a, d: a - i.budget }; });
+  var extras = [['mat', 'materials'], ['eq', 'equipment'], ['oth', 'other costs']].map(function (x) { return { sec: x[0], name: 'Not in estimate: ' + x[1], sub: '', bud: 0, act: actNum(actualLines['x|' + x[0]]), d: actNum(actualLines['x|' + x[0]]) }; }).filter(function (r) { return r.act > 0; });
+  var extraTot = extras.reduce(function (t, r) { return t + r.act; }, 0);
+
+  // highlights (kept short: the top few of each)
+  var well = [], imp = [];
+  if (actT > 0 && budT > 0 && !missing.length) {
+    if (pctT <= -5) well.push('Total job cost came in ' + money(-diffT) + ' (' + Math.abs(pctT).toFixed(0) + '%) under the estimate.');
+    else if (pctT <= 5) well.push('Total job cost stayed within 5% of the estimate (' + sgn(diffT) + ').');
+    else imp.push('Total job cost ran ' + money(diffT) + ' (' + pctT.toFixed(0) + '%) over the estimate.');
+  }
+  if (price > 0 && actT > 0) {
+    if (apm >= target - 2) well.push('Profit margin was ' + apm.toFixed(1) + '% against a ' + target + '% target' + (apm > target + 2 ? ', so the target was exceeded.' : '.'));
+    else imp.push('Profit margin was ' + apm.toFixed(1) + '%, ' + (target - apm).toFixed(1) + ' points below the ' + target + '% target. Review the pricing and the biggest over-budget items.');
+  }
+  if (ah > 0 && bh > 0) {
+    if (ah <= bh * 1.05) well.push('Crew finished in ' + ah + ' h against ' + bh + ' h budgeted (' + (bh / ah * 100).toFixed(0) + '% efficiency).');
+    else imp.push('The job took ' + (ah - bh).toFixed(1) + ' h longer than budgeted (' + ah + ' h vs ' + bh + ' h). Add labor time to similar future estimates.');
+  }
+  rows.filter(function (r) { return r.d < -Math.max(25, r.bud * 0.10); }).sort(function (a, b) { return a.d - b.d; }).slice(0, 2)
+    .forEach(function (r) { well.push(r.name + ' cost ' + money(-r.d) + ' less than estimated.'); });
+  rows.filter(function (r) { return r.d > Math.max(25, r.bud * 0.10); }).sort(function (a, b) { return b.d - a.d; }).slice(0, 3)
+    .forEach(function (r) { imp.push(r.name + ' cost ' + money(r.d) + ' more than estimated (' + money(r.act) + ' vs ' + money(r.bud) + '). Check the quantity or price used in the estimate.'); });
+  if (extraTot > 0) imp.push(money(extraTot) + ' was spent on items that were not in the estimate. Add them to future estimates or include a buffer.');
+  if (!well.length) well.push(actT > 0 ? 'No standout savings on this job.' : 'Enter actual costs to see what went well.');
+  if (!imp.length) imp.push(actT > 0 ? 'No major problem areas. Keep using the same approach.' : 'Enter actual costs to see areas to improve.');
+  well = well.slice(0, 4); imp = imp.slice(0, 4);
+  var li = function (a) { return '<ul style="list-style:disc;margin:4px 0 0 20px;padding:0;">' + a.map(function (t) { return '<li style="display:list-item;margin-bottom:5px;">' + escH(t) + '</li>'; }).join('') + '</ul>'; };
+
+  var today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  var tone = actT === 0 ? '#95a5a6' : (price > 0 ? (apm >= target - 2 ? '#27ae60' : apm >= target - 5 ? '#f39c12' : '#e74c3c') : (pctT <= 5 ? '#27ae60' : '#e74c3c'));
+  var status = actT === 0 ? 'No actual costs entered yet' : (Math.abs(pctT) <= 5 ? '✓ On budget' : pctT < 0 ? '↓ Under budget' : '↑ Over budget') + (budT > 0 && !missing.length ? ' (' + sgn(diffT) + ', ' + (pctT >= 0 ? '+' : '') + pctT.toFixed(1) + '%)' : '');
+  var cell = function (k, v) { return '<div style="flex:1;min-width:110px;text-align:center;padding:6px 4px;"><div style="font-size:11px;color:#7f8c8d;text-transform:uppercase;">' + k + '</div><div style="font-size:16px;font-weight:700;color:#2c3e50;">' + v + '</div></div>'; };
+  var info = [['Project', e.projectName], ['Property', e.propertyAddress], ['Project type', e.projectType]].filter(function (x) { return x[1]; })
+    .map(function (x) { return '<tr><th style="width:130px">' + x[0] + '</th><td>' + escH(x[1]) + '</td></tr>'; }).join('');
+  var R = ' style="text-align:right"';
+  var catRows = cats.map(function (c) {
+    var k = c[0], has = act[k] > 0, d = act[k] - bud[k];
+    return '<tr><td>' + c[1] + '</td><td' + R + '>' + money(bud[k]) + '</td><td' + R + '>' + (has ? money(act[k]) : '—') + '</td><td' + R + '>' + (has ? '<b style="color:' + (d > Math.max(1, bud[k] * 0.05) ? '#e74c3c' : d < -Math.max(1, bud[k] * 0.05) ? '#2980b9' : '#27ae60') + '">' + sgn(d) + '</b>' : '—') + '</td></tr>';
+  }).join('') + '<tr><td><b>Total</b></td><td' + R + '><b>' + money(budT) + '</b></td><td' + R + '><b>' + (actT > 0 ? money(actT) : '—') + '</b></td><td' + R + '><b>' + (actT > 0 && !missing.length ? sgn(diffT) : '—') + '</b></td></tr>';
+  var detailParts = [];
+  ['mat', 'eq', 'oth'].forEach(function (sec) {
+    var lst = actItemList.filter(function (i) { return i.sec === sec; }).map(function (i) { var a = actualLines[i.key]; var has = a != null && a !== ''; return { name: i.short, sub: i.sub, bud: i.budget, act: has ? actNum(a) : null }; })
+      .concat(extras.filter(function (r) { return r.sec === sec; }).map(function (r) { return { name: r.name, sub: '', bud: 0, act: r.act }; }));
+    if (!lst.length) return;
+    detailParts.push('<tr><td colspan="4" style="background:#f4f6f8;"><b>' + ACT_SEC[sec][0] + '</b></td></tr>' + lst.map(function (r) {
+      var d = r.act == null ? null : r.act - r.bud;
+      return '<tr><td>' + escH(r.name) + (r.sub ? '<br><small style="color:#7f8c8d">' + escH(r.sub) + '</small>' : '') + '</td><td' + R + '>' + (r.bud ? money(r.bud) : '—') + '</td><td' + R + '>' + (r.act == null ? '<span style="color:#95a5a6">not entered</span>' : money(r.act)) + '</td><td' + R + '>' + (d == null || !r.bud ? '—' : '<b style="color:' + (d > Math.max(1, r.bud * 0.05) ? '#e74c3c' : d < -Math.max(1, r.bud * 0.05) ? '#2980b9' : '#27ae60') + '">' + sgn(d) + '</b>') + '</td></tr>';
+    }).join(''));
+  });
+  var notes = [['✅ What went well (crew notes)', 'notesWentWell'], ['⚠️ Challenges / issues', 'notesChallenges'], ['🎯 Action steps for future jobs', 'notesActionSteps']]
+    .filter(function (n) { return actVal(n[1]).trim(); })
+    .map(function (n) { return '<div style="margin-bottom:8px;"><b>' + n[0] + '</b><div style="white-space:pre-wrap;">' + escH(actVal(n[1]).trim()) + '</div></div>'; }).join('');
+
+  var h = '<div style="display:flex;gap:14px;align-items:center"><img src="https://static.wixstatic.com/media/99a075_f0b64d954a90417ba2ac87c06f85804a~mv2.png" style="height:64px;width:auto" alt=""><div><h1>Job Cost Report</h1><div style="color:#7f8c8d;font-size:13px">WS Lawn Care Services, LLC · ' + today + ' · Internal</div></div></div>'
+    + (info ? '<table style="margin-top:12px">' + info + '</table>' : '')
+    + '<div class="act-sec"><h2>Summary</h2><div style="border:2px solid ' + tone + ';border-radius:8px;padding:10px 12px;"><div style="font-weight:700;color:' + tone + ';text-align:center;margin-bottom:6px;">' + escH(status) + '</div><div style="display:flex;flex-wrap:wrap;gap:4px;">'
+    + cell('Price charged', price > 0 ? money(price) : '—') + cell('Actual cost', actT > 0 ? money(actT) : '—') + cell('Profit', price > 0 && actT > 0 ? money(ap) + ' (' + apm.toFixed(1) + '%)' : '—') + cell('Hours', ah > 0 ? ah + ' h' + (bh > 0 ? ' of ' + bh + ' h' : '') : '—') + '</div></div></div>'
+    + '<div class="act-sec"><h2>✅ What went well</h2>' + li(well) + '</div>'
+    + '<div class="act-sec"><h2>⚠️ Areas to improve</h2>' + li(imp) + '</div>'
+    + '<div class="act-sec"><h2>Budget vs actual</h2><table><tr><th>Category</th><th' + R + '>Estimate</th><th' + R + '>Actual</th><th' + R + '>Over / under</th></tr>' + catRows + '</table></div>'
+    + detailParts.map(function (rowsHtml, n) { return '<div class="act-sec"' + (n === 0 ? ' data-pagebreak="1"' : '') + '>' + (n === 0 ? '<h2>Line item detail</h2>' : '') + '<table><tr><th>Item</th><th' + R + '>Estimate</th><th' + R + '>Actual</th><th' + R + '>Over / under</th></tr>' + rowsHtml + '</table></div>'; }).join('')
+    + (notes ? '<div class="act-sec"><h2>Crew notes</h2><div>' + notes + '</div></div>' : '')
+    + (missing.length ? '<div class="no-print" style="margin-top:14px;padding:10px 12px;background:#fff3cd;border:2px solid #f39c12;border-radius:6px;font-size:13px;">⚠ No actuals entered for: <b>' + escH(missing.join(', ')) + '</b>. The report treats these as not tracked. Tap “Edit actuals” to add them.</div>' : '')
+    + '<div class="cs-foot">WS Lawn Care Services, LLC · Internal job cost report · contains pricing and profit data</div>';
+  document.getElementById('actBody').innerHTML = h;
+}
+
+function actMsg(t, bad, html) { var m = document.getElementById('actMsg'); m.style.color = bad ? '#c0392b' : '#27ae60'; if (html) m.innerHTML = t; else m.textContent = t; }
+function actPdfName() { var nm = actCust(); return 'WS Lawn Care Services, LLC' + (nm ? ' - ' + nm : '') + ' - Actual Cost Report - ' + new Date().toISOString().slice(0, 10) + '.pdf'; }
+function actLoadScript(url) { return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = url; sc.onload = res; sc.onerror = function () { rej(new Error('Could not load the PDF tool (check your connection).')); }; document.head.appendChild(sc); }); }
+async function actPdfBlob() {
+  if (!window.html2canvas) await actLoadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+  if (!(window.jspdf && window.jspdf.jsPDF)) await actLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  return buildSummaryPdf(document.getElementById('actBody'));
+}
+// Saves the report PDF next to the customer's survey (the same savePdf action the Customer Summary uses)
+// Saves the project data (estimate + actuals) to the same project file the Save to Drive button uses
+async function actSaveProject() {
+  if (!actCust()) throw new Error('Enter a Project Name on the estimate first.');
+  var data = captureProjectData();
+  if (currentFileId) {
+    var o = await postToDrive('overwrite', { fileId: currentFileId, data: data });
+    if (!o.success) throw new Error(o.error || 'Project save failed');
+    return;
+  }
+  var r = await postToDrive('save', { data: data });
+  if (r.success) { currentFileId = r.fileId; return; }
+  if (r.conflict) {
+    if (!confirm('A project with this name and address already exists on Drive.\n\nOK = Update it with these actuals\nCancel = Stop (nothing saved)')) throw new Error('Cancelled. Nothing was saved.');
+    var o2 = await postToDrive('overwrite', { fileId: r.fileId, data: data });
+    if (!o2.success) throw new Error(o2.error || 'Project save failed');
+    currentFileId = r.fileId; return;
+  }
+  throw new Error(r.error || 'Project save failed');
+}
+async function saveActualReportToDrive() {
+  if (!APPS_SCRIPT_URL) { alert('Please configure your Apps Script URL first.'); return; }
+  if (!actCust()) { alert('Please enter a Project Name on the estimate before saving.'); return; }
+  var fid = (surveyRef && surveyRef.folderId) || '';
+  if (!fid && !confirm('No customer survey folder is linked to this project, so the PDF will go to the default Drive folder.\n\nOK = Save anyway\nCancel = Do not save')) return;
+  try {
+    actMsg('Saving project…');
+    await actSaveProject();
+    actMsg('Project saved. Building PDF…');
+    var b = await actPdfBlob();
+    actMsg('Uploading PDF to Drive…');
+    var b64 = await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result).split(',')[1]); }; fr.onerror = rej; fr.readAsDataURL(b); });
+    var r = await postToDrive('savePdf', { folderId: fid, fileName: actPdfName(), base64: b64 });
+    if (!r || !r.success) throw new Error((r && r.error) ? r.error : 'Drive did not confirm the save.');
+    var link = r.url && /^https:\/\//i.test(r.url) ? ' <a href="' + escH(r.url) + '" target="_blank" rel="noopener noreferrer">Open PDF</a>' : '';
+    actMsg('✓ Project and report saved to ' + (fid ? 'the customer’s folder' : 'Drive') + '.' + link, false, true);
+  } catch (err) { actMsg('Could not save: ' + (err && err.message ? err.message : err), true); }
+}
+function printActualReport() {
+  var nm = actCust(), title = 'WS Lawn Care Services, LLC' + (nm ? ' - ' + nm : '') + ' - Actual Cost Report';
+  var framed = false; try { framed = window.self !== window.top; } catch (err) { framed = true; }
+  if (!framed) {
+    var old = document.title; document.title = title; document.body.classList.add('pa');
+    var done = function () { document.title = old; document.body.classList.remove('pa'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done); window.print(); return;
+  }
+  // inside an iframe (SuiteDash) the PDF would be named after the parent page, so print from our own small window
+  var clone = document.getElementById('actBody').cloneNode(true);
+  Array.prototype.forEach.call(clone.querySelectorAll('.no-print'), function (n) { n.remove(); });
+  var w = window.open('', '_blank');
+  if (!w) { alert('Your browser blocked the pop-up. Allow pop-ups for this page and tap Print again.'); return; }
+  var css = '@page{size:letter;margin:.5in}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;line-height:1.4;color:#000}'
+    + '#actBody{max-width:820px;margin:0 auto;padding:10px}h1{font-size:22px}h2{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#27ae60;margin:20px 0 8px}'
+    + 'table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border-bottom:1px solid #e0e0e0;padding:6px 4px;text-align:left;vertical-align:top}th{font-size:12px;color:#7f8c8d;text-transform:uppercase}ul{margin:4px 0 0 18px;padding:0}li{margin-bottom:5px}'
+    + '.act-sec,tr{break-inside:avoid;page-break-inside:avoid}.act-sec[data-pagebreak]{break-before:page;page-break-before:always}'
+    + '.cs-foot{margin-top:24px;padding-top:10px;border-top:2px solid #27ae60;font-size:12px;color:#7f8c8d;text-align:center}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + escH(title) + '</title><style>' + css + '</style></head><body><div id="actBody">' + clone.innerHTML + '</div></body></html>');
+  w.document.close();
+  setTimeout(function () { try { w.focus(); w.print(); } catch (err) {} }, 700);
+}
+
+function updateTimeTracking() {
+  const bh = parseFloat(document.getElementById('budgetHours')?.value)||0;
+  const ah = parseFloat(document.getElementById('actualHours')?.value)||0;
+  const lr = parseFloat(document.getElementById('laborRate')?.value)||158;
+  const td = document.getElementById('timeTrackingDisplay'); if(!td) return;
+  if (ah === 0) { td.style.display = 'none'; return; }
+  const diff = ah-bh, eff = bh>0?(bh/ah)*100:0, blc = bh*lr, alc = ah*lr, cd = alc-blc;
+  const sc = Math.abs(diff/(bh||1)*100)<=10?'#27ae60':ah<=bh?'#3498db':'#e74c3c';
+  td.style.display = 'block';
+  td.innerHTML = `
+    <div style="text-align:center;padding:16px;background:white;border:3px solid ${sc};border-radius:8px;margin-bottom:12px;">
+      <div style="font-size:12px;color:#7f8c8d;margin-bottom:6px;">TIME EFFICIENCY</div>
+      <div style="font-size:32px;font-weight:700;color:${sc};">${eff.toFixed(0)}%</div>
+      <div style="font-size:13px;color:${sc};font-weight:600;">${ah<=bh?'✓ On/Under Budget':'⚠ Over Budget'} | ${diff>=0?'+':''}${diff.toFixed(1)}h</div>
+    </div>
+    <div style="background:white;padding:12px;border-radius:8px;font-size:12px;color:#2c3e50;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Budget: ${bh}h @ ${formatCurrency(lr)}/hr</span><span style="font-weight:700;">${formatCurrency(blc)}</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Actual: ${ah}h @ ${formatCurrency(lr)}/hr</span><span style="font-weight:700;color:${sc};">${formatCurrency(alc)}</span></div>
+      <div style="display:flex;justify-content:space-between;border-top:1px solid #e0e0e0;padding-top:4px;margin-top:4px;"><span>Labor Variance:</span><span style="font-weight:700;color:${sc};">${cd>=0?'+':''}${formatCurrency(cd)}</span></div>
+    </div>`;
+  updateActualComparison();
+}
+
+function updateActualComparison() {
+  const am = parseFloat(document.getElementById('actualMaterials').value)||0;
+  const al = parseFloat(document.getElementById('actualLabor').value)||0;
+  const ae = parseFloat(document.getElementById('actualEquipment').value)||0;
+  const ao = parseFloat(document.getElementById('actualOther').value)||0;
+  const total = am+al+ae+ao;
+  const tpc = parseFloat(document.getElementById('totalPriceCharged').value)||0;
+  const cd = document.getElementById('comparisonDisplay');
+  if (total === 0) { if(cd) cd.style.display = 'none'; return; }
+  const bm = parseFloat(summaryContent.getAttribute('data-materials'))||0;
+  const bl = parseFloat(summaryContent.getAttribute('data-labor'))||0;
+  const be = parseFloat(summaryContent.getAttribute('data-equipment'))||0;
+  const bo = parseFloat(summaryContent.getAttribute('data-other'))||0;
+  const budget = bm+bl+be+bo;
+  const diff = total-budget, pct = budget>0?(diff/budget)*100:0;
+  const isOn = Math.abs(pct)<=5, isUnder = diff<0;
+  const sc = isOn?'#27ae60':isUnder?'#3498db':'#e74c3c';
+  const st = isOn?'✓ On Budget':isUnder?'↓ Under Budget':'↑ Over Budget';
+  let profitHtml = '';
+  if (tpc>0&&total>0) {
+    const ap = tpc-total, apm = (ap/tpc)*100, tm = parseFloat(document.getElementById('profitMarginSlider')?.value)||40, md = apm-tm;
+    const mc = Math.abs(md)<=2?'#27ae60':apm>tm?'#27ae60':apm>=(tm-5)?'#f39c12':'#e74c3c';
+    const ms = Math.abs(md)<=2?'✓ Met Target':apm>tm?'⭐ Exceeded Target':apm>=(tm-5)?'⚠ Close to Target':'✕ Below Target';
+    profitHtml = `<div style="margin-top:16px;padding:16px;background:${mc==='#27ae60'?'#e8f5e9':'#ffebee'};border:3px solid ${mc};border-radius:8px;">
+      <div style="text-align:center;margin-bottom:12px;"><div style="font-size:12px;color:#7f8c8d;margin-bottom:4px;">ACTUAL PROFIT MARGIN</div><div style="font-size:32px;font-weight:700;color:${mc};">${apm.toFixed(1)}%</div><div style="font-size:13px;font-weight:600;color:${mc};">${ms}</div></div>
+      <div style="background:white;padding:12px;border-radius:6px;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Price Charged:</span><span style="font-weight:700;">${formatCurrency(tpc)}</span></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Actual Costs:</span><span style="font-weight:700;">${formatCurrency(total)}</span></div>
+        <div style="display:flex;justify-content:space-between;border-top:1px solid #e0e0e0;padding-top:4px;margin-top:4px;"><span>Actual Profit:</span><span style="font-weight:700;color:${mc};">${formatCurrency(ap)}</span></div>
+        <div style="display:flex;justify-content:space-between;margin-top:4px;"><span>Target vs Actual Margin:</span><span style="font-weight:700;color:${mc};">${tm.toFixed(0)}% vs ${apm.toFixed(1)}%</span></div>
+      </div></div>`;
+  }
+  if (cd) {
+    cd.style.display = 'block';
+    cd.innerHTML = `<div style="background:white;border:3px solid ${sc};border-radius:8px;padding:20px;">
+      <div style="text-align:center;margin-bottom:16px;font-size:18px;font-weight:700;color:${sc};">${st}</div>
+      <div style="background:#f8f9fa;padding:12px;border-radius:6px;margin-bottom:12px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><strong>Total Budget:</strong><span>${formatCurrency(budget)}</span></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><strong>Total Actual:</strong><span style="color:${sc};">${formatCurrency(total)}</span></div>
+        <div style="display:flex;justify-content:space-between;border-top:1px solid #e0e0e0;padding-top:4px;margin-top:4px;"><strong>Variance:</strong><span style="font-weight:700;color:${sc};">${diff>=0?'+':''}${formatCurrency(diff)} (${pct>=0?'+':''}${pct.toFixed(1)}%)</span></div>
+      </div>${profitHtml}</div>`;
+  }
+}
+
+// ============================================================
+// CUSTOMER SUMMARY  (customer-ready report; no prices)
+// Built from the current estimate + the linked survey's photos.
+// ============================================================
+var custCache = { folderId: '', survey: null, photos: {} };
+// Customer-facing change order form (hosted on GitHub Pages). A URL saved on this device overrides it.
+var CHANGE_ORDER_URL = (function () { try { return localStorage.getItem('ws_change_order_url'); } catch (e) { return ''; } })() || 'https://willie2471.github.io/change-order/';
+
+// Documents shown inside the SA snippet (expand in place). Scope pamphlet is hosted on GitHub Pages so it can be framed.
+var PAMPHLET_URL = (function () { try { return localStorage.getItem('ws_pamphlet_url'); } catch (e) { return ''; } })() || 'https://willie2471.github.io/mowing-pamphlet/';
+var DOC_LINKS = {
+  cert: 'https://d15k2d11r6t6rl.cloudfront.net/pub/6brz/ftj1sozt/n3x/r7f/tu0/Applicator%20Certificate.png',
+  bmp:  'https://d15k2d11r6t6rl.cloudfront.net/pub/6brz/ftj1sozt/05y/mtm/bxh/Florida%20Department%20of%20Environment%20Protection.png',
+  gl:   'https://d15k2d11r6t6rl.cloudfront.net/pub/6brz/ftj1sozt/mw9/4i5/om8/GL_ACORD_02_01_2026_P104393107-3248628897856.PDF'
+};
+var TERMS = [
+  ['1. Service Overview', ['We agree to provide lawn care services to the client as outlined in the agreed-upon service package.', 'Any additional request not covered by initial estimate will be considered add-ons and will incur additional costs to the owner.']],
+  ['2. Service Schedule', ['The service schedule will be established and communicated to the client in advance.', 'Weather conditions may affect the service schedule, and we will communicate any necessary adjustments.']],
+  ['3. Payment', ['The client agrees to pay the specified amount for the agreed-upon services.', 'Invoices are due upon arrival, and late payments may incur additional charges.']],
+  ['4. Cancellation and Rescheduling', ['The client agrees to provide a 7 day notice for cancellations or rescheduling of services.', 'Cancellation fees may apply for services canceled without proper notice.']],
+  ['5. Property Access', ['The client agrees to provide access to the property during scheduled service times.', 'We are not responsible for any damage caused to items left on the lawn, and the client should remove any obstacles or hazards including dog waste. Extra fee of $10 will be added after the second reminder if we have to remove any obstructing items.']],
+  ['6. Quality of Service', ['We strive to provide high-quality services, but results may vary based on factors such as weather and lawn condition.', 'We will address any concerns or issues promptly upon notification by the client.']],
+  ['7. Liability', ['WS Lawn Care Services, LLC is not liable for any damage to property or injuries that occur on the client’s premises, except in the case of negligence on our part in this instance WS Lawn Care Services LLC is insured.']],
+  ['8. Equipment and Supplies', ['WS Lawn Care Services, LLC will provide all necessary equipment and supplies for the services.', 'The client agrees not to interfere with or attempt to operate the equipment.']],
+  ['9. Termination of Services', ['Either party may terminate services with 7 day notice.', 'Termination does not relieve the client of any outstanding payment obligations.']],
+  ['10. Governing Law', ['This agreement is governed by the laws of Florida.', 'Any disputes will be resolved through negotiation, and if not resolved, through legal action in Florida.']],
+  ['11. Changes to Terms and Conditions', ['WS Lawn Care Services, LLC reserves the right to modify these terms and conditions without prior notice to the client.']]
+];
+// One expandable section (plain HTML, no scripts). The shared name makes browsers keep only one open at a time.
+function docBox(title, body) {
+  return '<details name="wsdocs" style="margin: 8px 0; border: 2px solid #2e7d32; border-radius: 8px; background: #ffffff; text-align: left;"><summary style="cursor: pointer; padding: 12px 16px; font-weight: bold; color: #2e7d32; font-size: 15px;">' + title + '</summary><div style="padding: 4px 14px 14px; font-size: 14px; line-height: 1.5;">' + body + '</div></details>';
+}
+function docFrame(url, h) {
+  return '<iframe src="' + escH(url) + '" style="width: 100%; height: ' + h + 'px; border: 1px solid #d9e4dd; border-radius: 6px; background: #fff;" loading="lazy"></iframe>'
+    + '<div style="font-size: 12px; text-align: center; margin-top: 8px;">Not showing? <a href="' + escH(url) + '" target="_blank" rel="noopener noreferrer" style="color: #2e7d32; font-weight: bold;">Open it in a new tab</a></div>';
+}
+function docImage(url, alt) {
+  return '<a href="' + escH(url) + '" target="_blank" rel="noopener noreferrer"><img src="' + escH(url) + '" alt="' + escH(alt) + '" style="width: 100%; max-width: 760px; display: block; margin: 0 auto; border: 1px solid #d9e4dd; border-radius: 6px;"></a>'
+    + '<div style="font-size: 12px; text-align: center; margin-top: 8px;">Tap the image to open it full size.</div>';
+}
+var GL_ROWS = [
+  ['Insured', 'WS Lawn Care Services, LLC'], ['Insurer', 'Hiscox Insurance Company Inc'], ['Policy Period', '02/01/2026 – 02/01/2027'],
+  ['Each Occurrence', '$1,000,000'], ['General Aggregate', '$2,000,000'], ['Personal & Advertising Injury', '$1,000,000'],
+  ['Damage to Rented Premises', '$100,000'], ['Medical Expense (any one person)', '$5,000']
+];
+function glHtml() {
+  return '<div style="font-weight: bold; margin-bottom: 8px;">Commercial General Liability – Certificate of Insurance</div>'
+    + '<table style="width: 100%; border-collapse: collapse; font-size: 14px;"><tbody>' + GL_ROWS.map(function (r) {
+      return '<tr><td style="padding: 8px 10px; background: #e8f5e9; font-weight: bold; width: 42%; border-bottom: 2px solid #ffffff;">' + escH(r[0]) + '</td><td style="padding: 8px 10px; border-bottom: 2px solid #ffffff;">' + escH(r[1]) + '</td></tr>';
+    }).join('') + '</tbody></table>'
+    + '<div style="text-align: center; margin-top: 12px;"><a href="' + escH(DOC_LINKS.gl) + '" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: #2e7d32; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">🛡️️ View Full Certificate (PDF)</a></div>'
+    + '<div style="font-size: 12px; color: #555; text-align: center; margin-top: 6px;">Opens as a PDF in a new tab.</div>';
+}
+function termsHtml() {
+  return '<div style="font-weight: bold; margin-bottom: 6px;">WS Lawn Care Services, LLC – Terms and Conditions</div>' + TERMS.map(function (t) {
+    return '<div style="margin-top: 10px;"><strong>' + escH(t[0]) + ':</strong>' + t[1].map(function (x) { return '<div style="margin-top: 3px;">' + escH(x) + '</div>'; }).join('') + '</div>';
+  }).join('');
+}// Link to the change order form with the customer's details prefilled. Where we have no data, the SA merge tag stays so SA fills it in when the estimate is sent.
+function coRequestUrl(v) {
+  var q = [];
+  var add = function (k, val, tag) { if (val) q.push(k + '=' + encodeURIComponent(val)); else if (tag) q.push(k + '=' + tag); };
+  add('client', v.client, '[clientname]');
+  add('address', v.addr, '[physicaladdress1]');
+  add('job', v.client, '');
+  add('jobType', v.jobType, '');
+  var cost = parseFloat(v.cost) || 0;
+  if (cost > 0) q.push('total=' + encodeURIComponent('$' + cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
+  var sc = [v.areas, v.materials].filter(String).join(' — ').slice(0, 300);
+  if (sc) q.push('scope=' + encodeURIComponent(sc));
+  return CHANGE_ORDER_URL + (CHANGE_ORDER_URL.indexOf('?') < 0 ? '?' : '&') + q.join('&');
+}
+function escH(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function openCustomerSummary() {
+  document.getElementById('custSummary').style.display = 'block';
+  document.body.style.overflow = 'hidden';
+  buildCustomerSummary();
+}
+function closeCustomerSummary() { document.getElementById('custSummary').style.display = 'none'; document.body.style.overflow = ''; }
+// The browser uses the page title as the default PDF file name, so set it to "WS Lawn Care Services, LLC - <customer>" while printing.
+function printWithTitle(extraClass) {
+  var oldTitle = document.title;
+  var nm = ((document.getElementById('projectName') || {}).value || '').replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  document.title = 'WS Lawn Care Services, LLC' + (nm ? ' - ' + nm : '') + ((document.getElementById('changeOrder') || {}).checked ? ' - Change Order' : '');
+  if (extraClass) document.body.classList.add(extraClass);
+  var done = function () { document.title = oldTitle; if (extraClass) document.body.classList.remove(extraClass); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+}
+// Inside an iframe (e.g. SuiteDash) the browser names the PDF after the PARENT page, which we can't change.
+// So when framed, print the summary from its own small window whose title we control.
+function printCustomerSummary() {
+  var framed = false; try { framed = window.self !== window.top; } catch (err) { framed = true; }
+  if (!framed) { printWithTitle('pc'); return; }
+  var nm = ((document.getElementById('projectName') || {}).value || '').replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  var title = 'WS Lawn Care Services, LLC' + (nm ? ' - ' + nm : '') + ((document.getElementById('changeOrder') || {}).checked ? ' - Change Order' : '');
+  var clone = document.getElementById('custBody').cloneNode(true);
+  Array.prototype.forEach.call(clone.querySelectorAll('.no-print'), function (n) { n.remove(); });
+  var w = window.open('', '_blank');
+  if (!w) { alert('Your browser blocked the pop-up. Allow pop-ups for this page and tap Print again.'); return; }
+  var css = '@page{size:letter;margin:.5in}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;line-height:1.4;color:#000}'
+    + '#custBody{max-width:820px;margin:0 auto;padding:10px}h1{font-size:22px}h2{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#27ae60;margin:20px 0 8px}'
+    + 'table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border-bottom:1px solid #e0e0e0;padding:6px 4px;text-align:left;vertical-align:top}th{font-size:12px;color:#7f8c8d;text-transform:uppercase}'
+    + '.cs-photos{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cs-photos .pg{break-inside:avoid}.cs-photos img{width:100%;border-radius:6px;border:1px solid #e0e0e0;display:block}'
+    + '.cs-foot{margin-top:24px;padding-top:10px;border-top:2px solid #27ae60;font-size:12px;color:#7f8c8d;text-align:center}';
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + escH(title) + '</title><style>' + css + '</style></head><body><div id="custBody">' + clone.innerHTML + '</div></body></html>');
+  w.document.close();
+  setTimeout(function () { try { w.focus(); w.print(); } catch (err) {} }, 700);
+}
+async function buildCustomerSummary() {
+  var body = document.getElementById('custBody');
+  var keepNotes = document.getElementById('custNotes') ? document.getElementById('custNotes').value : '';
+  var prevSa = document.getElementById('saFreq') ? { sig: document.getElementById('saPanel').dataset.sig || '', freq: document.getElementById('saFreq').value, cost: document.getElementById('saCost').value, auto: document.getElementById('saCost').dataset.auto || '', pct: document.getElementById('saPct').value, pdf: document.getElementById('saPdf').value, pdfSig: document.getElementById('saPdf').dataset.sig || '', coBtn: document.getElementById('saCoBtn').checked, coEmbed: document.getElementById('saCoEmbed').checked, docs: document.getElementById('saDocs').checked } : {};
+  body.innerHTML = '<p style="color:#7f8c8d">Building summary…</p>';
+  calculate();
+  var e = window.lastSummaryData || {};
+  var g = groupMaterials(e);
+  var qty = function (i) {
+    var parts = [];
+    if (i.sq > 0) parts.push(Math.round(i.sq).toLocaleString('en-US') + ' sq ft');
+    if (i.category !== 'sod' && i.cy > 0) parts.push(i.cy.toFixed(1) + ' cu yd');
+    return parts.join(' · ');
+  };
+  var plain = [];
+  g.items.forEach(function (i) { plain.push([i.area || '', i.name, qty(i)]); });
+  g.addOns.forEach(function (a) { plain.push(['', a[0], a[1].replace('linear ft', 'lin ft')]); });
+  (e.additionalMaterials || []).forEach(function (m) { plain.push(['', m.description, '']); });
+  var rows = g.items.map(function (i) {
+    return '<tr><td><b>' + escH(i.area || '—') + '</b></td><td>' + matIcon(i.category) + ' ' + escH(i.name) + '</td><td>' + qty(i) + '</td></tr>';
+  });
+  g.addOns.forEach(function (a) { rows.push('<tr><td><b>—</b></td><td>' + a[2] + ' ' + escH(a[0]) + '</td><td>' + escH(a[1].replace('linear ft', 'lin ft')) + '</td></tr>'); });
+  (e.additionalMaterials || []).forEach(function (m) { rows.push('<tr><td><b>—</b></td><td>📦 ' + escH(m.description) + '</td><td></td></tr>'); });
+
+  // Survey: photos + non-material scope (hedges, plants, removal, other)
+  var survey = null, photoHtml = '', crew = '';
+  if (surveyRef && surveyRef.folderId && APPS_SCRIPT_URL) {
+    try {
+      if (custCache.folderId !== surveyRef.folderId || !custCache.survey) {
+        var r = await fetchFromDrive('loadSurvey', { folderId: surveyRef.folderId });
+        if (!r.success) throw new Error(r.error || 'Load failed');
+        custCache = { folderId: surveyRef.folderId, survey: r.survey, photos: {} };
+      }
+      survey = custCache.survey; crew = survey.crew || '';
+      var labels = { hedge: 'Hedge/Shrub Trim', plants: 'Plants/Trees', removal: 'Removal/Haul-off', other: 'Other' };
+      (survey.items || []).forEach(function (it) {
+        if (!labels[it.service]) return;
+        plain.push([it.name || '', labels[it.service], it.value + ' ' + (it.measure === 'count' ? 'ea' : it.measure === 'length' ? 'lin ft' : 'sq ft')]);
+        var unit = it.measure === 'count' ? 'ea' : it.measure === 'length' ? 'lin ft' : 'sq ft';
+        rows.push('<tr><td><b>' + escH(it.name || '—') + '</b></td><td>' + escH(labels[it.service]) + (it.notes ? '<br><small>' + escH(it.notes) + '</small>' : '') + '</td><td>' + escH(it.value) + ' ' + unit + (it.heightFt ? '<br><small>' + escH(it.heightFt) + ' ft tall</small>' : '') + '</td></tr>');
+      });
+      var pics = [], n = 0, list = survey.photos || [];
+      for (var k = 0; k < list.length; k++) {
+        var p = list[k], fid = p.driveAnnId || p.driveOrigId; if (!fid) continue;
+        n++; body.innerHTML = '<p style="color:#7f8c8d">Loading photo ' + n + ' of ' + list.length + '…</p>';
+        if (!custCache.photos[fid]) { try { var pr = await fetchFromDrive('getPhoto', { fileId: fid }); if (pr.success) custCache.photos[fid] = pr.dataUrl; } catch (err) {} }
+        if (custCache.photos[fid]) pics.push('<div class="pg"><img src="' + custCache.photos[fid] + '" alt=""><div><b>' + escH(p.caption || '') + '</b></div></div>');
+      }
+      if (pics.length) photoHtml = '<h2>Site photos</h2><div class="cs-photos">' + pics.join('') + '</div>';
+    } catch (err) { photoHtml = '<p class="no-print" style="color:#c0392b;font-size:12px;">Could not load survey photos (' + escH(err.message || err) + '). Check your connection and tap Refresh.</p>'; }
+  } else {
+    photoHtml = '<p class="no-print" style="color:#7f8c8d;font-size:12px;">No survey linked to this estimate, so no photos are shown. Use 📥 Import Site Survey to add them.</p>';
+  }
+  var today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  var info = [['Project', e.projectName], ['Property', e.propertyAddress], ['Project type', e.projectType], ['Surveyed by', crew]].filter(function (x) { return x[1]; })
+    .map(function (x) { return '<tr><th style="width:130px">' + x[0] + '</th><td>' + escH(x[1]) + '</td></tr>'; }).join('');
+  body.innerHTML = '<div style="display:flex;gap:14px;align-items:center"><img src="https://static.wixstatic.com/media/99a075_f0b64d954a90417ba2ac87c06f85804a~mv2.png" style="height:64px;width:auto" alt=""><div><h1>Site Survey &amp; Scope of Work</h1><div style="color:#7f8c8d;font-size:13px">WS Lawn Care Services, LLC · ' + today + '</div></div></div>'
+    + (e.changeOrder ? '<div style="margin-top:14px;padding:12px 14px;background:#fff3cd;border:2px solid #f39c12;border-left:8px solid #e67e22;border-radius:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact"><div style="font-size:16px;font-weight:800;color:#d35400;letter-spacing:.5px">🔄 CHANGE ORDER REQUEST</div><div style="font-size:13px;margin-top:4px">This is a revised estimate reflecting a change you requested to your previous estimate. Please review the updated scope below.</div>' + ((e.changeOrderNote || '').trim() ? '<div style="font-size:13px;margin-top:6px"><b>Requested change:</b> ' + escH(e.changeOrderNote.trim()).replace(/\n/g, '<br>') + '</div>' : '') + '<div id="coPriceBox"></div></div>' : '')
+    + (info ? '<table style="margin-top:12px">' + info + '</table>' : '')
+    + '<h2>Scope of work</h2>' + (rows.length ? '<table><tr><th>Area</th><th>Work</th><th>Quantity</th></tr>' + rows.join('') + '</table>' : '<p style="color:#7f8c8d">No scope items yet. Add materials to the estimate first.</p>')
+    + '<div id="custNotesPrint" style="white-space:pre-wrap;margin-top:12px"></div>'
+    + '<div class="no-print" style="background:#f0f8ff;border:2px solid #3498db;border-radius:8px;padding:12px;margin-top:14px"><b>Final adjustments</b> <span style="color:#7f8c8d;font-size:12px">(optional note for the customer — shown on the printed report)</span><textarea id="custNotes" style="width:100%;min-height:70px;margin-top:8px;margin-bottom:0" placeholder="e.g. Hedge trimming will be done after mulch install."></textarea></div>'
+    + '<div class="no-print" id="saPanel" style="background:#f4fbf6;border:2px solid #27ae60;border-radius:8px;padding:12px;margin-top:14px"><b>📋 Service Autopilot estimate snippet</b> <span style="color:#7f8c8d;font-size:12px">(fills your SA template with this job; copy and paste it into the SA estimate template’s HTML/code block)</span>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px"><div><label style="font-size:12px">Frequency</label><input id="saFreq" style="margin-bottom:0"></div><div><label style="font-size:12px">Your cost ($)</label><input id="saCost" inputmode="decimal" style="margin-bottom:0"></div><div><label style="font-size:12px">Deposit %</label><input id="saPct" inputmode="decimal" style="margin-bottom:0"></div></div>'
+    + '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer"><input type="checkbox" id="saCoBtn" checked style="width:auto;margin:0"> Include the “Request a Change” button (opens the change order form with this customer’s info prefilled)</label>'
+    + '<label style="display:flex;align-items:center;gap:8px;margin-top:6px;margin-left:22px;font-size:13px;cursor:pointer"><input type="checkbox" id="saCoEmbed" checked style="width:auto;margin:0"> Open the form right on the estimate (uncheck for a plain link that opens a new tab)</label>'
+    + '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer"><input type="checkbox" id="saDocs" checked style="width:auto;margin:0"> Show Scope of Work, Terms and Conditions, Applicator License, Best Management Practices and Liability Insurance right on the estimate (each expands in place)</label>'
+    + '<div style="margin-top:8px"><label style="font-size:12px">PDF link for the “View Scope Of Work” button <span style="color:#7f8c8d">(auto-filled by Create PDF link, or paste your own)</span></label><input id="saPdf" type="text" placeholder="https://drive.google.com/file/d/…" style="margin-bottom:6px"><button type="button" id="saMakePdf" style="width:auto;padding:9px 14px;font-size:13px;letter-spacing:0;text-transform:none">📎 Create PDF link</button> <button type="button" id="saDlPdf" style="width:auto;padding:9px 14px;font-size:13px;letter-spacing:0;text-transform:none;background:#fff;color:#27ae60;border:2px solid #27ae60;box-shadow:none">⬇ Download PDF</button> <span id="saPdfMsg" style="font-size:12px;color:#27ae60"></span></div>'
+    + '<textarea id="saCode" readonly style="width:100%;min-height:90px;margin-top:8px;margin-bottom:0;font-family:monospace;font-size:11px"></textarea>'
+    + '<button type="button" id="saCopy" style="margin-top:8px;width:auto;padding:10px 18px;font-size:13px;letter-spacing:0;text-transform:none">Copy snippet</button> <span id="saMsg" style="font-size:12px;color:#27ae60"></span></div>'
+    + photoHtml
+    + '<p style="margin-top:16px;font-size:13px">Once your estimate is accepted, your work order will be placed in our queue and you will be given the crew’s estimated arrival date and time.</p>'
+    + '<div class="cs-foot"><b>You Grow It, We Mow It!®</b><br>Commitment Without Compromise · Jesus First Before Profits<br>Call or text 321.209.0668 · support@wslawncareservicesllc.com</div>';
+  var ta = document.getElementById('custNotes'), pn = document.getElementById('custNotesPrint');
+  ta.value = keepNotes;
+  var sync = function () { pn.innerHTML = ta.value.trim() ? '<h2>Notes</h2>' + escH(ta.value) : ''; };
+  ta.addEventListener('input', sync); sync();
+  wireSaSnippet(e, plain, g, ta, prevSa);
+}
+
+// Previous vs updated price table for a change order (inline styles, so it also works pasted into Service Autopilot)
+function coPriceHtml(oldV, newV) {
+  oldV = parseFloat(oldV) || 0; newV = parseFloat(newV) || 0;
+  if (!(oldV > 0) || !(newV > 0)) return '';
+  var d = Math.round((newV - oldV) * 100) / 100;
+  var f = function (n) { return '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var td = 'padding: 6px 10px; border: 1px solid #f0c36d;';
+  var diffTxt = d === 0 ? 'No change' : (d > 0 ? '+' : '−') + f(d) + (d > 0 ? ' increase' : ' decrease');
+  return '<table style="width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; background: #ffffff;"><tbody>'
+    + '<tr><td style="' + td + '">Previous estimate</td><td style="' + td + ' text-align: right;">' + f(oldV) + '</td></tr>'
+    + '<tr><td style="' + td + '">Updated estimate</td><td style="' + td + ' text-align: right;"><strong>' + f(newV) + '</strong></td></tr>'
+    + '<tr><td style="' + td + ' font-weight: bold;">Difference</td><td style="' + td + ' text-align: right; font-weight: bold; color: ' + (d > 0 ? '#c0392b' : '#27ae60') + ';">' + diffTxt + '</td></tr></tbody></table>';
+}
+
+// Builds the customer summary PDF block by block so photos and tables are never cut across a page.
+// Needs html2canvas and jsPDF (window.html2canvas, window.jspdf.jsPDF).
+async function buildSummaryPdf(src) {
+  var PW = 8.5, PH = 11, M = 0.5, CW = PW - 2 * M;           // letter, 0.5in margins, 7.5in content width
+  var PX = CW * 96;                                          // content width in CSS px
+  var clone = src.cloneNode(true);
+  Array.prototype.forEach.call(clone.querySelectorAll('.no-print'), function (n) { n.remove(); });
+  clone.removeAttribute('id');
+  // 1) split the report into blocks that must stay together
+  var blocks = [], pendingHead = null;
+  Array.prototype.slice.call(clone.children).forEach(function (el) {
+    if (el.classList.contains('cs-photos')) {
+      var cards = Array.prototype.slice.call(el.querySelectorAll('.pg')), first = true;
+      for (var i = 0; i < cards.length; i += 2) {
+        var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:12px;align-items:flex-start;';
+        [cards[i], cards[i + 1]].forEach(function (c) {
+          var cell = document.createElement('div'); cell.style.cssText = 'flex:1 1 0;min-width:0;';
+          if (c) {
+            var im = c.querySelector('img');
+            if (im) {                                            // fit the photo inside a fixed box without stretching it
+              im.style.cssText = 'max-width:100%;max-height:3.3in;width:auto;height:auto;display:block;border-radius:4px;';
+              var box = document.createElement('div'); box.style.cssText = 'height:3.3in;display:flex;align-items:center;justify-content:center;background:#f4f4f4;border:1px solid #e0e0e0;border-radius:6px;overflow:hidden;';
+              im.parentNode.insertBefore(box, im); box.appendChild(im);
+            }
+            cell.appendChild(c);
+          }
+          row.appendChild(cell);
+        });
+        var blk = document.createElement('div'); blk.style.cssText = 'padding-bottom:10px;';
+        if (first && pendingHead) { blk.appendChild(pendingHead); pendingHead = null; }
+        first = false; blk.appendChild(row); blocks.push(blk);
+      }
+      if (pendingHead) { blocks.push(pendingHead); pendingHead = null; }
+      return;
+    }
+    if (pendingHead) { var g = document.createElement('div'); g.appendChild(pendingHead); g.appendChild(el); blocks.push(g); pendingHead = null; return; }
+    if (el.tagName === 'H2') { pendingHead = el; return; }       // keep a heading with whatever follows it
+    blocks.push(el);
+  });
+  if (pendingHead) blocks.push(pendingHead);
+  // 2) render each block, place it on the current page, start a new page when it will not fit
+  var pdf = new window.jspdf.jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait', compress: true });
+  var y = M, usable = PH - 2 * M;
+  // Header drawn with the PDF's own text (not a picture of text), so spacing never depends on the device's fonts
+  if (blocks.length && blocks[0].querySelector && blocks[0].querySelector('h1') && blocks[0].querySelector('img')) {
+    var hb = blocks[0], hTitle = (hb.querySelector('h1').textContent || '').replace(/\s+/g, ' ').trim();
+    var hSub = ''; var hDivs = hb.querySelectorAll('div'); for (var di = 0; di < hDivs.length; di++) { if (!hDivs[di].querySelector('h1') && hDivs[di].children.length === 0 && hDivs[di].textContent.trim()) { hSub = hDivs[di].textContent.replace(/\s+/g, ' ').trim(); break; } }
+    if (hTitle) {
+      var logoUrl = null, lw = 0, lh = 0.667;
+      try {
+        var lim = new Image(); lim.crossOrigin = 'anonymous';
+        await new Promise(function (res, rej) { lim.onload = res; lim.onerror = rej; lim.src = hb.querySelector('img').src; });
+        var lc = document.createElement('canvas'); lc.width = lim.naturalWidth; lc.height = lim.naturalHeight;
+        var lx = lc.getContext('2d'); lx.fillStyle = '#fff'; lx.fillRect(0, 0, lc.width, lc.height); lx.drawImage(lim, 0, 0);
+        logoUrl = lc.toDataURL('image/jpeg', 0.92); lw = lh * lim.naturalWidth / lim.naturalHeight;
+      } catch (err) { logoUrl = null; }
+      var tx = M;
+      if (logoUrl) { pdf.addImage(logoUrl, 'JPEG', M, y, lw, lh); tx = M + lw + 0.2; }
+      pdf.setFont('helvetica', 'bold'); pdf.setFontSize(19); pdf.setTextColor(44, 62, 80); pdf.text(hTitle, tx, y + 0.28);
+      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10.5); pdf.setTextColor(127, 140, 141); pdf.text(hSub, tx, y + 0.52);
+      y += Math.max(lh, 0.6) + 0.2; blocks.shift();
+    }
+  }
+  var host = document.createElement('div');
+  host.style.cssText = 'position:absolute;left:0;top:0;z-index:-1;pointer-events:none;';
+  document.body.appendChild(host);
+  try {
+    for (var b = 0; b < blocks.length; b++) {
+      var wrap = document.createElement('div'); wrap.id = 'custBody';
+      wrap.style.cssText = 'width:' + PX + 'px;max-width:none;margin:0;padding:0;background:#fff;display:flow-root;font-size:13px;font-family:Arial,Helvetica,sans-serif;font-kerning:none;font-variant-ligatures:none;text-rendering:geometricPrecision;word-spacing:normal;letter-spacing:normal;';
+      wrap.appendChild(blocks[b]); host.innerHTML = ''; host.appendChild(wrap);
+      await Promise.all(Array.prototype.map.call(wrap.querySelectorAll('img'), function (im) { return im.decode ? im.decode().catch(function () {}) : null; }));
+      var cv = await window.html2canvas(wrap, { scale: 2, backgroundColor: '#fff', useCORS: true, scrollX: 0, scrollY: 0, windowWidth: Math.max(document.documentElement.clientWidth, PX) });
+      if (!cv.width || !cv.height) continue;
+      if (blocks[b].getAttribute && blocks[b].getAttribute('data-pagebreak') && y > M) { pdf.addPage(); y = M; }
+      var h = cv.height / cv.width * CW;
+      if (h <= usable) {
+        if (y + h > PH - M && y > M) { pdf.addPage(); y = M; }
+        pdf.addImage(cv.toDataURL('image/jpeg', 0.88), 'JPEG', M, y, CW, h); y += h;
+      } else {                                                   // taller than a page (very long table): slice it
+        var slicePx = Math.floor(usable / CW * cv.width), off = 0;
+        if (y > M) { pdf.addPage(); y = M; }
+        while (off < cv.height) {
+          var sh = Math.min(slicePx, cv.height - off), c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = sh;
+          var cx = c2.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c2.width, c2.height); cx.drawImage(cv, 0, off, cv.width, sh, 0, 0, cv.width, sh);
+          var sH = sh / cv.width * CW; pdf.addImage(c2.toDataURL('image/jpeg', 0.88), 'JPEG', M, M, CW, sH); off += sh; y = M + sH;
+          if (off < cv.height) { pdf.addPage(); y = M; }
+        }
+      }
+    }
+  } finally { host.remove(); }
+  return pdf.output('blob');
+}
+
+// ---------- Service Autopilot snippet: your SA template with this job's details filled in ----------
+// Anything we have no data for stays as the original SA merge tag, so SA still fills it in itself.
+function buildSaSnippet(v) {
+  var G = 'color: rgb(65, 168, 95);';
+  var mt = function (name, tag, val, strongStyle) {
+    if (val) return '<strong><span style="' + G + (strongStyle || '') + '">' + escH(val) + '</span></strong>';
+    return '<code data-bee-code="" data-bee-name="' + name + '" data-bee-type="mergetag" spellcheck="false"><strong><span style="' + G + (strongStyle || '') + '">[' + tag + ']</span></strong></code>';
+  };
+  var money = function (n) { return n > 0 ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''; };
+  var scope = v.plain.length ? '<table style="width: 100%; border-collapse: collapse; font-size: 14px;"><tbody>' + v.plain.map(function (r) {
+    return '<tr><td style="padding: 6px 8px; border-bottom: 1px solid #e0e0e0;">' + (r[0] ? '<strong>' + escH(r[0]) + '</strong><br>' : '') + escH(r[1]) + '</td><td style="padding: 6px 8px; border-bottom: 1px solid #e0e0e0; text-align: right; white-space: nowrap;">' + escH(r[2]) + '</td></tr>';
+  }).join('') + '</tbody></table>' : '';
+  var cost = parseFloat(v.cost) || 0, dep = cost * (parseFloat(v.pct) || 0) / 100;
+  var co = v.co ? '<div style="background: #fff3cd; border: 2px solid #f39c12; border-left: 8px solid #e67e22; padding: 12px; margin: 10px 0; border-radius: 5px;"><strong style="color: #d35400; font-size: 16px;">🔄 CHANGE ORDER REQUEST</strong><br>This is a revised estimate reflecting a change you requested to your previous estimate. Please review the updated scope below.' + (v.coNote ? '<br><strong>Requested change:</strong> ' + escH(v.coNote).replace(/\n/g, '<br>') : '') + coPriceHtml(v.coOld, v.cost) + '</div>' : '';
+  return co + '<div style="background: linear-gradient(to right, #f0f7f0, #ffffff); padding: 15px; border-left: 4px solid #2e7d32; margin: 10px 0;">' + mt('Client Name', 'clientname', v.client, 'font-size: 18px;') + '</div>'
+    + '<div style="margin: 15px 0;"><table style="width: 100%; border-collapse: collapse;"><tbody>'
+    + '<tr><td style="padding: 8px; background: #e8f5e9; font-weight: bold;">⛑ Job Type:</td><td style="padding: 8px;">' + mt('Services Interested In', 'ServicesInterestedIn', v.jobType) + '</td></tr>'
+    + '<tr><td style="padding: 8px; background: #e8f5e9; width: 30%; font-weight: bold;">📅 Frequency:</td><td style="padding: 8px;">' + mt('Service Frequency', 'ServiceFrequency', v.freq) + '</td></tr>'
+    + '<tr><td style="padding: 8px; background: #e8f5e9; font-weight: bold;">📍 Service Area:</td><td style="padding: 8px;">' + mt('Service Area', 'ServiceArea', v.areas) + '</td></tr>'
+    + '<tr><td style="padding: 8px; background: #e8f5e9; font-weight: bold;">📍 Material:</td><td style="padding: 8px;">' + mt('Project Material', 'ProjectMaterial', v.materials) + '</td></tr>'
+    + '</tbody></table></div>'
+    + '<h3 style="color: rgb(46, 125, 50); border-bottom: 3px solid rgb(46, 125, 50); margin: -20px -20px 15px; padding: 10px 20px; background: linear-gradient(to right, rgb(232, 245, 233), rgb(241, 248, 244)); text-align: center;">✓ What\'s Included - Our Scope of Work:</h3>'
+    + scope
+    + '<div style="text-align: center; margin: 15px 0;"><a href="' + (v.pdf ? escH(v.pdf) : 'https://www.wslawncareservicesllc.com/lawnmowingservices') + '" rel="noopener noreferrer" style="display: inline-block; background: #2e7d32; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;" target="_blank">📖 View Scope Of Work' + (v.pdf ? ' (PDF)' : '') + '</a></div>'
+    + '<div style="background: #fff9e6; border: 2px dashed #f9a825; padding: 12px; margin: 15px 0; border-radius: 5px;"><strong>⚠️ Important Notes: ' + (v.notes ? escH(v.notes).replace(/\n/g, '<br>') : '<code data-bee-code="" data-bee-name="Project Important Notes" data-bee-type="mergetag" spellcheck="false"><em>[ProjectImportantNotes]</em></code>') + '&nbsp;</strong><br>***Before we begin: Please call 811 to mark all underground utilities (electric, gas, water, cable, etc.). Our equipment may dig or excavate. WS Lawn Care is not responsible for damage to utilities not marked by 811.***</div>'
+    + '<div style="background: linear-gradient(135deg, #2e7d32, #43a047); color: white; padding: 20px; border-radius: 8px; margin: 20px 0; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);"><div style="font-size: 16px; margin-bottom: 10px;">💰 <strong>Your Cost:&nbsp;(require 50% down for material cost)</strong></div>'
+    + '<div style="font-size: 28px; font-weight: bold; margin-bottom: 15px;">$' + (cost > 0 ? money(cost) : '<code data-bee-code="" data-bee-name="Service Per Visit Cost" data-bee-type="mergetag" spellcheck="false">[ServicePerVisitCost]</code>') + '</div>'
+    + '<div style="border-top: 2px solid rgba(255,255,255,0.3); padding-top: 15px; margin-top: 10px;"><div style="font-size: 16px; margin-bottom: 5px;"><strong>Your ' + escH(String(parseFloat(v.pct) || 50)) + '% down amount:</strong></div><div style="font-size: 24px; font-weight: bold;">$' + (dep > 0 ? money(dep) : '<code data-bee-code="" data-bee-name="Service Deposit/Monthly Cost" data-bee-type="mergetag" spellcheck="false">[ServiceDeposit/MonthlyCost]</code>') + '&nbsp;</div></div></div>'
+    + (v.coBtn ? '<div style="background: #f4fbf6; border: 2px solid #2e7d32; border-radius: 8px; padding: 16px; margin: 20px 0; text-align: center;"><div style="font-size: 16px; font-weight: bold; color: #2e7d32; margin-bottom: 6px;">✏️ Need to change something?</div>'
+      + '<div style="font-size: 14px; margin-bottom: 12px;">Different mulch, rock or sod, edging color, a new date, or want to add or phase the work? Send us a change order request and we will send you an updated estimate.</div>'
+      + (v.coEmbed
+        ? '<details style="text-align: left;"><summary style="display: block; width: fit-content; margin: 0 auto; cursor: pointer; background: #ffffff; color: #2e7d32; padding: 12px 22px; border-radius: 5px; font-weight: bold; border: 2px solid #2e7d32; list-style: none;">✏️ Request a Change to This Estimate</summary>'
+          + '<iframe src="' + escH(coRequestUrl(v)) + '" title="Change order request form" style="width: 100%; height: 700px; border: 1px solid #d9e4dd; border-radius: 8px; margin-top: 12px; background: #fff;" loading="lazy"></iframe>'
+          + '<div style="font-size: 12px; text-align: center; margin-top: 8px;">Form not showing? <a href="' + escH(coRequestUrl(v)) + '" target="_blank" rel="noopener noreferrer" style="color: #2e7d32; font-weight: bold;">Open it in a new tab</a></div></details>'
+        : '<a href="' + escH(coRequestUrl(v)) + '" rel="noopener noreferrer" style="display: inline-block; background: #ffffff; color: #2e7d32; padding: 12px 22px; text-decoration: none; border-radius: 5px; font-weight: bold; border: 2px solid #2e7d32;" target="_blank">✏️ Request a Change to This Estimate</a>')
+      + '<div style="font-size: 12px; color: #555; margin-top: 10px;">Prefer to talk? Call or text 321.209.0668.</div></div>' : '')
+    + (v.docs ? '<div style="margin: 20px 0;"><div style="font-size: 16px; font-weight: bold; color: #2e7d32; margin-bottom: 6px; text-align: center;">📎 Terms &amp; Documents</div>'
+      + docBox('📄 Terms and Conditions', termsHtml())
+      + docBox('🪪 Applicator License', docImage(DOC_LINKS.cert, 'Applicator Certificate'))
+      + docBox('🌿 Best Management Practices', docImage(DOC_LINKS.bmp, 'Florida Department of Environmental Protection Best Management Practices'))
+      + docBox('🛡️ General Liability Insurance', glHtml())
+      + '<div style="font-size: 12px; color: #555; text-align: center; margin-top: 6px;">Tap a title to open it. Tap it again to close.</div></div>' : '');
+}
+function wireSaSnippet(e, plain, g, notesTa, prev) {
+  var uniq = function (a) { var o = []; a.forEach(function (x) { x = String(x || '').trim(); if (x && o.indexOf(x) < 0) o.push(x); }); return o; };
+  var price = Math.round((e.recommendedPrice || 0) * 100) / 100;
+  var $f = function (id) { return document.getElementById(id); };
+  var sig = (e.projectName || '') + '|' + (e.propertyAddress || '');
+  var same = prev.sig === sig;                       // same job as last time this panel was built
+  var autoCost = price > 0 ? price.toFixed(2) : '';
+  $f('saPanel').dataset.sig = sig;
+  $f('saFreq').value = same && prev.freq ? prev.freq : 'One-time';
+  // keep a cost you typed in yourself; otherwise follow the estimate's current price
+  $f('saCost').value = same && prev.cost && prev.cost !== prev.auto ? prev.cost : autoCost;
+  $f('saCost').dataset.auto = autoCost;
+  $f('saPct').value = same && prev.pct ? prev.pct : '50';
+  // a PDF link only stays if the estimate hasn't changed since it was made
+  var pdfSig = sig + '|' + autoCost + '|' + plain.length + '|' + (e.changeOrder ? 1 : 0) + '|' + (e.changeOrderNote || '') + '|' + (e.changeOrderOld || '');
+  $f('saPdf').value = same && prev.pdf && prev.pdfSig === pdfSig ? prev.pdf : '';
+  $f('saPdf').dataset.sig = pdfSig;
+  var materials = uniq(g.items.map(function (i) { return i.name; }).concat(g.addOns.map(function (a) { return a[0]; })));
+  var gen = function () {
+    var pb = $f('coPriceBox'); if (pb) pb.innerHTML = coPriceHtml(e.changeOrderOld, $f('saCost').value);
+    $f('saCode').value = buildSaSnippet({
+      client: (e.projectName || '').trim(), jobType: (e.projectType || '').trim(), freq: $f('saFreq').value.trim(),
+      areas: uniq(plain.map(function (r) { return r[0]; })).join(', '), materials: materials.join(', '),
+      co: !!e.changeOrder, coNote: (e.changeOrderNote || '').trim(), coOld: e.changeOrderOld, pdf: $f('saPdf').value.trim(), notes: notesTa.value.trim(), cost: $f('saCost').value, pct: $f('saPct').value, plain: plain,
+      addr: (e.propertyAddress || '').trim(), coBtn: $f('saCoBtn').checked, coEmbed: $f('saCoEmbed').checked, docs: $f('saDocs').checked
+    });
+  };
+  ['saFreq', 'saCost', 'saPct', 'saPdf'].forEach(function (id) { $f(id).addEventListener('input', gen); });
+  $f('saCoBtn').checked = prev.coBtn !== false;      // stays as you left it when the summary is rebuilt
+  $f('saCoEmbed').checked = prev.coEmbed !== false;
+  $f('saCoBtn').addEventListener('change', gen);
+  $f('saCoEmbed').addEventListener('change', gen);
+  $f('saDocs').checked = prev.docs !== false;
+  $f('saDocs').addEventListener('change', gen);
+  notesTa.addEventListener('input', gen);
+  var pdfMsg = function (t, bad) { var m = $f('saPdfMsg'); m.style.color = bad ? '#c0392b' : '#27ae60'; m.textContent = t; };
+  var pdfName = function () {
+    var nm = (e.projectName || '').replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return 'WS Lawn Care Services, LLC' + (nm ? ' - ' + nm : '') + (e.changeOrder ? ' - Change Order' : '') + ' - ' + new Date().toISOString().slice(0, 10) + '.pdf';
+  };
+  var loadScript = function (url) {
+    return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = url; sc.onload = res; sc.onerror = function () { rej(new Error('Could not load the PDF tool (check your connection).')); }; document.head.appendChild(sc); });
+  };
+  var makePdfBlob = async function () {
+    if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if (!(window.jspdf && window.jspdf.jsPDF)) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    return buildSummaryPdf(document.getElementById('custBody'));
+  };
+  $f('saDlPdf').onclick = async function () {
+    try { pdfMsg('Building PDF…'); var b = await makePdfBlob(); var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = pdfName(); a.click(); pdfMsg('✓ Downloaded.'); }
+    catch (err) { pdfMsg(err.message || String(err), true); }
+  };
+  $f('saMakePdf').onclick = async function () {
+    try {
+      pdfMsg('Building PDF…'); var b = await makePdfBlob();
+      pdfMsg('Uploading to Drive…');
+      var b64 = await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result).split(',')[1]); }; fr.onerror = rej; fr.readAsDataURL(b); });
+      var r = await postToDrive('savePdf', { folderId: (surveyRef && surveyRef.folderId) || '', fileName: pdfName(), base64: b64 });
+      if (!r || !r.success || !r.url) throw new Error((r && r.error) ? r.error : 'Drive did not return a link.');
+      $f('saPdf').value = r.url; gen(); pdfMsg('✓ PDF saved. The button in the snippet now links to it.');
+    } catch (err) {
+      pdfMsg('Could not create the link: ' + (err && err.message ? err.message : err) + '. The Drive script may need the savePdf update. Meanwhile, use Download PDF, upload it to Drive, share it, and paste the link above.', true);
+    }
+  };
+  $f('saCopy').onclick = function () {
+    var ta = $f('saCode'), txt = ta.value, msg = $f('saMsg');
+    var ok = function () { msg.textContent = '✓ Copied. Paste it into the SA template.'; setTimeout(function () { msg.textContent = ''; }, 4000); };
+    var legacy = function () { ta.focus(); ta.select(); try { if (document.execCommand('copy')) ok(); else msg.textContent = 'Press Ctrl+C to copy the selected code.'; } catch (err) { msg.textContent = 'Press Ctrl+C to copy the selected code.'; } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, legacy); else legacy();
+  };
+  gen();
+}
+
+
+// Avatar: SuiteDash fills {{Avatar}} when served inside the portal. Anywhere else (or if it fails), show a default icon.
+(function () {
+  function fixAvatar() {
+    var slot = document.getElementById('avatarSlot'); if (!slot) return;
+    // ?noavatar=1 → the parent page (SuiteDash) draws the avatar itself on top of the iframe
+    try { if (new URLSearchParams(location.search).has('noavatar')) { var al = slot.closest('a'); if (al) al.style.display = 'none'; return; } } catch (e) {}
+    var t = (slot.textContent || '').trim();
+    // When embedded in an iframe, the parent page can pass the avatar as ?avatar=<image url> (and optionally ?back=<dashboard url>)
+    try {
+      var qp = new URLSearchParams(location.search), qa = qp.get('avatar'), qb = qp.get('back');
+      if (qa && /^https?:\/\//i.test(qa)) t = qa;
+      else if (/\{\{.*\}\}/.test(t)) t = '';
+      if (qb && /^https?:\/\//i.test(qb)) { var lk = slot.closest('a'); if (lk) lk.href = qb; }
+    } catch (e) {}
+    if (slot.querySelector('img,svg') && !/\{\{/.test(slot.textContent)) { if (!new URLSearchParams(location.search).get('avatar')) return; }
+    if (/^https?:\/\//i.test(t) || /^data:image/i.test(t)) { slot.innerHTML = '<img alt="" src="' + t.replace(/"/g, '&quot;') + '">'; return; }
+    slot.innerHTML = '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="24" fill="#ffffff"/><circle cx="24" cy="18" r="8" fill="#27ae60"/><path d="M8 42c2-9 9-13 16-13s14 4 16 13z" fill="#27ae60"/></svg>';
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fixAvatar); else fixAvatar();
+})();
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
