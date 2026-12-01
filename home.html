@@ -24,7 +24,7 @@
   .weather strong { color: var(--ink); font-weight: 600; }
   .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 8px; margin-top: 36px; }
   /* Desktop / tablet: use the whole page (phone layout above is unchanged) */
-  @media (min-width: 820px) { .phone { max-width: 1040px; padding: 56px 56px 32px; } .grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 30px 12px; } }
+  @media (min-width: 820px) { .phone { max-width: 1040px; padding: 56px 56px 32px; } .grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 30px 12px; } .fl-sheet .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 8px; } }
   .app { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .app .ico { width: 60px; height: 60px; border-radius: 50%; background: var(--tile); display: flex; align-items: center; justify-content: center; }
   .app .ico img { width: 36px; height: 36px; object-fit: contain; }

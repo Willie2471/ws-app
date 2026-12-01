@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>try{if(new URLSearchParams(location.search).has('noavatar'))document.documentElement.classList.add('av')}catch(e){}</script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#27ae60">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>WS Field Survey</title>
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-192.png">
+<style>
+:root{--g1:#27ae60;--g2:#2ecc71;--ink:#2c3e50;--mut:#7f8c8d;--line:#e0e0e0;--bg:#f5f5f5;--warn:#f39c12;--bad:#e74c3c;--blue:#3498db}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.35}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer;border:none;border-radius:10px;min-height:48px;padding:0 16px;font-weight:700}
+input,select,textarea{font:inherit;width:100%;min-height:48px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--g1)}
+textarea{min-height:84px;resize:vertical}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:12px 0 4px}
+.screen{max-width:760px;margin:0 auto;min-height:100%;background:#fff;box-shadow:0 0 20px rgba(0,0,0,.06);padding-bottom:96px}
+.hdr{background:linear-gradient(90deg,var(--g2),var(--g1));color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20}
+.hdr h1{font-size:19px;line-height:1.15;flex:1}
+.hdr small{display:block;font-weight:400;font-size:12px;opacity:.92}
+.hdr img{height:42px;width:auto}
+.hdr .ib{background:rgba(255,255,255,.2);color:#fff;min-width:48px;padding:0 12px;font-size:20px}
+.pad{padding:16px}
+.btn{background:linear-gradient(90deg,var(--g1),var(--g2));color:#fff;box-shadow:0 2px 8px rgba(39,174,96,.3)}
+.btn.sec{background:#fff;color:var(--g1);border:2px solid var(--g1);box-shadow:none}
+.btn.gray{background:#ecf0f1;color:var(--ink);box-shadow:none}
+.btn.bad{background:var(--bad);color:#fff;box-shadow:none}
+.btn.blue{background:linear-gradient(90deg,#2980b9,var(--blue));color:#fff}
+.btn.orange{background:linear-gradient(90deg,#e67e22,#f39c12);color:#fff}
+.btn.big{min-height:60px;font-size:17px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+h2.sec{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--g1);margin:22px 0 10px}
+.card{border:2px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:center;background:#fff;cursor:pointer}
+.card:active{background:#f0fff4;border-color:var(--g1)}
+.card .th{width:64px;height:64px;border-radius:8px;background:#ecf0f1 center/cover no-repeat;flex:none;display:flex;align-items:center;justify-content:center;font-size:28px}
+.card .tx{flex:1;min-width:0}
+.card .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .sub{font-size:13px;color:var(--mut)}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;margin-left:4px;vertical-align:middle}
+.badge.ok{background:#e8f5e9;color:#1e8449}
+.badge.est{background:#fff3e0;color:#b9770e}
+.badge.sync{background:#e3f2fd;color:#1f78b4}
+.badge.dirty{background:#fdecea;color:#c0392b}
+.strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+.strip .ph{flex:none;width:110px}
+.strip .ph .im{width:110px;height:84px;border-radius:8px;background:#ecf0f1 center/cover;border:2px solid var(--line)}
+.strip .ph span{display:block;font-size:11px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{color:var(--mut);text-align:center;padding:22px 8px;font-size:14px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:30}
+.bar .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bar button{font-size:13px;padding:0 6px;min-height:52px}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#2c3e50;color:#fff;padding:10px 18px;border-radius:10px;font-weight:600;font-size:14px;z-index:9999;display:none;max-width:90%;text-align:center}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet.wide{max-width:760px}
+.sheet h3{font-size:18px;margin-bottom:6px}
+.btnrow{display:flex;gap:10px;margin-top:16px}
+.btnrow button{flex:1}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip{min-height:64px;padding:6px 4px;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:12px;font-weight:700;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.15}
+.chip .ic{font-size:22px}
+.chip.on{border-color:var(--g1);background:#e8f5e9}
+.hint{font-size:12px;color:var(--mut);margin-top:4px}
+.warnbox{background:#fff3e0;border:2px solid var(--warn);border-radius:10px;padding:10px;font-size:13px;margin-top:10px}
+.chk{display:flex;gap:10px;align-items:center;padding:12px;border:2px solid var(--line);border-radius:10px;margin-top:10px;font-size:14px;font-weight:600;color:var(--ink)}
+.chk input{width:24px;height:24px;min-height:0;flex:none}
+.qrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.unit{padding-bottom:14px;font-weight:700;color:var(--mut)}
+/* editor */
+#screenEditor{position:fixed;inset:0;background:#1b1b1b;z-index:500;display:flex;flex-direction:column;color:#fff}
+#edTop{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#222;min-height:54px}
+#edTop button{min-height:42px;background:#3a3a3a;color:#fff;padding:0 12px;font-size:15px}
+#edTop #edTitle{flex:1;text-align:center;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#edWrap{flex:1;position:relative;overflow:hidden;touch-action:none;background:#000}
+#edCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#edHint{position:absolute;left:8px;right:8px;top:8px;background:rgba(0,0,0,.72);padding:8px 10px;border-radius:10px;font-size:13px;pointer-events:none}
+#edZoom{position:absolute;right:8px;top:64px;display:flex;flex-direction:column;gap:8px}
+#edZoom button{width:44px;min-height:44px;padding:0;background:rgba(0,0,0,.65);color:#fff;font-size:20px}
+#edAct{position:absolute;left:8px;right:8px;bottom:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#edAct button{min-height:48px;padding:0 18px;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+#edTools{display:flex;gap:6px;overflow-x:auto;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#222}
+#edTools button{flex:none;min-width:64px;min-height:58px;padding:4px 8px;background:#3a3a3a;color:#fff;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#edTools button .ic{font-size:21px;line-height:1}
+#edTools button.on{background:var(--g1)}
+#edColors{display:flex;gap:8px;align-items:center;padding:4px 10px;background:#222}
+#edColors i{width:28px;height:28px;border-radius:50%;border:3px solid #444;display:block}
+#edColors i.on{border-color:#fff}
+/* summary */
+.rep h1{font-size:22px}
+.rep table{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}
+.rep th,.rep td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.rep th{font-size:12px;color:var(--mut);text-transform:uppercase}
+.rep .pg{break-inside:avoid;margin:12px 0}
+.rep .pg img{width:100%;border-radius:8px;border:1px solid var(--line)}
+.rep .foot{margin-top:24px;padding-top:10px;border-top:2px solid var(--g1);font-size:12px;color:var(--mut);text-align:center}
+.int{background:#f0f8ff;border:2px solid var(--blue);border-radius:10px;padding:12px;margin:14px 0;font-size:14px}
+@media print{
+  @page{size:letter;margin:.5in}
+  body{background:#fff}
+  body>*:not(#screenSummary){display:none!important}
+  #screenSummary{display:block!important;box-shadow:none;max-width:none;padding:0}
+  .no-print,.hdr,.bar{display:none!important}
+  .pad{padding:0}
+}
+.dimrow{display:grid;grid-template-columns:1fr auto 1fr 48px;gap:8px;align-items:center;margin-top:8px}
+.dimrow span{font-weight:700;color:var(--mut)}
+.dimrow input{margin:0}
+.dimrow button{min-height:48px;padding:0}
+#screenEditor{background:#000}
+#edWrap{position:absolute;inset:0;flex:none}
+#edTop{position:absolute;left:0;right:0;top:0;z-index:5;background:rgba(20,20,20,.55)}
+#edBottom{position:absolute;left:0;right:0;bottom:0;z-index:5;background:rgba(20,20,20,.55)}
+#edBottom #edColors,#edBottom #edTools{background:transparent}
+#edHint{top:64px;transition:opacity .5s}
+#edZoom{top:120px;z-index:4}
+#edAct{bottom:150px}
+#toast{pointer-events:none}
+#edTop{padding-right:72px}
+.vis{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.35;padding:7px 10px;border-radius:8px;margin:0 0 6px}
+.vis small{display:block;font-weight:400;font-size:12px}
+.vis.cust{background:#e3f6ea;color:#14663a;border-left:5px solid #27ae60}
+.vis.crew{background:#fdebd3;color:#8a4500;border-left:5px solid #e67e22}
+input.f-cust,textarea.f-cust{border-color:#27ae60;background:#f6fcf8}
+input.f-crew,textarea.f-crew{border-color:#e67e22;background:#fffaf2}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 0}
+.legend .vis{margin:0;align-items:center}
+#edTools .sep{flex:none;width:2px;margin:6px 2px;background:#666;border-radius:2px}
+#itAddons{margin-top:14px;padding:10px 12px 4px;border:2px solid var(--line);border-radius:12px;background:#fafafa}
+#itAddons>b{display:block;font-size:13px;margin-bottom:4px}
+#itAddons .addrow{margin:2px 0 10px 34px}
+.av .hdr{padding-right:80px}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+
+<!-- HOME -->
+<div id="screenHome" class="screen">
+  <div class="hdr">
+    <img src="https://static.wixstatic.com/media/99a075_f0b64d954a90417ba2ac87c06f85804a~mv2.png" alt="" onerror="this.remove()">
+    <h1>WS Field Survey<small>Photos · measurements · scope of work</small></h1>
+    <button class="ib" id="btnSettings" aria-label="Settings">⚙</button>
+  </div>
+  <div class="pad">
+    <button class="btn big" id="btnNewJob" style="width:100%">＋ New Job / Site Walk</button>
+    <div class="row2" style="margin-top:10px">
+      <button class="btn sec" id="btnOpenDrive">☁ Open from Drive</button>
+      <button class="btn sec" id="btnInstall" hidden>⬇ Install App</button>
+    </div>
+    <h2 class="sec">Jobs on this device</h2>
+    <div id="jobList"></div>
+    <p class="hint" style="margin-top:14px">Jobs are saved on this device first, so they keep working with no signal. Tap “Save to Drive” inside a job when you have service.</p>
+  </div>
+</div>
+
+<!-- JOB -->
+<div id="screenJob" class="screen" hidden>
+  <div class="hdr">
+    <button class="ib" id="btnJobBack" aria-label="Back">‹</button>
+    <h1 id="jobTitle">Job<small id="jobSub"></small></h1>
+    <button class="ib" id="btnJobMenu" aria-label="Menu">⋯</button>
+  </div>
+  <div class="pad">
+    <div class="row2">
+      <button class="btn big" id="btnTakePhoto">📷 Take Photo</button>
+      <button class="btn big sec" id="btnPickPhoto">🖼 Choose Photo</button>
+    </div>
+    <button class="btn gray" id="btnAddManual" style="width:100%;margin-top:10px">✏️ Add item without photo (type in measurements)</button>
+    <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="filePick" accept="image/*" multiple hidden>
+
+    <div class="legend"><div class="vis cust"><span>👁</span><span><b>Green</b> = customer sees it</span></div><div class="vis crew"><span>🔒</span><span><b>Orange</b> = crew &amp; office only</span></div></div>
+    <h2 class="sec">Scope items <span id="itemCount"></span></h2>
+    <div id="itemList"></div>
+
+    <h2 class="sec">Photos</h2>
+    <div class="strip" id="photoStrip"></div>
+
+    <h2 class="sec">Customer & property</h2>
+    <label for="fCustomer">Customer name</label>
+    <input id="fCustomer" placeholder="e.g. John Smith" autocomplete="off">
+    <label for="fAddress">Property address</label>
+    <input id="fAddress" placeholder="123 Main St, Titusville FL" autocomplete="off">
+    <label for="fType">Project type</label>
+    <input id="fType" placeholder="e.g. Mulch refresh + hedge trim" autocomplete="off">
+    <label for="fCrew">Crew member</label>
+    <input id="fCrew" placeholder="Your name" autocomplete="off">
+    <label for="fNotes">Site notes (gate width, parking, pets, access…)</label>
+    <div class="visph" data-k="crew" data-d="Private notes for your crew and the estimator. Candid is fine here."></div>
+    <textarea id="fNotes" class="f-crew" placeholder="Private: gate code, dogs, access, anything the estimator or crew should know"></textarea>
+  </div>
+  <div class="bar"><div class="in" style="grid-template-columns:1fr">
+    <button class="btn blue" id="btnSync">☁ Save to Drive</button>
+  </div></div>
+</div>
+
+<!-- PHOTO EDITOR -->
+<div id="screenEditor" hidden>
+  <div id="edTop">
+    <button id="edDone">✔ Done</button>
+    <div id="edTitle">Photo</div>
+  </div>
+  <div id="edWrap">
+    <canvas id="edCanvas"></canvas>
+    <div id="edHint"></div>
+    <div id="edZoom"><button id="zIn">＋</button><button id="zOut">－</button><button id="zFit">⤢</button></div>
+    <div id="edAct"></div>
+  </div>
+  <div id="edBottom">
+    <div id="edColors"></div>
+    <div id="edTools"></div>
+  </div>
+</div>
+
+<!-- ITEM SHEET -->
+<div id="sheetItem" class="overlay" hidden>
+  <div class="sheet">
+    <h3 id="itTitle">Scope item</h3>
+    <div class="hint" id="itFrom"></div>
+    <label>Type of work</label>
+    <div class="chips" id="itChips"></div>
+    <label for="itName">Area / zone name</label>
+    <div class="visph" data-k="cust" data-d="Printed on the photo next to this outline."></div>
+    <input id="itName" class="f-cust" placeholder="e.g. Front bed, Side of pool, Back hedge" autocomplete="off">
+    <div id="itMatWrap"><label for="itMat">Material</label><select id="itMat"></select></div>
+    <div id="itMeasureWrap" hidden><label for="itMeasure">Measured as</label>
+      <select id="itMeasure"><option value="area">Area (sq ft)</option><option value="length">Length (lin ft)</option><option value="count">Count (each)</option></select></div>
+    <div id="itDimWrap" hidden>
+      <label>Length × width in feet (the total fills in below)</label>
+      <div id="itDims"></div>
+      <button type="button" class="btn gray" id="itDimAdd" style="width:100%;min-height:44px;margin-top:6px">＋ Add another section</button>
+      <div class="hint" id="itDimTot"></div>
+    </div>
+    <div class="qrow"><div><label for="itValue" id="itValueLbl">Quantity</label><input id="itValue" type="number" inputmode="decimal" step="any" placeholder="0"></div><div class="unit" id="itUnit">sq ft</div></div>
+    <div class="hint" id="itCalcHint"></div>
+    <div id="itDepthWrap"><label for="itDepth">Depth (inches)</label><input id="itDepth" type="number" inputmode="decimal" step="any"><div class="hint" id="itCy"></div></div>
+    <div id="itHeightWrap"><label for="itHeight">Hedge height (ft)</label><input id="itHeight" type="number" inputmode="decimal" step="any" placeholder="e.g. 4"></div>
+    <div id="itAddons" hidden>
+      <b>Goes with this (each adds its own line to the estimate)</b>
+      <label class="chk"><input type="checkbox" id="itFabChk"> 🧵 Geo-textile weed fabric</label>
+      <div class="addrow" id="itFabRow" hidden>
+        <div class="qrow"><div><label for="itFabQty">Fabric length</label><input id="itFabQty" type="number" inputmode="decimal" step="any" placeholder="0"></div><div class="unit">lin ft</div></div>
+        <div class="hint" id="itFabHint"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="itEdgeChk"> ➖ Composite edging</label>
+      <div class="addrow" id="itEdgeRow" hidden>
+        <div class="qrow"><div><label for="itEdgeQty">Edging length</label><input id="itEdgeQty" type="number" inputmode="decimal" step="any" placeholder="0"></div><div class="unit">lin ft</div></div>
+        <div class="hint" id="itEdgeHint"></div>
+      </div>
+    </div>
+    <label for="itNotes">Notes</label>
+    <div class="visph" data-k="crew" data-d="For the estimate and your crew. Not printed on the photo."></div>
+    <textarea id="itNotes" class="f-crew" placeholder="Private: access issues, pricing thoughts, anything the customer should not see…"></textarea>
+    <label class="chk"><input type="checkbox" id="itVerified"> Verified on site (tape / wheel / laser)</label>
+    <div class="btnrow">
+      <button class="btn gray" id="itCancel">Cancel</button>
+      <button class="btn bad" id="itDelete" hidden>Delete</button>
+      <button class="btn" id="itSave">Save item</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   WS Field Survey — core: utils, services, storage, API
+   ============================================================ */
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (v, d) => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: d == null ? 0 : d });
+const ls = {
+  get(k, def) { try { const v = localStorage.getItem(k); return v == null ? def : v; } catch (e) { return def; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+let toastTimer;
+function toast(msg, ms) {
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = 'none'; }, ms || 2600);
+}
+
+/* ---------- Service templates ----------
+   IMPORTANT: material names must match the estimator's MATERIALS list exactly. */
+const MULCH_MATS = ['Pine Bark', 'Brown Mulch', 'Red Mulch', 'Chocolate Mulch'];
+const ROCK_MATS = ['2" Granite', '3/4" Brown Pea Stone', '1.5" Brown River Rock', '1-3" Brown River Rock', 'Red Lava Rock'];
+const DIRT_MATS = ['Fill Dirt/Top Soil'];
+const SOD_MATS = ['Argentine Bahia', 'St. Augustine Floratam', 'St. Augustine Pro Vista', 'St. Augustine Citra Blue', 'Icon Zoysia', 'Seville St. Augustine (Shade Tolerant)', 'Bimini Bermuda'];
+const SERVICES = {
+  mulch:   { label: 'Mulch',            icon: '🪵', color: '#8d5524', measure: 'area',   cat: 'mulch', mats: MULCH_MATS, depth: 3 },
+  rock:    { label: 'Rock / Stone',     icon: '🪨', color: '#7f8c8d', measure: 'area',   cat: 'rock',  mats: ROCK_MATS,  depth: 2 },
+  dirt:    { label: 'Fill Dirt / Soil', icon: '🟤', color: '#a0522d', measure: 'area',   cat: 'dirt',  mats: DIRT_MATS,  depth: 2 },
+  sod:     { label: 'Sod',              icon: '🌱', color: '#27ae60', measure: 'area',   cat: 'sod',   mats: SOD_MATS },
+  edging:  { label: 'Composite Edging',           icon: '➖', color: '#e67e22', measure: 'length', addon: 'edging' },
+  fabric:  { label: 'Geo-Textile Weed Fabric',      icon: '🧵', color: '#8e44ad', measure: 'length', addon: 'geoTextile', areaOk: true },
+  hedge:   { label: 'Hedge / Shrub Trim', icon: '🌳', color: '#16a085', measure: 'length', height: true },
+  plants:  { label: 'Plants / Trees',   icon: '🪴', color: '#e91e63', measure: 'count' },
+  removal: { label: 'Removal / Haul-off', icon: '🚛', color: '#c0392b', measure: 'area' },
+  other:   { label: 'Other Scope',      icon: '📝', color: '#2980b9', measure: 'any' }
+};
+/* Geo-textile is handed to the estimator as lin ft of fabric. When it is figured from an area (length x width),
+   lin ft = sq ft / FABRIC_WIDTH_FT. Change this if your fabric roll is a different width. */
+const FABRIC_WIDTH_FT = 4.5;   // between the 3 ft and 6 ft rolls
+const MEASURE_UNIT = { area: 'sq ft', length: 'lin ft', count: 'ea' };
+const MEASURE_LABEL = { area: 'Area', length: 'Length', count: 'Count' };
+const ANNOT_COLORS = ['#e74c3c', '#f1c40f', '#ffffff', '#3498db', '#111111'];
+
+const AUTO_NAMES = new Set(); Object.keys(SERVICES).forEach(k => { AUTO_NAMES.add(SERVICES[k].label); (SERVICES[k].mats || []).forEach(m => AUTO_NAMES.add(m)); });
+const isAutoName = it => !!it && (it.autoName || !it.name || AUTO_NAMES.has(it.name));
+function itemMeasure(it) { const s = SERVICES[it.service]; return s.measure === 'any' ? (it.measure || 'area') : s.measure; }
+function qtyText(it) {
+  const m = itemMeasure(it), v = it.value || 0;
+  return m === 'area' ? fmt(v, 0) + ' sq ft' : m === 'length' ? fmt(v, 1) + ' lin ft' : fmt(v, 0) + ' ea';
+}
+function cuYds(it) { return (it.service && SERVICES[it.service].depth != null && itemMeasure(it) === 'area') ? ((it.value || 0) * (it.depthIn || 0) / 12 / 27) : 0; }
+const roundUpTenth = v => Math.ceil(v * 10 - 1e-9) / 10;
+
+/* ---------- Settings ---------- */
+// Built-in defaults. A value typed in ⚙ Settings (or loaded from a setup link) overrides these.
+// NOTE: this file is public if your GitHub repo is public. Anyone can read a URL placed here.
+const DEFAULTS = {
+  url: 'https://script.google.com/macros/s/AKfycbxD_YPo7UBIKGj5jpbP3TACQfB9eJGi5oLNsEoUN-2oLsn-Cq9ZjhJdy6RAxClMyePRNw/exec',   // Apps Script Web App URL, built in for all devices.
+  estimator: 'https://willie2471.github.io/estimator/'
+};
+const Settings = {
+  get url() { return ls.get('ws_apps_script_url', '') || DEFAULTS.url; }, set url(v) { ls.set('ws_apps_script_url', v.trim()); },
+  get key() { return ls.get('ws_shared_key', ''); }, set key(v) { ls.set('ws_shared_key', v.trim()); },
+  get estimator() { return ls.get('ws_estimator_url', '') || DEFAULTS.estimator; }, set estimator(v) { ls.set('ws_estimator_url', v.trim()); },
+  get crew() { return ls.get('ws_crew_name', ''); }, set crew(v) { ls.set('ws_crew_name', v.trim()); },
+  get rates() { try { return JSON.parse(ls.get('ws_rates', '{}')) || {}; } catch (e) { return {}; } },
+  set rates(v) { ls.set('ws_rates', JSON.stringify(v)); }
+};
+
+/* ---------- Storage (IndexedDB with in-memory fallback) ---------- */
+const DB = {
+  db: null, mem: { jobs: new Map(), photos: new Map() },
+  open() {
+    return new Promise(res => {
+      try {
+        const r = indexedDB.open('wsfs', 1);
+        r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('jobs', { keyPath: 'id' }); d.createObjectStore('photos', { keyPath: 'id' }); };
+        r.onsuccess = () => { this.db = r.result; res(); };
+        r.onerror = () => res();
+        r.onblocked = () => res();
+      } catch (e) { res(); }
+    });
+  },
+  _tx(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode); const rq = fn(t.objectStore(store));
+      t.oncomplete = () => res(rq ? rq.result : undefined); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  },
+  put(store, v) { return this.db ? this._tx(store, 'readwrite', s => s.put(v)) : Promise.resolve(this.mem[store].set(v.id, v)); },
+  get(store, k) { return this.db ? this._tx(store, 'readonly', s => s.get(k)) : Promise.resolve(this.mem[store].get(k)); },
+  del(store, k) { return this.db ? this._tx(store, 'readwrite', s => s.delete(k)) : Promise.resolve(this.mem[store].delete(k)); },
+  all(store) { return this.db ? this._tx(store, 'readonly', s => s.getAll()) : Promise.resolve(Array.from(this.mem[store].values())); }
+};
+
+/* ---------- Apps Script API ---------- */
+const API = {
+  ready() { return !!Settings.url; },
+  async get(action, params) {
+    if (!Settings.url) throw new Error('Apps Script URL not set (⚙ Settings).');
+    const u = new URL(Settings.url); u.searchParams.set('action', action);
+    if (Settings.key) u.searchParams.set('key', Settings.key);
+    Object.keys(params || {}).forEach(k => u.searchParams.set(k, params[k]));
+    const r = await fetch(u.toString()); const j = await r.json();
+    if (!j.success) throw new Error(j.error || 'Request failed');
+    return j;
+  },
+  async post(action, body) {
+    if (!Settings.url) throw new Error('Apps Script URL not set (⚙ Settings).');
+    const r = await fetch(Settings.url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ action, key: Settings.key }, body)) });
+    const j = await r.json();
+    if (!j.success) throw new Error(j.error || 'Request failed');
+    return j;
+  }
+};
+
+const blobToDataUrl = b => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(b); });
+const dataUrlToBlob = d => { const [h, b] = d.split(','); const mime = /data:([^;]+)/.exec(h)[1]; const bin = atob(b); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: mime }); };
+
+/* ---------- Dialog helper ---------- */
+function dialog(o) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div'); ov.className = 'overlay';
+    ov.innerHTML = '<div class="sheet' + (o.wide ? ' wide' : '') + '"><h3></h3><div class="dlg"></div><div class="btnrow"></div></div>';
+    $('h3', ov).textContent = o.title || '';
+    const body = $('.dlg', ov); if (typeof o.body === 'string') body.innerHTML = o.body; else if (o.body) body.appendChild(o.body);
+    const close = v => { ov.remove(); resolve(v); };
+    const row = $('.btnrow', ov);
+    (o.buttons || [{ label: 'OK', value: true, cls: '' }]).forEach(b => {
+      const bt = document.createElement('button'); bt.className = 'btn ' + (b.cls || ''); bt.textContent = b.label;
+      bt.onclick = () => { if (b.action) { const r = b.action(ov, close); if (r === undefined) return; close(r); } else close(b.value); };
+      row.appendChild(bt);
+    });
+    if (!(o.buttons || [1]).length) row.remove();
+    document.body.appendChild(ov); window.__lastDlg = ov;
+    if (o.onOpen) o.onOpen(ov, close);
+  });
+}
+const confirmDlg = (msg, ok, cls) => dialog({ title: 'Please confirm', body: '<p>' + esc(msg) + '</p>', buttons: [{ label: 'Cancel', value: false, cls: 'gray' }, { label: ok || 'OK', value: true, cls: cls || '' }] });
+/* Customer-vs-crew markers. cust = the customer can see it; crew = private to crew and the estimator. */
+const VIS = {
+  cust: d => '<div class="vis cust"><span>👁</span><span><b>CUSTOMER SEES THIS</b> — keep it professional' + (d ? '<small>' + d + '</small>' : '') + '</span></div>',
+  crew: d => '<div class="vis crew"><span>🔒</span><span><b>CREW &amp; OFFICE ONLY</b> — never shown to the customer' + (d ? '<small>' + d + '</small>' : '') + '</span></div>'
+};
+function askText(title, placeholder, def, multi, vis, visDetail) {
+  return dialog({
+    title, body: (vis ? VIS[vis](visDetail) : '') + (multi ? '<textarea id="askIn"></textarea>' : '<input id="askIn" autocomplete="off">'),
+    onOpen: ov => { const i = $('#askIn', ov); if (vis) i.classList.add('f-' + vis); i.placeholder = placeholder || ''; i.value = def || ''; setTimeout(() => i.focus(), 50); i.addEventListener('keydown', e => { if (e.key === 'Enter' && !multi) $('.btnrow .btn:last-child', ov).click(); }); },
+    buttons: [{ label: 'Cancel', value: null, cls: 'gray' }, { label: 'OK', action: ov => $('#askIn', ov).value.trim() }]
+  });
+}
+
+/* ---------- Length parsing (feet) ---------- */
+function parseLenFt(str) {
+  const s = String(str || '').trim().toLowerCase().replace(/[”″]/g, '"').replace(/[’′]/g, "'");
+  if (!s) return NaN;
+  let m = s.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft|feet|foot)\s*(\d+(?:\.\d+)?)?\s*(?:"|in|inch|inches)?$/);
+  if (m) return +m[1] + (m[2] ? +m[2] / 12 : 0);
+  m = s.match(/^(\d+(?:\.\d+)?)\s*(?:"|in|inch|inches)$/); if (m) return +m[1] / 12;
+  m = s.match(/^(\d+(?:\.\d+)?)\s*(?:m|meter|meters|metre|metres)$/); if (m) return +m[1] * 3.28084;
+  m = s.match(/^(\d+(?:\.\d+)?)\s*(?:yd|yds|yard|yards)$/); if (m) return +m[1] * 3;
+  m = s.match(/^(\d+(?:\.\d+)?)$/); if (m) return +m[1];
+  return NaN;
+}
+
+/* ---------- Image helpers ---------- */
+async function processImageFile(file, maxDim) {
+  maxDim = maxDim || 1600;
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (e) {
+    bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); });
+  }
+  const bw = bmp.width || bmp.naturalWidth, bh = bmp.height || bmp.naturalHeight;
+  const sc = Math.min(1, maxDim / Math.max(bw, bh));
+  const w = Math.round(bw * sc), h = Math.round(bh * sc);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+  return { blob, w, h };
+}
+const urlCache = new Map();
+function photoUrl(photoId, kind, blob) {
+  const k = photoId + ':' + kind;
+  if (blob) { if (urlCache.has(k)) URL.revokeObjectURL(urlCache.get(k)); urlCache.set(k, URL.createObjectURL(blob)); }
+  return urlCache.get(k);
+}
+async function ensurePhotoUrl(photoId, kind) {
+  let u = photoUrl(photoId, kind);
+  if (u) return u;
+  const rec = await DB.get('photos', photoId);
+  if (rec && rec[kind]) u = photoUrl(photoId, kind, rec[kind]);
+  return u || '';
+}
+/* ============================================================
+   Photo editor: calibrate, measure, annotate
+   ============================================================ */
+let JOB = null; // current survey object (set by UI)
+
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function polyLen(pts, closed) { let l = 0; for (let i = 1; i < pts.length; i++) l += dist(pts[i - 1], pts[i]); if (closed && pts.length > 2) l += dist(pts[pts.length - 1], pts[0]); return l; }
+function polyArea(pts) { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; }
+function centroid(pts) { let x = 0, y = 0; pts.forEach(p => { x += p[0]; y += p[1]; }); return [x / pts.length, y / pts.length]; }
+function pointOnPoly(pts, frac) { const total = polyLen(pts); let t = total * frac; for (let i = 1; i < pts.length; i++) { const d = dist(pts[i - 1], pts[i]); if (t <= d || i === pts.length - 1) { const k = d ? Math.min(1, t / d) : 0; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k]; } t -= d; } return pts[0]; }
+function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1]; const l2 = dx * dx + dy * dy; let t = l2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy)); }
+function inPoly(p, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { if (((pts[i][1] > p[1]) !== (pts[j][1] > p[1])) && (p[0] < (pts[j][0] - pts[i][0]) * (p[1] - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0])) c = !c; } return c; }
+
+function shapeMeasureKind(s) { return s.type === 'line' ? 'length' : s.type === 'area' ? 'area' : s.type === 'count' ? 'count' : null; }
+function shapeValue(photo, s) {
+  const k = shapeMeasureKind(s); if (!k) return null;
+  if (k === 'count') return s.pts.length;
+  if (!photo.calibration) return null;
+  const px = photo.calibration.pxPerFt;
+  return k === 'length' ? polyLen(s.pts) / px : polyArea(s.pts) / (px * px);
+}
+function shapePerimeterFt(photo, s) { return (photo.calibration && s.type === 'area') ? polyLen(s.pts, true) / photo.calibration.pxPerFt : null; }
+const roundForMeasure = (k, v) => k === 'length' ? Math.round(v * 10) / 10 : Math.round(v);
+
+function refreshItemFromShape(photo, s) {
+  if (!s.itemId || !JOB) return;
+  const it = JOB.items.find(i => i.id === s.itemId);
+  if (!it || it.override || it.verified || shapeMeasureKind(s) === 'area') return; // areas come from length × width entries
+  const v = shapeValue(photo, s);
+  if (v != null) it.value = roundForMeasure(shapeMeasureKind(s), v);
+}
+
+/* ---------- drawing (shared by editor + export) ---------- */
+function drawLabel(ctx, text, x, y, u, color) {
+  ctx.font = 'bold ' + (14 * u) + 'px system-ui,Arial,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = 5 * u; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.strokeText(text, x, y);
+  ctx.fillStyle = color || '#111'; ctx.fillText(text, x, y);
+}
+function darken(hex) { return hex === '#ffffff' || hex === '#f1c40f' ? '#222' : hex; }
+function shapeLabel(photo, s) {
+  const it = s.itemId && JOB ? JOB.items.find(i => i.id === s.itemId) : null;
+  if (s.type === 'text') return s.text || '';
+  if (s.type === 'cal') return photo.calibration ? 'Ref ' + fmt(photo.calibration.realFt, 2) + ' ft' : '';
+  if (it) return it.name + ' · ' + qtyText(it);
+  const v = shapeValue(photo, s), k = shapeMeasureKind(s);
+  if (v == null) return k === 'count' ? '' : '';
+  return k === 'area' ? fmt(v, 0) + ' sq ft' : k === 'length' ? fmt(v, 1) + ' ft' : (fmt(v, 0) + ' ea');
+}
+function shapeStyle(s) {
+  if (s.style) return s.style;
+  const it = s.itemId && JOB ? JOB.items.find(i => i.id === s.itemId) : null;
+  if (it && it.service === 'edging' && s.type === 'line') return 'edging';
+  if (it && it.service === 'sod' && s.type === 'area') return 'sod';
+  return '';
+}
+/* ---------- Material textures ----------
+   If a photo tile exists at textures/<name>.jpg it is used; otherwise a realistic texture is drawn procedurally.
+   Names: service-material slug, e.g. mulch-pine-bark.jpg, rock-red-lava-rock.jpg (see TEX_SLUG). A service-only file
+   (mulch.jpg, rock.jpg, dirt.jpg, sod.jpg) is used when no material-specific file exists. */
+const TEX_SLUG = (service, mat) => (service + (mat ? '-' + mat : '')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const TEX_SERVICES = ['mulch', 'rock', 'dirt', 'sod', 'fabric'];
+function texFiles() { const out = []; TEX_SERVICES.forEach(k => { out.push(TEX_SLUG(k)); (SERVICES[k].mats || []).forEach(m => out.push(TEX_SLUG(k, m))); }); return out; }
+const TEX_IMG = {}; let TEX_PAT = {}, TEX_READY = null;
+function loadTextures() {
+  if (!TEX_READY) TEX_READY = Promise.all(texFiles().map(sl => new Promise(res => { const im = new Image(); im.onload = () => { TEX_IMG[sl] = im; res(); }; im.onerror = () => res(); im.src = 'textures/' + sl + '.jpg'; }))).then(() => { TEX_PAT = {}; });
+  return TEX_READY;
+}
+const seededRng = seed => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
+function texSpec(service, mat) {
+  const m = (mat || '').toLowerCase();
+  if (service === 'mulch') {
+    if (/pine/.test(m)) return { kind: 'mulch', base: '#a9733f', cols: ['#8a5a2c', '#b07a45', '#c48d56', '#d3a06a', '#6e4724'] };
+    if (/red/.test(m)) return { kind: 'mulch', base: '#7a2f20', cols: ['#5f2217', '#8d3a28', '#a14630', '#6d291c', '#4a1a11'] };
+    if (/choc/.test(m)) return { kind: 'mulch', base: '#3a2417', cols: ['#2a1910', '#4a2f1f', '#5a3a26', '#33200f', '#1d110a'] };
+    return { kind: 'mulch', base: '#6b4a2f', cols: ['#4a3220', '#5d3f27', '#7a5636', '#8a6340', '#3b281a'] };
+  }
+  if (service === 'rock') {
+    if (/granite/.test(m)) return { kind: 'rock', base: '#6f6f6d', cols: ['#7d7d7a', '#9a9a97', '#b3b1ac', '#5c5c5a', '#a39b8f'], size: 6, angular: true };
+    if (/pea/.test(m)) return { kind: 'rock', base: '#6a553c', cols: ['#a58a63', '#7a6244', '#c2a97f', '#8b7355', '#9b8567'], size: 3.4, angular: false };
+    if (/lava/.test(m)) return { kind: 'rock', base: '#2a1511', cols: ['#7a2e1c', '#a13c22', '#5a2418', '#c4552f', '#3a1f1a'], size: 7, angular: true };
+    if (/1-3/.test(m)) return { kind: 'rock', base: '#4b3a2a', cols: ['#8a6f52', '#a68a68', '#5c4733', '#b49a78', '#6e5841'], size: 11, angular: false, vary: true };
+    if (/river/.test(m)) return { kind: 'rock', base: '#4b3a2a', cols: ['#8a6f52', '#a68a68', '#5c4733', '#b49a78', '#6e5841'], size: 7, angular: false };
+    return { kind: 'rock', base: '#6f6f6d', cols: ['#7d7d7a', '#9a9a97', '#b3b1ac', '#5c5c5a', '#a39b8f'], size: 6, angular: true };
+  }
+  if (service === 'fabric') return { kind: 'fabric', base: '#222', cols: [] };
+  if (service === 'dirt') return { kind: 'dirt', base: '#4b3626', cols: ['#3a2a1d', '#5c4330', '#6b5038', '#2e2016', '#7a5e44'] };
+  // sod
+  const d = { kind: 'sod', base: '#2c7a2e', cols: ['#1f6326', '#2f8a34', '#3fa63f', '#56b94a', '#7ccd5a', '#246b2b', '#38993b'], w: 1, len: 1, dens: 1 };
+  if (/bahia/.test(m)) return Object.assign(d, { base: '#3a8a30', cols: ['#2f7a2a', '#4a9a38', '#62ad45', '#86c05a', '#3a8a30'], w: 1.1, len: 1.2, dens: .8 });
+  if (/pro vista/.test(m)) return Object.assign(d, { base: '#2a7330', cols: ['#1f6126', '#2d8236', '#3a9440', '#5bb04c', '#256b2d'] });
+  if (/citra/.test(m)) return Object.assign(d, { base: '#2a7a45', cols: ['#1f6a3c', '#2f8a52', '#3fa062', '#5db878', '#256e40'] });
+  if (/zoysia|bimini/.test(m)) return Object.assign(d, { base: '#2a7a30', cols: ['#1f6a28', '#2f8a38', '#44a244', '#5fb552', '#26702e'], w: .7, len: .75, dens: 1.6 });
+  if (/seville/.test(m)) return Object.assign(d, { base: '#1f6a28', cols: ['#1b5a22', '#27743a', '#368a40', '#4ea450', '#20652a'], w: 1.2 });
+  if (/floratam/.test(m)) return Object.assign(d, { w: 1.2 });
+  return d;
+}
+function buildTile(sp, n, u) {
+  const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), R = seededRng(11);
+  g.fillStyle = sp.base; g.fillRect(0, 0, n, n); g.lineCap = 'round'; g.lineJoin = 'round';
+  const each = (x, y, r, fn) => { for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) { const X = x + ox, Y = y + oy; if (X < -r || X > n + r || Y < -r || Y > n + r) continue; fn(X, Y); } };
+  const pick = () => sp.cols[Math.floor(R() * sp.cols.length)];
+  if (sp.kind === 'sod') {
+    const cnt = Math.round(n * n / (5 * u * u) * sp.dens);
+    for (let i = 0; i < cnt; i++) {
+      const x = R() * n, y = R() * n, len = (5 + R() * 8) * u * sp.len, lean = (R() - .5) * 5 * u, col = pick(), w = Math.max(1, (.9 + R() * .9) * u * sp.w);
+      each(x, y, len, (X, Y) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(X, Y); g.quadraticCurveTo(X + lean * .3, Y - len * .6, X + lean, Y - len); g.stroke(); });
+    }
+  } else if (sp.kind === 'mulch') {
+    const cnt = Math.round(n * n / (10 * u * u));
+    for (let i = 0; i < cnt; i++) {
+      const x = R() * n, y = R() * n, len = (6 + R() * 10) * u, w = (2 + R() * 2.4) * u, a = R() * Math.PI, dx = Math.cos(a) * len / 2, dy = Math.sin(a) * len / 2, col = pick();
+      each(x, y, len, (X, Y) => {
+        g.strokeStyle = 'rgba(0,0,0,.38)'; g.lineWidth = w + u; g.beginPath(); g.moveTo(X - dx + .6 * u, Y - dy + .9 * u); g.lineTo(X + dx + .6 * u, Y + dy + .9 * u); g.stroke();
+        g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(X - dx, Y - dy); g.lineTo(X + dx, Y + dy); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = Math.max(1, w * .35); g.beginPath(); g.moveTo(X - dx, Y - dy - w * .2); g.lineTo(X + dx, Y + dy - w * .2); g.stroke();
+      });
+    }
+  } else if (sp.kind === 'rock') {
+    const cnt = Math.round(n * n / (sp.size * sp.size * u * u * .4));
+    for (let i = 0; i < cnt; i++) {
+      const x = R() * n, y = R() * n, base = sp.size * u * (sp.vary ? .35 + R() * 1.1 : .7 + R() * .6) / 2, rx = base, ry = base * (.65 + R() * .3), rot = R() * Math.PI, col = pick();
+      const verts = 6 + Math.floor(R() * 3), jit = []; for (let k = 0; k < verts; k++) jit.push(.78 + R() * .35);
+      const outline = (X, Y, ox, oy) => {
+        g.beginPath();
+        if (sp.angular) { for (let k = 0; k < verts; k++) { const t = k / verts * Math.PI * 2, px = Math.cos(t) * rx * jit[k], py = Math.sin(t) * ry * jit[k], X2 = X + ox + px * Math.cos(rot) - py * Math.sin(rot), Y2 = Y + oy + px * Math.sin(rot) + py * Math.cos(rot); k ? g.lineTo(X2, Y2) : g.moveTo(X2, Y2); } g.closePath(); }
+        else g.ellipse(X + ox, Y + oy, rx, ry, rot, 0, Math.PI * 2);
+      };
+      each(x, y, base * 2, (X, Y) => {
+        outline(X, Y, .8 * u, 1.2 * u); g.fillStyle = 'rgba(0,0,0,.5)'; g.fill();
+        outline(X, Y, 0, 0); g.fillStyle = col; g.fill(); g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = Math.max(1, .8 * u); g.stroke();
+        g.save(); g.beginPath(); outline(X, Y, 0, 0); g.clip(); g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.ellipse(X - rx * .25, Y - ry * .3, rx * .6, ry * .5, rot, 0, Math.PI * 2); g.fill(); g.restore();
+      });
+    }
+  } else if (sp.kind === 'fabric') { // black woven geo-textile
+    const step = n / Math.max(4, Math.round(n / (2.4 * u))); g.lineWidth = Math.max(1, step * .5);
+    for (let k = 0, y = 0; y < n - .01; y += step, k++) { g.strokeStyle = k % 2 ? '#3b3b3b' : '#191919'; g.beginPath(); g.moveTo(0, y + step / 2); g.lineTo(n, y + step / 2); g.stroke(); }
+    for (let k = 0, x = 0; x < n - .01; x += step, k++) { g.strokeStyle = k % 2 ? 'rgba(95,95,95,.55)' : 'rgba(8,8,8,.55)'; g.beginPath(); g.moveTo(x + step / 2, 0); g.lineTo(x + step / 2, n); g.stroke(); }
+    const fib = Math.round(n * n / (30 * u * u));
+    for (let i = 0; i < fib; i++) { const x = R() * n, y = R() * n, len = (3 + R() * 6) * u, a = R() * Math.PI, dx = Math.cos(a) * len / 2, dy = Math.sin(a) * len / 2; each(x, y, len, (X, Y) => { g.strokeStyle = R() > .5 ? 'rgba(120,120,120,.35)' : 'rgba(0,0,0,.45)'; g.lineWidth = Math.max(.6, .5 * u); g.beginPath(); g.moveTo(X - dx, Y - dy); g.lineTo(X + dx, Y + dy); g.stroke(); }); }
+  } else { // dirt
+    const cnt = Math.round(n * n / (1.2 * u * u));
+    for (let i = 0; i < cnt; i++) { const x = R() * n, y = R() * n, r = (.5 + R() * 1.8) * u, col = pick(); each(x, y, r, (X, Y) => { g.fillStyle = col; g.beginPath(); g.arc(X, Y, r, 0, Math.PI * 2); g.fill(); }); }
+    const cl = Math.round(n * n / (260 * u * u));
+    for (let i = 0; i < cl; i++) { const x = R() * n, y = R() * n, r = (1.6 + R() * 2.4) * u; each(x, y, r, (X, Y) => { g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(X + .6 * u, Y + .9 * u, r, r * .75, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = pick(); g.beginPath(); g.ellipse(X, Y, r, r * .75, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.ellipse(X - r * .2, Y - r * .25, r * .55, r * .4, 0, 0, Math.PI * 2); g.fill(); }); }
+  }
+  return c;
+}
+function materialPattern(ctx, service, mat, u) {
+  const sl = TEX_SLUG(service, mat), key = sl + '|' + Math.round(u * 10);
+  if (TEX_PAT[key]) return TEX_PAT[key];
+  const img = TEX_IMG[sl] || TEX_IMG[TEX_SLUG(service)];
+  let c;
+  if (img) { const n = Math.max(96, Math.round(150 * u)); c = document.createElement('canvas'); c.width = c.height = n; const sc = Math.max(n / img.width, n / img.height); c.getContext('2d').drawImage(img, (n - img.width * sc) / 2, (n - img.height * sc) / 2, img.width * sc, img.height * sc); }
+  else c = buildTile(texSpec(service, mat), Math.max(64, Math.round(96 * u)), u);
+  return (TEX_PAT[key] = ctx.createPattern(c, 'repeat'));
+}
+function shapeTex(s) {
+  if (s.type !== 'area') return null;
+  const it = s.itemId && JOB ? JOB.items.find(i => i.id === s.itemId) : null;
+  if (it && TEX_SERVICES.includes(it.service)) return { service: it.service, mat: it.material || '' };
+  if (s.style === 'sod') return { service: 'sod', mat: '' };
+  return null;
+}
+function shapeColor(s) {
+  const st = shapeStyle(s);
+  if (st === 'edging') return SERVICES.edging.color;
+  if (st === 'sod') return SERVICES.sod.color;
+  const it = s.itemId && JOB ? JOB.items.find(i => i.id === s.itemId) : null;
+  if (it) return SERVICES[it.service].color;
+  if (s.type === 'cal') return '#00bcd4';
+  if (s.type === 'line' || s.type === 'area' || s.type === 'count') return s.color || '#f1c40f';
+  return s.color || '#e74c3c';
+}
+function drawShapes(ctx, photo, tf, u, o) {
+  o = o || {};
+  const all = (photo.shapes || []).filter(s => s.type !== 'cal').concat(o.draft ? [o.draft] : []); // reference line is only shown while you are drawing it
+  all.forEach(s => {
+    const col = shapeColor(s), pts = s.pts.map(tf), sel = o.selId && s.id === o.selId;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const stroke = (w) => { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = (w + 3) * u; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w * u; ctx.stroke(); };
+    const path = (close) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); if (close) ctx.closePath(); };
+    const sty = shapeStyle(s);
+    if (s.type === 'area' && pts.length > 1) {
+      path(pts.length > 2 && !s.draft);
+      if (pts.length > 2) {
+        const tx = shapeTex(s);
+        if (tx) { ctx.fillStyle = materialPattern(ctx, tx.service, tx.mat, u); ctx.globalAlpha = .96; ctx.fill(); ctx.globalAlpha = 1; }
+        else { ctx.fillStyle = col + '40'; ctx.fill(); }
+      }
+      stroke(sel ? 5 : 3.5);
+    } else if (s.type === 'line' && sty === 'edging' && pts.length > 1) {
+      // black composite edging: soft ground shadow, smooth charcoal strip, subtle top-edge sheen
+      path(false);
+      if (sel) { ctx.strokeStyle = '#f39c12'; ctx.lineWidth = 17 * u; ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(0,0,0,.30)'; ctx.lineWidth = 13 * u; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 10.5 * u; ctx.stroke();
+      ctx.strokeStyle = '#1c1c1c'; ctx.lineWidth = 8.5 * u; ctx.stroke();
+      ctx.strokeStyle = '#3d3d3d'; ctx.lineWidth = 3 * u; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1 * u; ctx.stroke();
+    } else if ((s.type === 'line' || s.type === 'free') && pts.length > 1) {
+      path(false); stroke(sel ? 5 : (s.type === 'free' ? 4 : 3.5));
+    } else if (s.type === 'cal' && pts.length > 1) {
+      ctx.setLineDash([8 * u, 6 * u]); path(false); stroke(3); ctx.setLineDash([]);
+    } else if (s.type === 'arrow' && pts.length > 1) {
+      const a = pts[0], b = pts[1], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), hl = 18 * u;
+      path(false); stroke(sel ? 6 : 4.5);
+      ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] - hl * Math.cos(ang - .45), b[1] - hl * Math.sin(ang - .45)); ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] - hl * Math.cos(ang + .45), b[1] - hl * Math.sin(ang + .45)); stroke(sel ? 6 : 4.5);
+    }
+    if (s.type === 'count') {
+      pts.forEach((p, i) => { ctx.beginPath(); ctx.arc(p[0], p[1], 12 * u, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 3 * u; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = 'bold ' + (12 * u) + 'px system-ui,Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), p[0], p[1] + .5 * u); });
+    } else if (s.type !== 'text' && s.type !== 'free' && s.type !== 'arrow') {
+      pts.forEach(p => { ctx.beginPath(); ctx.arc(p[0], p[1], (sel ? 8 : 5.5) * u, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2.5 * u; ctx.strokeStyle = col; ctx.stroke(); });
+    }
+    if (sel && (s.type === 'arrow' || s.type === 'free')) pts.filter((p, i) => s.type === 'arrow' || i % 6 === 0).forEach(p => { ctx.beginPath(); ctx.arc(p[0], p[1], 7 * u, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2.5 * u; ctx.stroke(); });
+    // labels
+    if (pts.length) {
+      const lbl = shapeLabel(photo, s);
+      if (lbl) {
+        let pos;
+        if (s.type === 'area' && pts.length > 2) pos = centroid(pts);
+        else if (s.type === 'text') pos = pts[0];
+        else if (s.type === 'count') pos = [pts[0][0], pts[0][1] - 24 * u];
+        else if (pts.length > 1) { pos = pointOnPoly(pts, .5); pos = [pos[0], pos[1] - 16 * u]; }
+        else pos = [pts[0][0], pts[0][1] - 16 * u];
+        drawLabel(ctx, lbl, pos[0], pos[1], u * (s.type === 'text' ? 1.15 : 1), s.type === 'text' ? darken(col) : '#1b1b1b');
+      }
+    }
+    ctx.restore();
+  });
+}
+
+/* Flatten the photo + annotations at full resolution (JPEG blob) */
+/* Company logo stamped in the bottom-right corner of every annotated photo (originals stay untouched).
+   Needs watermark.png next to index.html. If the file is missing, photos are simply saved without it. */
+let WM_IMG = null;
+function loadWatermark() {
+  if (!WM_IMG) WM_IMG = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = 'watermark.png'; });
+  return WM_IMG;
+}
+async function drawWatermark(ctx, w, h) {
+  const im = await loadWatermark(); if (!im) return;
+  const sz = Math.round(Math.min(w, h) * 0.16), m = Math.round(Math.min(w, h) * 0.025);
+  ctx.save(); ctx.globalAlpha = 1; ctx.drawImage(im, w - sz - m, h - sz - m, sz, sz); ctx.restore();
+}
+async function renderAnnotated(photo, srcBlob) {
+  try { await loadTextures(); } catch (e) {}
+  const bmp = await createImageBitmap(srcBlob);
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  const ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0);
+  await drawWatermark(ctx, bmp.width, bmp.height);
+  drawShapes(ctx, photo, p => p, Math.max(1, bmp.width / 450));
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+
+/* ---------- the editor ---------- */
+const TOOLS = [
+  { id: 'select', ic: '👆', t: 'Select', hint: 'Tap a shape to select it. Drag a white dot to fix a point. Drag empty space to move; pinch or scroll to zoom.' },
+  { id: 'line', ic: '📏', t: 'Length', hint: 'Tap along a hedge, edge or fence line. Tap ✔ Finish when done. Then Select the line → ＋ Save as item, type the length you measured, and pick Composite Edging, Geo-Textile, etc.' },
+  { id: 'area', ic: '⬠', t: 'Area', hint: 'Tap each corner of the bed or lawn. Tap the first dot or ✔ Close shape. Then Select the shape → ＋ Save as item and pick the type of work and material: the area fills with that material.' },
+  { id: 'count', ic: '🔢', t: 'Count', hint: 'Tap each plant, tree or item. Tap ✔ Finish when done.' },
+  { id: 'arrow', ic: '➚', t: 'Arrow', hint: 'Tap the tail, then the point.' },
+  { id: 'text', ic: '🅣', t: 'Text', hint: 'Tap where the note should go. 👁 The customer sees notes written on the photo, so keep them professional. Crew-only details go in the item Notes.' },
+  { id: 'free', ic: '✎', t: 'Draw', hint: 'Drag one finger to draw. Use two fingers to move the picture.' }
+];
+const Ed = {
+  photo: null, img: null, srcBlob: null, cv: null, ctx: null, v: { s: 1, tx: 0, ty: 0 }, tool: 'select', draft: null, sel: null,
+  whole: false, ptrs: new Map(), hist: [], color: ANNOT_COLORS[0], drag: null, gesture: null, moved: false, raf: 0, dirty: false, onClose: null,
+
+  init() {
+    this.cv = $('#edCanvas'); this.ctx = this.cv.getContext('2d');
+    const tb = $('#edTools'); tb.innerHTML = '';
+    { const u = document.createElement('button'); u.id = 'edUndo'; u.innerHTML = '<span class="ic">↩</span>Undo'; tb.appendChild(u); const m = document.createElement('button'); m.id = 'edMenu'; m.innerHTML = '<span class="ic">⋯</span>Caption'; tb.appendChild(m); const sp = document.createElement('i'); sp.className = 'sep'; tb.appendChild(sp); }
+    TOOLS.forEach(t => { const b = document.createElement('button'); b.dataset.tool = t.id; b.innerHTML = '<span class="ic">' + t.ic + '</span>' + t.t; b.onclick = () => this.setTool(t.id); tb.appendChild(b); });
+    const cl = $('#edColors'); cl.innerHTML = '<span style="font-size:12px;color:#aaa">Color</span>';
+    ANNOT_COLORS.forEach(c => { const i = document.createElement('i'); i.style.background = c; i.onclick = () => this.setColor(c); i.dataset.c = c; cl.appendChild(i); });
+    const cv = this.cv;
+    cv.addEventListener('pointerdown', e => this.down(e)); cv.addEventListener('pointermove', e => this.move(e));
+    cv.addEventListener('pointerup', e => this.up(e)); cv.addEventListener('pointercancel', e => this.up(e));
+    cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); this.zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.18 : 1 / 1.18); }, { passive: false });
+    $('#zIn').onclick = () => this.zoomAt(this.cv.clientWidth / 2, this.cv.clientHeight / 2, 1.4);
+    $('#zOut').onclick = () => this.zoomAt(this.cv.clientWidth / 2, this.cv.clientHeight / 2, 1 / 1.4);
+    $('#zFit').title = 'Fill screen / show whole photo'; $('#zFit').onclick = () => { this.whole = !this.whole; this.fit(); this.draw(); toast(this.whole ? 'Showing the whole photo' : 'Photo fills the screen', 1600); };
+    $('#edUndo').onclick = () => this.undo();
+    $('#edDone').onclick = () => this.close();
+    $('#edMenu').onclick = () => this.menu();
+    window.addEventListener('resize', () => { if (this.photo) { this.resize(); this.draw(); } });
+    this.setColor(this.color);
+  },
+  async open(photoId, onClose) {
+    const photo = JOB.photos.find(p => p.id === photoId); if (!photo) return;
+    const rec = await DB.get('photos', photoId); if (!rec || !rec.orig) { toast('Photo file missing on this device'); return; }
+    this.photo = photo; this.srcBlob = rec.orig; this.img = await createImageBitmap(rec.orig);
+    this.onClose = onClose; this.draft = null; this.sel = null; this.hist = []; this.dirty = false; this.tool = 'select'; this.whole = false;
+    photo.shapes = (photo.shapes || []).filter(s => s.type !== 'cal'); // drop old reference lines from earlier photos
+    $('#screenEditor').hidden = false; $('#edTitle').textContent = photo.caption || 'Photo';
+    this.resize(); this.fit(); this.setTool('select'); this.draw();
+    if (!ls.get('ws_flat_tip')) { ls.set('ws_flat_tip', '1'); setTimeout(() => toast('Tip: outline the area on the photo, then type in the measurements you took with a tape or wheel.', 5200), 600); }
+  },
+  async close() {
+    if (this.draft && this.draft.pts.length) { const ok = await confirmDlg('Discard the shape you are drawing?', 'Discard', 'bad'); if (!ok) return; }
+    this.draft = null;
+    const p = this.photo;
+    // Caption/notes are edited from the ⋯ menu (Edit caption & notes) or the photo strip, not forced here.
+    const unlinked = (p.shapes || []).filter(s => shapeMeasureKind(s) && !s.itemId).length;
+    if (unlinked) toast(unlinked + ' outline' + (unlinked > 1 ? 's' : '') + ' not saved as scope items yet. Open the photo, use Select, tap the shape, then ＋ Save as item.', 5200);
+    try {
+      const ann = await renderAnnotated(p, this.srcBlob);
+      const rec = await DB.get('photos', p.id); rec.ann = ann; await DB.put('photos', rec); photoUrl(p.id, 'ann', ann);
+      if (this.dirty) p.annDirty = true;
+    } catch (e) { console.error(e); }
+    $('#screenEditor').hidden = true; this.photo = null; this.img = null;
+    if (this.onClose) this.onClose(this.dirty);
+  },
+  resize() { const w = this.cv.clientWidth, h = this.cv.clientHeight, d = window.devicePixelRatio || 1; this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); },
+  fit() { const W = this.cv.clientWidth, H = this.cv.clientHeight, iw = this.img.width, ih = this.img.height; const s = this.whole ? Math.min(W / iw, H / ih) : Math.max(W / iw, H / ih); this.v = { s, tx: (W - iw * s) / 2, ty: (H - ih * s) / 2 }; },
+  tf(p) { return [p[0] * this.v.s + this.v.tx, p[1] * this.v.s + this.v.ty]; },
+  inv(x, y) { return [(x - this.v.tx) / this.v.s, (y - this.v.ty) / this.v.s]; },
+  zoomAt(x, y, k) { const ns = Math.max(this.fitScale() * .5, Math.min(this.v.s * k, 12)), r = ns / this.v.s; this.v.tx = x - (x - this.v.tx) * r; this.v.ty = y - (y - this.v.ty) * r; this.v.s = ns; this.draw(); },
+  fitScale() { return Math.min(this.cv.clientWidth / this.img.width, this.cv.clientHeight / this.img.height); },
+  draw() { if (this.raf) return; this.raf = requestAnimationFrame(() => { this.raf = 0; this._draw(); }); },
+  _draw() {
+    if (!this.img) return; const d = window.devicePixelRatio || 1, c = this.ctx;
+    c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#222'; c.fillRect(0, 0, this.cv.clientWidth, this.cv.clientHeight);
+    c.drawImage(this.img, this.v.tx, this.v.ty, this.img.width * this.v.s, this.img.height * this.v.s);
+    drawShapes(c, this.photo, p => this.tf(p), 1, { selId: this.sel, draft: this.draft });
+    this.renderActions();
+  },
+  setColor(c) { this.color = c; $$('#edColors i').forEach(i => i.classList.toggle('on', i.dataset.c === c)); if (this.sel) { const s = this.shapeById(this.sel); if (s && !s.itemId && ['arrow', 'text', 'free'].includes(s.type)) { this.pushHist(); s.color = c; this.dirty = true; this.draw(); } } },
+  setTool(id) {
+    if (this.draft && this.draft.pts.length && (this.draft.tool || this.draft.type) !== id) this.draft = null;
+    this.tool = id; if (id !== 'select') this.sel = null;
+    $$('#edTools button').forEach(b => b.classList.toggle('on', b.dataset.tool === id));
+    { const h = $('#edHint'); h.textContent = TOOLS.find(t => t.id === id).hint; h.style.opacity = 1; clearTimeout(this.hintT); this.hintT = setTimeout(() => { h.style.opacity = 0; }, 6000); }
+    $('#edColors').style.display = ['arrow', 'text', 'free', 'select'].includes(id) ? 'flex' : 'none';
+    this.draw();
+  },
+  shapeById(id) { return this.photo.shapes.find(s => s.id === id); },
+  pushHist() { this.hist.push(JSON.stringify({ shapes: this.photo.shapes, cal: this.photo.calibration })); if (this.hist.length > 40) this.hist.shift(); },
+  undo() {
+    if (this.draft && this.draft.pts.length) { this.draft.pts.pop(); if (!this.draft.pts.length) this.draft = null; this.draw(); return; }
+    const h = this.hist.pop(); if (!h) { toast('Nothing to undo'); return; }
+    const o = JSON.parse(h); this.photo.shapes = o.shapes; this.photo.calibration = o.cal; this.sel = null; this.dirty = true; this.draw();
+  },
+  /* ---- pointer handling ---- */
+  pos(e) { const r = this.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; },
+  down(e) {
+    this.cv.setPointerCapture(e.pointerId); const p = this.pos(e);
+    this.ptrs.set(e.pointerId, { x: p[0], y: p[1], sx: p[0], sy: p[1] });
+    if (this.ptrs.size === 2) { this.startPinch(); this.drag = null; if (this.freeDraft) { this.freeDraft = null; this.draft = null; } return; }
+    this.moved = false; this.gesture = false;
+    const ip = this.inv(p[0], p[1]);
+    if (this.tool === 'free') { this.freeDraft = true; this.draft = { id: uid(), type: 'free', pts: [ip], color: this.color, draft: true }; this.draw(); return; }
+    if (this.tool === 'select') {
+      const vh = this.vertexHit(p); if (vh) { this.pushHist(); this.drag = vh; }
+      else { const h = this.hitShape(p); if (h && h.type === 'text') { this.sel = h.id; this.pushHist(); const q = this.tf(h.pts[0]); this.drag = { id: h.id, text: true, ox: q[0] - p[0], oy: q[1] - p[1] }; this.draw(); } }
+    }
+  },
+  startPinch() {
+    const a = Array.from(this.ptrs.values()); this.pinch = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), cx: (a[0].x + a[1].x) / 2, cy: (a[0].y + a[1].y) / 2 }; this.gesture = true;
+  },
+  move(e) {
+    const q = this.ptrs.get(e.pointerId); if (!q) return; const p = this.pos(e); const dx = p[0] - q.x, dy = p[1] - q.y; q.x = p[0]; q.y = p[1];
+    if (this.ptrs.size === 2 && this.pinch) {
+      const a = Array.from(this.ptrs.values()), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), cx = (a[0].x + a[1].x) / 2, cy = (a[0].y + a[1].y) / 2;
+      const k = d / (this.pinch.d || d), ns = Math.max(this.fitScale() * .5, Math.min(this.v.s * k, 12)), r = ns / this.v.s;
+      this.v.tx = cx - (this.pinch.cx - this.v.tx) * r + 0; this.v.ty = cy - (this.pinch.cy - this.v.ty) * r + 0; this.v.s = ns;
+      this.pinch = { d, cx, cy }; this.moved = true; this.draw(); return;
+    }
+    if (Math.hypot(p[0] - q.sx, p[1] - q.sy) > 9) this.moved = true;
+    if (this.freeDraft && this.draft) { this.draft.pts.push(this.inv(p[0], p[1])); this.draw(); return; }
+    if (this.drag) { const s = this.shapeById(this.drag.id); if (s) { if (this.drag.text) s.pts[0] = this.inv(p[0] + this.drag.ox, p[1] + this.drag.oy); else s.pts[this.drag.i] = this.inv(p[0], p[1]); this.dirty = true; this.draw(); } return; }
+    if (this.moved && this.ptrs.size === 1 && this.tool !== 'select') { this.v.tx += dx; this.v.ty += dy; this.draw(); }
+  },
+  up(e) {
+    const q = this.ptrs.get(e.pointerId); this.ptrs.delete(e.pointerId);
+    if (this.gesture) { if (this.ptrs.size === 0) { this.gesture = false; this.pinch = null; } return; }
+    if (this.freeDraft) { this.freeDraft = null; const d = this.draft; this.draft = null; if (d && d.pts.length > 2) { this.pushHist(); d.draft = false; this.photo.shapes.push(d); this.dirty = true; } this.draw(); return; }
+    if (this.drag) { const s = this.shapeById(this.drag.id); this.drag = null; if (s) { refreshItemFromShape(this.photo, s); } this.draw(); App.itemsChanged(); return; }
+    if (!q || this.moved) return;
+    this.tap(q.sx, q.sy);
+  },
+  tap(x, y) {
+    const ip = this.inv(x, y), t = this.tool;
+    if (t === 'select') { const h = this.hitShape([x, y]); this.sel = h ? h.id : null; this.draw(); return; }
+    if (t === 'text') { askText('Add note', 'Type a short note…', '', false, 'cust', 'Written on the photo the customer sees.').then(txt => { if (!txt) return; this.pushHist(); this.photo.shapes.push({ id: uid(), type: 'text', pts: [ip], text: txt, color: this.color }); this.dirty = true; this.draw(); }); return; }
+    if (t === 'arrow') { if (!this.draft) this.draft = { id: uid(), type: 'arrow', pts: [ip], color: this.color, draft: true }; else { this.draft.pts.push(ip); const s = this.draft; this.draft = null; this.pushHist(); s.draft = false; this.photo.shapes.push(s); this.dirty = true; } this.draw(); return; }
+    if (!this.draft) { this.draft = { id: uid(), type: t, tool: t, pts: [], color: '#f1c40f', draft: true }; }
+    if (this.draft.type === 'area' && this.draft.pts.length >= 3 && dist(this.tf(this.draft.pts[0]), [x, y]) < 24) { this.finishDraft(); return; }
+    this.draft.pts.push(ip);
+    this.draw();
+  },
+  renderActions() {
+    const a = $('#edAct'); const d = this.draft; let h = '';
+    if (d && ['line', 'area', 'count'].includes(d.type)) {
+      const need = d.type === 'area' ? 3 : d.type === 'line' ? 2 : 1;
+      if (d.pts.length >= need) h += '<button class="btn" data-a="fin">✔ ' + (d.type === 'area' ? 'Close shape' : 'Finish') + '</button>';
+      if (d.pts.length) h += '<button class="btn gray" data-a="undo">↩ Remove last point</button>';
+    }
+    if (this.tool === 'select' && this.sel) {
+      const s = this.shapeById(this.sel);
+      if (s) {
+        const k = shapeMeasureKind(s);
+        if (s.itemId) h += '<button class="btn" data-a="edit">✏️ Edit item</button>';
+        else if (k) h += '<button class="btn" data-a="item">＋ Save as item</button>';
+        if (s.type === 'text') h += '<button class="btn gray" data-a="edittext">Edit text</button>';
+        h += '<button class="btn bad" data-a="del">🗑 Delete</button>';
+      }
+    }
+    if (a.dataset.h === h) return; a.dataset.h = h; a.innerHTML = h;
+    $$('button', a).forEach(b => b.onclick = () => this.action(b.dataset.a));
+  },
+  async action(act) {
+    if (act === 'fin') return this.finishDraft();
+    if (act === 'undo') return this.undo();
+    const s = this.sel && this.shapeById(this.sel);
+    if (act === 'del' && s) {
+      if (s.itemId) { const ok = await confirmDlg('This shape is linked to a scope item. Delete the shape AND the item?', 'Delete both', 'bad'); if (!ok) return; JOB.items = JOB.items.filter(i => i.id !== s.itemId && i.addonOf !== s.itemId); }
+      this.pushHist(); this.photo.shapes = this.photo.shapes.filter(x => x.id !== s.id); this.sel = null; this.dirty = true; this.draw(); App.itemsChanged();
+    } else if ((act === 'edit' || act === 'item') && s) {
+      this.openItemFor(s);
+    } else if (act === 'edittext' && s) {
+      const t = await askText('Edit note', '', s.text, false, 'cust', 'Written on the photo the customer sees.'); if (t) { this.pushHist(); s.text = t; this.dirty = true; this.draw(); }
+    }
+  },
+  async finishDraft() {
+    const d = this.draft; if (!d) return; if (d.type !== 'cal') this.draft = null; d.draft = false;
+    if (d.type === 'cal') {
+      const px = dist(d.pts[0], d.pts[1]); d.draft = true; this.draw(); // line stays visible while you type its length
+      const txt = await askText('How long is that line in real life?', 'e.g. 4 ft, 36 in, 3\'6", 1.2 m', '');
+      this.draft = null; d.draft = false;
+      if (!txt) { this.draw(); return; }
+      const ft = parseLenFt(txt); if (!(ft > 0)) { toast('Could not read that length. Try “4 ft” or “36 in”.'); this.draw(); return; }
+      this.pushHist();
+            this.photo.calibration = { pxPerFt: px / ft, realFt: ft };
+      this.photo.shapes.forEach(s => refreshItemFromShape(this.photo, s));
+      this.dirty = true; App.itemsChanged(); this.setTool('select'); toast('Calibrated.', 2200); return;
+    }
+    // Keep the same tool active so you can keep annotating. Use Select → tap shape → ＋ Save as item when ready.
+    this.pushHist(); this.photo.shapes.push(d); this.dirty = true; this.sel = null; this.draw();
+  },
+  async openItemFor(shape) {
+    const it = shape.itemId ? JOB.items.find(i => i.id === shape.itemId) : null;
+    const preset = shape.style === 'edging' ? 'edging' : shape.style === 'sod' ? 'sod' : '';
+    const res = await App.openItemSheet({ item: it, shape, photo: this.photo, service: preset });
+    if (res === 'deleted') { this.photo.shapes = this.photo.shapes.filter(s => s.id !== shape.id); this.sel = null; }
+    this.dirty = true; this.setTool('select'); this.sel = res === 'deleted' ? null : shape.id; this.draw(); App.itemsChanged();
+  },
+  /* ---- hit testing (screen coords) ---- */
+  vertexHit(p) {
+    const list = this.photo.shapes.slice().reverse(); const sel = this.sel ? this.shapeById(this.sel) : null; const order = sel ? [sel].concat(list) : list;
+    for (const s of order) { if (s.type === 'text') continue; if (s.type === 'free') continue; for (let i = 0; i < s.pts.length; i++) { if (dist(this.tf(s.pts[i]), p) < 22) return { id: s.id, i }; } }
+    return null;
+  },
+  hitShape(p) {
+    const list = this.photo.shapes.slice().reverse();
+    for (const s of list) {
+      const pts = s.pts.map(q => this.tf(q));
+      if (s.type === 'count') { if (pts.some(q => dist(q, p) < 20)) return s; }
+      else if (s.type === 'text') { if (Math.abs(p[0] - pts[0][0]) < Math.max(30, (s.text || '').length * 5.5) && Math.abs(p[1] - pts[0][1]) < 16) return s; }
+      else if (s.type === 'area') { if (inPoly(p, pts)) return s; for (let i = 0; i < pts.length; i++) if (segDist(p, pts[i], pts[(i + 1) % pts.length]) < 14) return s; }
+      else { for (let i = 1; i < pts.length; i++) if (segDist(p, pts[i - 1], pts[i]) < 14) return s; }
+    }
+    return null;
+  },
+  async menu() {
+    const choice = await dialog({
+      title: 'Photo options', body: '<div style="display:grid;gap:10px"><button class="btn gray" data-v="cap">✏️ Edit caption &amp; notes</button><button class="btn gray" data-v="clr">🧹 Clear all annotations</button><button class="btn bad" data-v="del">🗑 Delete this photo</button></div>',
+      buttons: [{ label: 'Close', value: null, cls: 'gray' }],
+      onOpen: (ov, close) => $$('[data-v]', ov).forEach(b => b.onclick = () => close(b.dataset.v))
+    });
+    if (choice === 'cap') {
+      const p = this.photo;
+      const r = await dialog({
+        title: 'Photo caption & notes',
+        body: '<label style="margin-top:0">Caption</label>' + VIS.cust('Shows with this photo on the customer’s report.') + '<input id="pdCap" class="f-cust" autocomplete="off" placeholder="e.g. Front bed, west side">'
+          + '<label>Internal notes for the estimator</label>' + VIS.crew('Private. Never shown to the customer.') + '<textarea id="pdNotes" class="f-crew" placeholder="Private: anything the estimator or crew should know about this photo"></textarea>',
+        onOpen: ov => { $('#pdCap', ov).value = p.caption || ''; $('#pdNotes', ov).value = p.notes || ''; },
+        buttons: [{ label: 'Cancel', value: null, cls: 'gray' }, { label: 'Save', action: ov => ({ cap: $('#pdCap', ov).value.trim(), notes: $('#pdNotes', ov).value.trim() }) }]
+      });
+      if (r) { p.caption = r.cap; p.notes = r.notes; $('#edTitle').textContent = r.cap || 'Photo'; this.dirty = true; }
+    }
+    else if (choice === 'clr') { if (await confirmDlg('Remove every shape on this photo? Linked scope items will stay but lose their outline.', 'Clear', 'bad')) { this.pushHist(); this.photo.shapes.forEach(s => { }); this.photo.shapes = []; this.photo.calibration = null; this.dirty = true; this.sel = null; this.draw(); } }
+    else if (choice === 'del') { if (await confirmDlg('Delete this photo and its annotations?', 'Delete', 'bad')) { const id = this.photo.id; this.photo.shapes = []; this.draft = null; this.photo = null; this.img = null; $('#screenEditor').hidden = true; await App.deletePhoto(id); } }
+  }
+};
+/* ============================================================
+   App: screens, jobs, items, summary, Drive sync
+   ============================================================ */
+const nowIso = () => new Date().toISOString();
+const fmtDate = iso => { try { return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; } };
+function newSurvey() {
+  return { schema: 'ws-survey-v1', id: uid(), createdAt: nowIso(), updatedAt: nowIso(), crew: Settings.crew, job: { customerName: '', propertyAddress: '', projectType: '' }, siteNotes: '', items: [], photos: [], sync: { folderId: '', folderUrl: '', dirty: true, lastSyncedAt: '' } };
+}
+function laborSuggestion() {
+  const rates = Settings.rates, lines = []; let hours = 0;
+  Object.keys(SERVICES).forEach(k => {
+    const r = parseFloat(rates[k]); if (!(r > 0)) return;
+    const its = JOB.items.filter(i => i.service === k); if (!its.length) return;
+    const qty = its.reduce((s, i) => s + (+i.value || 0), 0), h = qty / r; lines.push({ service: k, qty, rate: r, hours: h }); hours += h;
+  });
+  return { hours: Math.round(hours * 4) / 4, lines };
+}
+function serviceTotals() {
+  const out = [];
+  Object.keys(SERVICES).forEach(k => {
+    const its = JOB.items.filter(i => i.service === k); if (!its.length) return;
+    const m = k === 'other' ? null : SERVICES[k].measure;
+    const qty = its.reduce((s, i) => s + (+i.value || 0), 0);
+    const cy = its.reduce((s, i) => s + cuYds(i), 0);
+    out.push({ service: k, count: its.length, qty, measure: m || itemMeasure(its[0]), cy });
+  });
+  return out;
+}
+// Friendly Drive file names: "Photo 01 - Front bed - annotated". The number keeps repeated captions apart.
+function photoFileNames(p, idx) {
+  const cap = String(p.caption || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50);
+  const base = 'Photo ' + String(idx + 1).padStart(2, '0') + (cap ? ' - ' + cap : '');
+  return { orig: base + ' - original', ann: base + ' - annotated' };
+}
+function exportSurvey() {
+  const s = JSON.parse(JSON.stringify(JOB)); delete s.sync;
+  s.labor = laborSuggestion(); s.totals = serviceTotals(); s.drive = { folderId: JOB.sync.folderId || '' };
+  s.items.forEach(i => { i.cuYds = Math.round(cuYds(i) * 100) / 100; });
+  return s;
+}
+
+const App = {
+  screen: 'home', saveT: 0,
+  async init() {
+    $$('.visph').forEach(e => { e.outerHTML = VIS[e.dataset.k](e.dataset.d); });
+    await DB.open(); Ed.init(); loadTextures().then(() => { if (Ed.photo) Ed.draw(); });
+    $('#btnNewJob').onclick = () => this.newJob();
+    $('#btnSettings').onclick = () => this.settings();
+    $('#btnOpenDrive').onclick = () => this.openFromDrive();
+    $('#btnJobBack').onclick = () => this.goHome();
+    $('#btnJobMenu').onclick = () => this.jobMenu();
+    $('#btnTakePhoto').onclick = () => $('#fileCam').click();
+    $('#btnPickPhoto').onclick = () => $('#filePick').click();
+    $('#fileCam').onchange = e => this.addPhotos(e.target.files);
+    $('#filePick').onchange = e => this.addPhotos(e.target.files);
+    $('#btnAddManual').onclick = async () => { const r = await this.openItemSheet({}); this.itemsChanged(); };
+    $('#btnSync').onclick = () => this.sync();
+    [['fCustomer', 'customerName'], ['fAddress', 'propertyAddress'], ['fType', 'projectType']].forEach(([id, k]) => $('#' + id).addEventListener('input', e => { JOB.job[k] = e.target.value; this.touch(); this.renderJobHead(); }));
+    $('#fCrew').addEventListener('input', e => { JOB.crew = e.target.value; Settings.crew = e.target.value; this.touch(); });
+    $('#fNotes').addEventListener('input', e => { JOB.siteNotes = e.target.value; this.touch(); });
+    let deferred; window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#btnInstall').hidden = false; });
+    $('#btnInstall').onclick = async () => { if (deferred) { deferred.prompt(); deferred = null; $('#btnInstall').hidden = true; } };
+    window.addEventListener('keydown', e => { if (!$('#screenEditor').hidden && (e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); Ed.undo(); } });
+    /* Offline shell: handled by the app's root sw.js (network first, saved copy when there is no signal). */
+    let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; }
+    if (framed) $('#btnInstall').remove();
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    await this.renderHome(); this.showScreen('home');
+    await this.checkSetupLink();
+    if (!Settings.url) setTimeout(() => toast('Tap ⚙ to set your Apps Script URL before saving to Drive', 4200), 800);
+  },
+  showScreen(n) {
+    this.screen = n;
+    ['Home', 'Job'].forEach(s => $('#screen' + s).hidden = s.toLowerCase() !== n);
+    window.scrollTo(0, 0);
+  },
+  /* ---- home ---- */
+  async renderHome() {
+    const jobs = (await DB.all('jobs')).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+    const box = $('#jobList');
+    if (!jobs.length) { box.innerHTML = '<div class="empty">No jobs yet. Tap “New Job / Site Walk” to start.</div>'; return; }
+    box.innerHTML = jobs.map(j => '<div class="card" data-id="' + j.id + '"><div class="th">🏡</div><div class="tx"><div class="nm">' + esc(j.job.customerName || 'Unnamed job') + '</div><div class="sub">' + esc(j.job.propertyAddress || 'No address') + '</div><div class="sub">' + j.items.length + ' items · ' + j.photos.length + ' photos · ' + fmtDate(j.updatedAt) + (j.sync && j.sync.dirty ? '<span class="badge dirty">not saved to Drive</span>' : '<span class="badge sync">☁ saved</span>') + '</div></div></div>').join('');
+    $$('.card', box).forEach(c => c.onclick = () => this.openJob(c.dataset.id));
+  },
+  async newJob() { JOB = newSurvey(); await DB.put('jobs', JOB); this.enterJob(); setTimeout(() => $('#fCustomer').focus(), 100); },
+  async openJob(id) { JOB = await DB.get('jobs', id); if (!JOB) return; this.enterJob(); },
+  enterJob() {
+    $('#fCustomer').value = JOB.job.customerName; $('#fAddress').value = JOB.job.propertyAddress; $('#fType').value = JOB.job.projectType; $('#fCrew').value = JOB.crew || Settings.crew; $('#fNotes').value = JOB.siteNotes || '';
+    this.showScreen('job'); this.renderJob();
+  },
+  async goHome() { await this.flush(); JOB = null; await this.renderHome(); this.showScreen('home'); },
+  /* ---- job ---- */
+  touch() { JOB.sync.dirty = true; JOB.updatedAt = nowIso(); clearTimeout(this.saveT); this.saveT = setTimeout(() => this.flush(), 350); },
+  async flush() { clearTimeout(this.saveT); if (JOB) await DB.put('jobs', JOB); },
+  itemsChanged() { if (JOB) { this.touch(); if (this.screen === 'job') this.renderJob(); } },
+  renderJobHead() {
+    $('#jobTitle').firstChild.textContent = JOB.job.customerName || 'New job';
+    $('#jobSub').textContent = (JOB.job.propertyAddress || 'No address yet') + ' · ' + (JOB.sync.dirty ? 'not saved to Drive' : '☁ saved');
+  },
+  async renderJob() {
+    this.renderJobHead();
+    $('#itemCount').textContent = JOB.items.length ? '(' + JOB.items.length + ')' : '';
+    const box = $('#itemList');
+    if (!JOB.items.length) box.innerHTML = '<div class="empty">Take a photo, then outline beds and hedges to build the scope list.</div>';
+    else {
+      const cards = [];
+      for (const it of JOB.items) {
+        const s = SERVICES[it.service];
+        const extra = [it.material, it.depthIn ? it.depthIn + '" deep' : '', it.heightFt ? it.heightFt + ' ft tall' : '', it.dims && it.dims.length ? it.dims.map(d => d[0] + '×' + d[1]).join(' + ') + ' ft' : ''].filter(Boolean).join(' · ');
+        cards.push('<div class="card" data-id="' + it.id + '"><div class="tx"><div class="nm">' + esc(it.name) + '</div><div class="sub">' + s.icon + ' ' + esc(s.label) + ' — <b>' + qtyText(it) + '</b></div>' + (extra ? '<div class="sub">' + esc(extra) + '</div>' : '') + '<div class="sub">' + (it.verified ? '<span class="badge ok">✓ verified</span>' : it.method === 'photo' ? '<span class="badge est">≈ photo estimate</span>' : '<span class="badge est">typed in</span>') + '</div></div></div>');
+      }
+      box.innerHTML = cards.join('');
+      $$('.card', box).forEach(c => c.onclick = () => this.editItem(c.dataset.id));
+    }
+    const st = $('#photoStrip');
+    if (!JOB.photos.length) st.innerHTML = '<div class="empty" style="width:100%">No photos yet.</div>';
+    else {
+      const parts = [];
+      for (const p of JOB.photos) { const u = await ensurePhotoUrl(p.id, 'ann'); parts.push('<div class="ph" data-id="' + p.id + '"><div class="im" style="background-image:url(' + u + ')"></div><span>' + esc(p.caption || 'Photo') + (p.notes ? ' 📝' : '') + '</span></div>'); }
+      st.innerHTML = parts.join('');
+      $$('.ph', st).forEach(c => c.onclick = () => this.editPhoto(c.dataset.id));
+    }
+  },
+  editItem(id) {
+    const it = JOB.items.find(i => i.id === id); if (!it) return;
+    const photo = it.photoId ? JOB.photos.find(p => p.id === it.photoId) : null;
+    const shape = photo ? (photo.shapes || []).find(s => s.id === it.shapeId) : null;
+    this.openItemSheet({ item: it, shape, photo }).then(async () => {
+      if (photo) { try { const rec = await DB.get('photos', photo.id); if (rec && rec.orig) { rec.ann = await renderAnnotated(photo, rec.orig); await DB.put('photos', rec); photoUrl(photo.id, 'ann', rec.ann); photo.annDirty = true; } } catch (e) { console.error(e); } }
+      this.itemsChanged();
+    });
+  },
+  editPhoto(id) { Ed.open(id, dirty => { if (dirty) this.touch(); this.renderJob(); }); },
+  async addPhotos(files) {
+    if (!files || !files.length) return; let first = null;
+    for (const f of Array.from(files)) {
+      try {
+        const { blob, w, h } = await processImageFile(f); const id = uid();
+        const photo = { id, caption: '', takenAt: nowIso(), width: w, height: h, calibration: null, shapes: [], driveOrigId: '', driveAnnId: '', annDirty: true };
+        await DB.put('photos', { id, jobId: JOB.id, orig: blob, ann: blob }); photoUrl(id, 'ann', blob);
+        JOB.photos.push(photo); if (!first) first = id;
+      } catch (e) { console.error(e); toast('Could not read that photo'); }
+    }
+    $('#fileCam').value = ''; $('#filePick').value = '';
+    this.touch(); await this.renderJob();
+    if (first) this.editPhoto(first);
+  },
+  async deletePhoto(id) {
+    JOB.photos = JOB.photos.filter(p => p.id !== id);
+    JOB.items.forEach(i => { if (i.photoId === id) { i.photoId = ''; i.shapeId = ''; } });
+    ['ann', 'orig'].forEach(k => { const u = urlCache.get(id + ':' + k); if (u) { URL.revokeObjectURL(u); urlCache.delete(id + ':' + k); } });
+    await DB.del('photos', id); this.touch(); await this.renderJob();
+  },
+  async jobMenu() {
+    const v = await dialog({
+      title: 'Job options', body: '<div style="display:grid;gap:10px"><button class="btn gray" data-v="set">⚙ Settings (Drive URL, key, rates)</button><button class="btn gray" data-v="bk">⬇ Download backup file (.json)</button>' + (JOB.sync.folderUrl ? '<button class="btn gray" data-v="drive">📁 Open Drive folder</button>' : '') + '<button class="btn bad" data-v="del">🗑 Delete job from this device</button></div>',
+      buttons: [{ label: 'Close', value: null, cls: 'gray' }], onOpen: (ov, close) => $$('[data-v]', ov).forEach(b => b.onclick = () => close(b.dataset.v))
+    });
+    if (v === 'set') this.settings();
+    else if (v === 'bk') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(exportSurvey(), null, 2)], { type: 'application/json' })); a.download = (JOB.job.customerName || 'survey').replace(/[^\w\-]+/g, '_') + '.json'; a.click(); }
+    else if (v === 'drive') window.open(JOB.sync.folderUrl, '_blank');
+    else if (v === 'del') {
+      if (!(await confirmDlg('Delete this job from THIS device? Anything already saved to Drive stays there.', 'Delete', 'bad'))) return;
+      for (const p of JOB.photos) await DB.del('photos', p.id); await DB.del('jobs', JOB.id); JOB = null; await this.renderHome(); this.showScreen('home');
+    }
+  },
+  /* ---- item sheet ---- */
+  openItemSheet(o) {
+    return new Promise(resolve => {
+      const sh = $('#sheetItem'); const it = o.item || null, shape = o.shape || null, photo = o.photo || null;
+      const kind = shape ? shapeMeasureKind(shape) : (it && it.service !== 'other' ? SERVICES[it.service].measure : (it ? itemMeasure(it) : null));
+      const photoEst = shape ? shapeValue(photo, shape) : null; // calibrated estimate from the outline
+      const calc = kind === 'area' ? null : photoEst;   // areas are entered as length × width sections instead
+      const calcRounded = calc != null ? roundForMeasure(kind, calc) : null;
+      let service = it ? it.service : (o.service || ls.get('ws_last_service', ''));
+      const compatible = k => !kind || SERVICES[k].measure === kind || SERVICES[k].measure === 'any' || (kind === 'area' && !!SERVICES[k].areaOk);
+      if (service && (!SERVICES[service] || !compatible(service))) service = '';
+      $('#itTitle').textContent = it ? 'Edit scope item' : 'New scope item';
+      $('#itFrom').textContent = shape ? (kind === 'area' ? 'Outlined on the photo. Enter length × width for each section; the sections add up to the total.' + (photoEst != null ? ' (Photo estimate ≈ ' + fmt(photoEst, 0) + ' sq ft, for reference only.)' : '') : calc == null && kind !== 'count' ? 'Highlighted on the photo. Type in the measurement you took.' : calc != null ? 'Measured from photo: ' + (kind === 'area' ? fmt(calc, 0) + ' sq ft' : kind === 'length' ? fmt(calc, 1) + ' ft' : fmt(calc, 0) + ' counted') + ' (≈ estimate — confirm with tape or wheel if the job is big).' : '') : 'Typed-in item (no photo measurement).';
+      const chips = $('#itChips'); chips.innerHTML = '';
+      Object.keys(SERVICES).filter(compatible).forEach(k => { const b = document.createElement('button'); b.className = 'chip'; b.dataset.k = k; b.innerHTML = '<span class="ic">' + SERVICES[k].icon + '</span>' + SERVICES[k].label; b.onclick = () => { service = k; ls.set('ws_last_service', k); refresh(true); if (dimTotal() > 0) applyDims(); }; chips.appendChild(b); });
+      $('#itName').value = it && !isAutoName(it) ? it.name : ''; $('#itNotes').value = it ? (it.notes || '') : ''; $('#itVerified').checked = it ? !!it.verified : false;
+      $('#itValue').value = it ? it.value : (calcRounded != null ? calcRounded : '');
+      $('#itDepth').value = it && it.depthIn ? it.depthIn : ''; $('#itHeight').value = it && it.heightFt ? it.heightFt : '';
+      $('#itMeasure').value = it ? itemMeasure(it) : (kind || 'area');
+      $('#itDelete').hidden = !it;
+      let curMat = it ? it.material : '';
+      // add-ons already saved for this item (edit mode)
+      const linkFab = it ? JOB.items.find(i => i.addonOf === it.id && i.service === 'fabric') : null, linkEdge = it ? JOB.items.find(i => i.addonOf === it.id && i.service === 'edging') : null;
+      let fabTouched = !!linkFab, edgeTouched = !!linkEdge;
+      $('#itFabChk').checked = !!linkFab; $('#itFabQty').value = linkFab ? linkFab.value : '';
+      $('#itEdgeChk').checked = !!linkEdge; $('#itEdgeQty').value = linkEdge ? linkEdge.value : '';
+      let dims = it && Array.isArray(it.dims) && it.dims.length ? it.dims.map(d => [d[0], d[1]]) : [['', '']];
+      const goodDims = () => dims.filter(d => parseFloat(d[0]) > 0 && parseFloat(d[1]) > 0);
+      const dimTotal = () => goodDims().reduce((t, d) => t + parseFloat(d[0]) * parseFloat(d[1]), 0);
+      const dimPerim = () => goodDims().reduce((t, d) => t + 2 * (parseFloat(d[0]) + parseFloat(d[1])), 0);
+      const fabricFromArea = () => service === 'fabric' && (kind === 'area' || !!(it && it.dims && it.dims.length));
+      const valFromDims = t => service === 'fabric' ? t / FABRIC_WIDTH_FT : t;   // geo-textile is sent as lin ft of fabric
+      const areaNow = () => dimTotal() > 0 ? dimTotal() : (parseFloat($('#itValue').value) || 0);
+      function dimText() {
+        const t = dimTotal(), g = goodDims();
+        $('#itDimTot').textContent = t > 0 ? 'Total: ' + fmt(t, 1) + ' sq ft' + (g.length > 1 ? '  (' + g.map(d => d[0] + '×' + d[1]).join(' + ') + ')' : '') + (service === 'fabric' ? '  ÷ ' + FABRIC_WIDTH_FT + ' ft wide fabric = ' + fmt(t / FABRIC_WIDTH_FT, 1) + ' lin ft' : '') : '';
+      }
+      function applyDims() { const t = dimTotal(); if (t > 0) $('#itValue').value = Math.round(valFromDims(t) * 10) / 10; dimText(); refresh(false); }
+      function renderDims() {
+        const box = $('#itDims'); box.innerHTML = '';
+        dims.forEach((d, i) => {
+          const row = document.createElement('div'); row.className = 'dimrow';
+          row.innerHTML = '<input type="number" inputmode="decimal" step="any" placeholder="Length"><span>×</span><input type="number" inputmode="decimal" step="any" placeholder="Width"><button type="button" class="btn gray" aria-label="Remove section">✕</button>';
+          const ins = $$('input', row); ins[0].value = d[0]; ins[1].value = d[1];
+          const upd = () => { dims[i] = [ins[0].value, ins[1].value]; applyDims(); };
+          ins[0].oninput = upd; ins[1].oninput = upd;
+          $('button', row).onclick = () => { if (dims.length > 1) dims.splice(i, 1); else dims[0] = ['', '']; renderDims(); applyDims(); };
+          box.appendChild(row);
+        });
+      }
+      $('#itDimAdd').onclick = () => { dims.push(['', '']); renderDims(); const ins = $$('#itDims input'); ins[ins.length - 2].focus(); };
+      const perim = shape && photo ? shapePerimeterFt(photo, shape) : null;
+      function refresh(userPicked) {
+        $$('.chip', chips).forEach(c => c.classList.toggle('on', c.dataset.k === service));
+        const s = service ? SERVICES[service] : null;
+        const mats = s && s.mats; $('#itMatWrap').hidden = !mats;
+        if (mats) { const sel = $('#itMat'); const keep = userPicked ? '' : curMat; sel.innerHTML = '<option value="">— decide at estimate —</option>' + mats.map(m => '<option>' + esc(m) + '</option>').join(''); sel.value = keep && mats.includes(keep) ? keep : ''; if (userPicked) curMat = ''; }
+        $('#itMeasureWrap').hidden = !(s && s.measure === 'any' && !shape);
+        const m = !s ? (kind || 'area') : s.measure === 'any' ? (shape ? kind : $('#itMeasure').value) : s.measure;
+        $('#itDimWrap').hidden = !(m === 'area' || fabricFromArea());
+        $('#itUnit').textContent = MEASURE_UNIT[m]; $('#itValueLbl').textContent = MEASURE_LABEL[m] + (shape && calc != null ? ' (from photo — editable)' : '');
+        $('#itDepthWrap').hidden = !(s && s.depth != null);
+        if (s && s.depth != null && userPicked && !$('#itDepth').value) $('#itDepth').value = s.depth;
+        if (s && s.depth != null && !$('#itDepth').value) $('#itDepth').value = s.depth;
+        $('#itHeightWrap').hidden = !(s && s.height);
+        $('#itName').placeholder = (s ? 'e.g. ' + (service === 'hedge' ? 'Back hedge' : service === 'plants' ? 'Front shrubs' : 'Front bed') : 'e.g. Front bed, Side of pool, Back hedge') + ' (blank = named after the material)';
+        const addOk = (service === 'mulch' || service === 'rock') && m === 'area';
+        $('#itAddons').hidden = !addOk; if (addOk) addonUi();
+        const v = parseFloat($('#itValue').value) || 0, d = parseFloat($('#itDepth').value) || 0;
+        $('#itCy').textContent = (s && s.depth != null && v && d) ? '≈ ' + (v * d / 12 / 27).toFixed(2) + ' cu yd (order ' + roundUpTenth(v * d / 12 / 27).toFixed(1) + ')' : '';
+        $('#itCalcHint').textContent = (calcRounded != null && v && Math.abs(v - calcRounded) > 0.01) ? 'Edited from photo value (' + fmt(calcRounded, m === 'length' ? 1 : 0) + '). This item will no longer auto-update if you recalibrate.' : '';
+      }
+      function addonUi() {
+        const fc = $('#itFabChk').checked, ec = $('#itEdgeChk').checked; $('#itFabRow').hidden = !fc; $('#itEdgeRow').hidden = !ec;
+        const a = areaNow(), ep = dimPerim() > 0 ? dimPerim() : (perim || 0), fl = a / FABRIC_WIDTH_FT;
+        if (fc && !fabTouched) $('#itFabQty').value = fl > 0 ? Math.round(fl * 10) / 10 : '';
+        if (ec && !edgeTouched) $('#itEdgeQty').value = ep > 0 ? Math.round(ep * 10) / 10 : '';
+        $('#itFabHint').textContent = a > 0 ? fmt(a, 0) + ' sq ft ÷ ' + FABRIC_WIDTH_FT + ' ft wide fabric ≈ ' + fmt(fl, 1) + ' lin ft. Change it if your fabric is a different width or you want overlap.' : 'Enter the length of fabric needed.';
+        $('#itEdgeHint').textContent = dimPerim() > 0 ? 'Around the outside ≈ ' + fmt(ep, 1) + ' lin ft. Lower it if part of the edge runs against a wall, walk or driveway, or if sections touch.' : (ep > 0 ? 'Taken from the photo outline. Edit if needed.' : 'Enter the length of edging needed.');
+      }
+      $('#itFabChk').onchange = () => { if (!$('#itFabQty').value) fabTouched = false; refresh(false); };
+      $('#itEdgeChk').onchange = () => { if (!$('#itEdgeQty').value) edgeTouched = false; refresh(false); };
+      $('#itFabQty').oninput = () => { fabTouched = $('#itFabQty').value !== ''; };
+      $('#itEdgeQty').oninput = () => { edgeTouched = $('#itEdgeQty').value !== ''; };
+      $('#itMat').onchange = () => { curMat = $('#itMat').value; };
+      ['itValue', 'itDepth', 'itMeasure'].forEach(id => { $('#' + id).oninput = () => refresh(false); $('#' + id).onchange = () => refresh(false); });
+      $('#itCancel').onclick = () => done('cancel');
+      $('#itDelete').onclick = async () => { const n = JOB.items.filter(i => i.addonOf === it.id).length; if (await confirmDlg(n ? 'Delete this scope item and its ' + n + ' add-on' + (n > 1 ? 's' : '') + '?' : 'Delete this scope item?', 'Delete', 'bad')) { JOB.items = JOB.items.filter(i => i.id !== it.id && i.addonOf !== it.id); done('deleted'); } };
+      $('#itSave').onclick = () => {
+        if (!service) { toast('Pick the type of work first'); return; }
+        const s = SERVICES[service]; const m = s.measure === 'any' ? (shape ? kind : $('#itMeasure').value) : s.measure;
+        let val = parseFloat($('#itValue').value); if (!(val > 0) && dimTotal() > 0) val = Math.round(valFromDims(dimTotal()) * 10) / 10;
+        if (!(val > 0)) { toast('Enter a quantity greater than 0'); return; }
+        const addOn = !$('#itAddons').hidden, fabOn = addOn && $('#itFabChk').checked, edgeOn = addOn && $('#itEdgeChk').checked;
+        const fabQ = parseFloat($('#itFabQty').value), edgeQ = parseFloat($('#itEdgeQty').value);
+        if (fabOn && !(fabQ > 0)) { toast('Enter the geo-textile length'); return; }
+        if (edgeOn && !(edgeQ > 0)) { toast('Enter the edging length'); return; }
+        const prevName = it ? it.name : '';
+        const item = it || { id: uid(), createdAt: nowIso() };
+        const typedName = $('#itName').value.trim(), autoNm = !typedName;
+        const matPicked = s.mats ? $('#itMat').value : '';
+        Object.assign(item, {
+          autoName: autoNm, name: typedName || matPicked || s.label, service, measure: m, value: m === 'length' ? Math.round(val * 10) / 10 : Math.round(val * 100) / 100,
+          material: s.mats ? $('#itMat').value : '', depthIn: s.depth != null ? (parseFloat($('#itDepth').value) || s.depth) : 0, heightFt: s.height ? (parseFloat($('#itHeight').value) || 0) : 0,
+          notes: $('#itNotes').value.trim(), verified: $('#itVerified').checked, method: shape ? 'photo' : (item.method || 'manual'),
+          photoId: photo ? photo.id : (item.photoId || ''), shapeId: shape ? shape.id : (item.shapeId || ''),
+          dims: ((m === 'area' && Math.abs(dimTotal() - val) < 0.6) || (fabricFromArea() && Math.abs(valFromDims(dimTotal()) - val) < 0.6)) ? goodDims().map(d => [parseFloat(d[0]), parseFloat(d[1])]) : []
+        });
+        item.override = !!(calcRounded != null && Math.abs(item.value - calcRounded) > 0.01);
+        if (!it) JOB.items.push(item);
+        if (shape) shape.itemId = item.id;
+        if (addOn) {
+          const sync = (svc, on, q, suffix) => {
+            const lk = JOB.items.find(x => x.addonOf === item.id && x.service === svc);
+            if (!on) { if (lk) JOB.items = JOB.items.filter(x => x !== lk); return; }
+            const v = Math.round(q * 10) / 10;
+            if (lk) { lk.value = v; if (lk.name === prevName + suffix) lk.name = item.name + suffix; }
+            else JOB.items.push({ id: uid(), createdAt: nowIso(), name: item.name + suffix, service: svc, measure: 'length', value: v, material: '', depthIn: 0, heightFt: 0, notes: '', verified: false, method: item.method, photoId: item.photoId || '', shapeId: '', override: false, addonOf: item.id });
+          };
+          sync('fabric', fabOn, fabQ, ' geo-textile'); sync('edging', edgeOn, edgeQ, ' edging');
+        }
+        done('saved');
+      };
+      function done(r) { sh.hidden = true; resolve(r); }
+      renderDims(); dimText(); refresh(false); sh.hidden = false; sh.querySelector('.sheet').scrollTop = 0;
+    });
+  },
+  /* ---- Drive ---- */
+  async sync() {
+    if (!JOB) return false;
+    if (!API.ready()) { toast('Set the Apps Script URL first'); this.settings(); return false; }
+    if (!navigator.onLine) { toast('No signal right now. Your job is safe on this device; try again when you have service.', 4200); return false; }
+    await this.flush();
+    const msg = document.createElement('p'); msg.textContent = 'Saving survey…';
+    dialog({ title: 'Saving to Drive', body: msg, buttons: [] }); const ov = window.__lastDlg;
+    const say = t => { msg.textContent = t; };
+    try {
+      let r = await API.post('saveSurvey', { survey: exportSurvey(), folderId: JOB.sync.folderId || '' });
+      JOB.sync.folderId = r.folderId; JOB.sync.folderUrl = r.folderUrl;
+      const total = JOB.photos.length; let n = 0;
+      for (const p of JOB.photos) {
+        n++; const rec = await DB.get('photos', p.id); if (!rec) continue; const nm = photoFileNames(p, n - 1);
+        if (!p.driveOrigId) { say('Uploading photo ' + n + ' of ' + total + '…'); const pr = await API.post('savePhoto', { folderId: r.folderId, fileName: nm.orig, dataUrl: await blobToDataUrl(rec.orig) }); p.driveOrigId = pr.fileId; p.driveOrigName = nm.orig; }
+        else if (p.driveOrigName !== nm.orig) { try { await API.post('renamePhoto', { folderId: r.folderId, fileId: p.driveOrigId, fileName: nm.orig }); p.driveOrigName = nm.orig; } catch (e) { /* older script: keep going */ } }
+        if ((p.annDirty || !p.driveAnnId) && rec.ann) { say('Uploading annotated photo ' + n + ' of ' + total + '…'); const pr = await API.post('savePhoto', { folderId: r.folderId, fileName: nm.ann, dataUrl: await blobToDataUrl(rec.ann), replaceFileId: p.driveAnnId || '' }); p.driveAnnId = pr.fileId; p.driveAnnName = nm.ann; p.annDirty = false; }
+        else if (p.driveAnnId && p.driveAnnName !== nm.ann) { try { await API.post('renamePhoto', { folderId: r.folderId, fileId: p.driveAnnId, fileName: nm.ann }); p.driveAnnName = nm.ann; } catch (e) { /* older script: keep going */ } }
+      }
+      say('Finishing…'); await API.post('saveSurvey', { survey: exportSurvey(), folderId: r.folderId });
+      JOB.sync.dirty = false; JOB.sync.lastSyncedAt = nowIso(); await DB.put('jobs', JOB);
+      ov && ov.remove(); this.renderJobHead(); toast('✓ Saved to Drive'); return true;
+    } catch (e) {
+      ov && ov.remove(); await DB.put('jobs', JOB);
+      dialog({ title: 'Could not save', body: '<p>' + esc(e.message || e) + '</p><p class="hint">Your job is still safe on this device. Check your signal and the Apps Script URL / shared key (⋯ menu → Settings), then try again.</p>' });
+      return false;
+    }
+  },
+  async openFromDrive() {
+    if (!API.ready()) { toast('Set the Apps Script URL first'); this.settings(); return; }
+    const body = document.createElement('div'); body.innerHTML = '<p class="hint">Loading surveys…</p>';
+    dialog({ title: 'Surveys on Drive', body, wide: true, buttons: [{ label: 'Close', value: null, cls: 'gray' }] });
+    try {
+      const r = await API.get('listSurveys'); const list = r.surveys || [];
+      if (!list.length) { body.innerHTML = '<div class="empty">No surveys on Drive yet.</div>'; return; }
+      body.innerHTML = list.map(s => '<div class="card" data-id="' + s.folderId + '"><div class="th">📁</div><div class="tx"><div class="nm">' + esc(s.customerName) + '</div><div class="sub">' + esc(s.propertyAddress) + '</div><div class="sub">' + s.itemCount + ' items · ' + s.photoCount + ' photos · ' + fmtDate(s.lastModified) + '</div></div></div>').join('');
+      $$('.card', body).forEach(c => c.onclick = () => { c.closest('.overlay').remove(); this.loadFromDrive(c.dataset.id); });
+    } catch (e) { body.innerHTML = '<p>' + esc(e.message) + '</p>'; }
+  },
+  async loadFromDrive(folderId) {
+    const msg = document.createElement('p'); msg.textContent = 'Loading…'; dialog({ title: 'Opening survey', body: msg, buttons: [] }); const ov = window.__lastDlg;
+    try {
+      const r = await API.get('loadSurvey', { folderId }); const s = r.survey;
+      const local = await DB.get('jobs', s.id);
+      if (local && local.sync && local.sync.dirty) { ov.remove(); if (!(await confirmDlg('This job has unsaved changes on this device. Replace them with the Drive copy?', 'Replace', 'bad'))) return; }
+      s.sync = { folderId, folderUrl: r.folderUrl, dirty: false, lastSyncedAt: nowIso() }; delete s.labor; delete s.totals; delete s.drive;
+      const prev = JOB; JOB = s; let n = 0;
+      for (const p of s.photos) {
+        n++; msg.textContent = 'Downloading photo ' + n + ' of ' + s.photos.length + '…';
+        let rec = await DB.get('photos', p.id);
+        if (!rec || !rec.orig) { if (!p.driveOrigId) continue; const pr = await API.get('getPhoto', { fileId: p.driveOrigId }); rec = { id: p.id, jobId: s.id, orig: dataUrlToBlob(pr.dataUrl), ann: null }; }
+        rec.ann = await renderAnnotated(p, rec.orig); photoUrl(p.id, 'ann', rec.ann); await DB.put('photos', rec); p.annDirty = false;
+      }
+      await DB.put('jobs', s); ov && ov.remove(); this.enterJob(); toast('✓ Survey loaded');
+    } catch (e) { console.error(e); ov && ov.remove(); JOB = null; dialog({ title: 'Could not open', body: '<p>' + esc(e.message || e) + '</p>' }); }
+  },
+  /* ---- setup link (fills Settings on a new phone) ---- */
+  setupLink(cfg) {
+    const j = JSON.stringify(cfg), b = btoa(unescape(encodeURIComponent(j))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return location.origin + location.pathname + '?setup=' + b;
+  },
+  async checkSetupLink() {
+    let raw = null;
+    try { raw = new URLSearchParams(location.search).get('setup'); } catch (e) {}
+    if (!raw) return;
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    let cfg;
+    try { const b = raw.replace(/-/g, '+').replace(/_/g, '/'); cfg = JSON.parse(decodeURIComponent(escape(atob(b + '==='.slice((b.length + 3) % 4))))); } catch (e) { toast('That setup link is not valid'); return; }
+    if (!cfg || (!cfg.u && !cfg.e)) { toast('That setup link is empty'); return; }
+    let host = ''; try { host = new URL(cfg.u).host; } catch (e) {}
+    const ok = await dialog({
+      title: 'Load setup from link?',
+      body: '<p>This will set up this phone to save surveys to:</p><p style="word-break:break-all;font-weight:700;margin:8px 0">' + esc(host || '(no Drive URL)') + '</p>' + (cfg.e ? '<p class="hint">Estimator: ' + esc(cfg.e) + '</p>' : '') + (cfg.k ? '<p class="hint">Includes the shared key.</p>' : '') + '<p class="hint" style="margin-top:8px">Only continue if this link came from WS Lawn Care.</p>',
+      buttons: [{ label: 'Cancel', value: false, cls: 'gray' }, { label: 'Use these settings', value: true }]
+    });
+    if (!ok) return;
+    if (cfg.u) Settings.url = cfg.u; if (cfg.e) Settings.estimator = cfg.e; if (cfg.k) Settings.key = cfg.k;
+    toast('✓ Settings loaded. Add your name in ⚙ Settings.', 4200);
+  },
+  /* ---- settings ---- */
+  async settings() {
+    const rates = Settings.rates;
+    const rrows = Object.keys(SERVICES).filter(k => k !== 'other').map(k => '<label>' + SERVICES[k].icon + ' ' + SERVICES[k].label + ' — ' + MEASURE_UNIT[SERVICES[k].measure] + ' per labor-hour</label><input data-r="' + k + '" type="number" inputmode="decimal" step="any" placeholder="blank = no suggestion" value="' + esc(rates[k] || '') + '">').join('');
+    const body = '<label>Apps Script Web App URL</label><input id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(Settings.url) + '">'
+      + '<label>Shared key (only if you set SHARED_KEY in the script)</label><input id="sKey" type="password" value="' + esc(Settings.key) + '">'
+      + '<label>Your name (shown as “surveyed by”)</label><input id="sCrew" value="' + esc(Settings.crew) + '">'
+      + '<button class="btn gray" id="sLink" style="width:100%;margin-top:14px">📲 Copy setup link for crew phones</button><p class="hint">Makes a link that fills in the Drive URL and estimator address on another phone. Anyone with the link can use your Drive URL, so only text it to your crew.</p>'
+      + '<details style="margin-top:14px"><summary style="font-weight:700;padding:8px 0">Production rates (optional)</summary><p class="hint">Used to suggest labor hours. Leave blank until you have real numbers from past jobs.</p>' + rrows + '</details>';
+    const r = await dialog({
+      title: 'Settings', body, wide: true,
+      onOpen: ov => { $('#sLink', ov).onclick = async () => {
+        const u = $('#sUrl', ov).value.trim(), k = $('#sKey', ov).value.trim();
+        if (!u) { toast('Enter the Apps Script URL first'); return; }
+        const link = this.setupLink({ u, k: k || undefined });
+        try { await navigator.clipboard.writeText(link); toast('✓ Setup link copied. Paste it into a text message.', 4200); }
+        catch (err) { dialog({ title: 'Setup link', body: '<p class="hint">Copy this link and text it to your crew:</p><textarea readonly style="font-size:12px;word-break:break-all" onfocus="this.select()">' + esc(link) + '</textarea>', buttons: [{ label: 'Close', value: true }] }); }
+      }; },
+      buttons: [{ label: 'Cancel', value: null, cls: 'gray' },
+        { label: 'Test', cls: 'sec', action: ov => { Settings.url = $('#sUrl', ov).value; Settings.key = $('#sKey', ov).value; toast('Testing…', 8000); API.get('listSurveys').then(x => toast('✓ Connected — ' + x.surveys.length + ' survey(s) on Drive', 4000)).catch(e => toast('✗ ' + e.message, 5000)); return undefined; } },
+        { label: 'Save', action: ov => { const rt = {}; $$('[data-r]', ov).forEach(i => { if (parseFloat(i.value) > 0) rt[i.dataset.r] = parseFloat(i.value); }); Settings.url = $('#sUrl', ov).value; Settings.key = $('#sKey', ov).value; Settings.crew = $('#sCrew', ov).value; Settings.rates = rt; return true; } }]
+    });
+    if (r) toast('Settings saved');
+  }
+};
+window.addEventListener('DOMContentLoaded', () => App.init());
+</script>
+</body>
+</html>

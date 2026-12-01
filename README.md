@@ -50,7 +50,11 @@ after each visit and uses the saved copy when there's no signal (open each tool 
 **Done: WS Maintenance** (`tools/maintenance.html`, unchanged copy of the dashboard; same Apps Script backend). The old `quick.html` in that repo is a
 retired duplicate of Quick Add and was not moved.
 
-Next in suggested order: Field Survey → Landscape Estimator → Mowing Estimator.
+**Done: WS Field Survey** (`tools/survey.html` + `tools/watermark.png`). Its saved-on-this-phone jobs and shared key start empty at the new address:
+save open jobs to Drive in the old app first, then use "Open from Drive" here; re-enter the shared key in ⚙ Settings only if your script uses one.
+It still opens the estimator at its old address (⚙ Settings → estimator URL) until the Landscape Estimator is moved.
+
+Next in suggested order: Landscape Estimator → Mowing Estimator.
 (Time Tracker is a tab inside Brainstorm Room; move Brainstorm Room last, admin only.)
 
 ## Navigation (phone-style)
