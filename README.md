@@ -47,7 +47,10 @@ Once it works for everyone, the old `willie2471.github.io/ws-staff-hub/` copy ca
 **Done: Quick Add** (`tools/quick-add.html`). Same Firebase login; its offline mode now comes from the app's `sw.js`, which saves pages
 after each visit and uses the saved copy when there's no signal (open each tool once while online).
 
-Next in suggested order: WS Maintenance → Field Survey → Landscape Estimator → Mowing Estimator.
+**Done: WS Maintenance** (`tools/maintenance.html`, unchanged copy of the dashboard; same Apps Script backend). The old `quick.html` in that repo is a
+retired duplicate of Quick Add and was not moved.
+
+Next in suggested order: Field Survey → Landscape Estimator → Mowing Estimator.
 (Time Tracker is a tab inside Brainstorm Room; move Brainstorm Room last, admin only.)
 
 ## Navigation (phone-style)

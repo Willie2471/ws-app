@@ -20,7 +20,7 @@ export const TOOLS = [
   { id: "estimator",   name: "Landscape Estimator", icon: "🌿", url: "https://willie2471.github.io/estimator/", native: null, adminOnly: false },
   { id: "mowing",      name: "Mowing Estimator",    icon: "🚜", url: "https://willie2471.github.io/Staff-Frontend-Mowing-Estimator/", native: null, adminOnly: false },
   { id: "staff-hub",   name: "Staff Hub",           icon: "💬", url: "https://willie2471.github.io/ws-staff-hub/", native: "tools/staff-hub.html", adminOnly: false },
-  { id: "maintenance", name: "WS Maintenance",      icon: "🔧", url: "https://willie2471.github.io/Maintenance-Dashboard/", native: null, adminOnly: false },
+  { id: "maintenance", name: "WS Maintenance",      icon: "🔧", url: "https://willie2471.github.io/Maintenance-Dashboard/", native: "tools/maintenance.html", adminOnly: false },
   { id: "quick-add",   name: "Quick Add",           icon: "⚡", url: "https://willie2471.github.io/Quick-Add/", native: "tools/quick-add.html", adminOnly: false },
   { id: "survey",      name: "WS Field Survey",     icon: "📋", url: "https://willie2471.github.io/Survey/", native: null, adminOnly: false },
   // Not part of the six, but linked from the start page today:
