@@ -1,0 +1,53 @@
+# WS Staff App: setup
+
+Hosted at https://app.wslawncareservicesllc.com · Firebase project `ws-staff-hub` (the same one Staff Hub uses)
+
+Built from your repos as of Nov 30: `firebase-config.js`, `firestore.rules` and `sw.js` are Staff Hub's own files, so your
+existing accounts, admin role and push relay carry straight over. `home.html` is your Smartphone-style start page converted for this app.
+
+## 1. Firebase (two minutes, nothing new to create)
+1. **Authentication → Settings → Authorized domains → Add** `app.wslawncareservicesllc.com`. Logins fail until you do.
+2. Rules: nothing to do. `firestore.rules` here is identical to the rules Staff Hub already uses.
+   Don't paste anything over them.
+3. People and roles already exist (Willie is `admin` in `users/{uid}`). Nobody can promote themselves.
+
+## 2. GitHub Pages + DNS
+- New repo (e.g. `ws-app`). Upload everything in this folder to the repo root. Settings → Pages → `main` / root,
+  custom domain `app.wslawncareservicesllc.com` (CNAME file included), tick Enforce HTTPS.
+- DNS: CNAME record `app` → `willie2471.github.io`.
+- Unlike your other repos, this one needs all the files, not just `index.html`.
+
+## 3. Fill in two things
+- `config.js` → `USERNAME_EMAILS`: each person's real sign-in email, so they can type just `willie` / `william` / `sandra`.
+  (Typing the full email always works.)
+- `config.js` → `TOOLS`: I assumed each tool lives at `https://willie2471.github.io/<repo-name>/`. Correct any that don't.
+  Brainstorm Room has no address yet (`PASTE_URL`); the repo only holds an empty file.
+- `icons/`: green "WS" placeholders. Replace with your SuiteDash favicon using the same names
+  (`favicon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`).
+
+## 4. Install and push
+Android Chrome → open the address → ⋮ → **Install app**. Then Profile → **Push notifications** on.
+Tokens are saved to `users/{uid}.tokens`, exactly where Staff Hub saves them, so the relay finds them with no change.
+Alerts from the old Staff Hub install stop working once people move over (their tokens belong to the old address).
+Have each person turn push on in the new app.
+
+## 5. Moving the tools in (one at a time)
+Until a tool is moved, it opens from its current address inside the app. Caveat: Chrome can block the Firebase sign-in
+inside a frame from another site, so a tool still at its old address may ask for a second login. Tools that only call Apps Script are unaffected.
+
+To move a tool: copy it to `tools/<id>.html`, set `native: "tools/<id>.html"` in `config.js`, then:
+- Remove its SuiteDash links (`{{Avatar}}` back links to `.../view/178951`, `.../view/178124`); the bottom nav replaces them.
+- Remove any `?name=` / first-name role checks; read `users/{uid}.role` from Firebase instead.
+- Remove any service-worker registration of its own (the app's root `sw.js` handles install and push).
+- Google Apps Script backends (maintenance, estimators, time tracker) keep working unchanged.
+
+**Done: Staff Hub** (`tools/staff-hub.html`). It shares the app login and push, and alert taps like `./?channel=field` open the right channel.
+Once it works for everyone, the old `willie2471.github.io/ws-staff-hub/` copy can be retired.
+
+Next in suggested order: Quick Add → WS Maintenance → Field Survey → Landscape Estimator → Mowing Estimator.
+(Time Tracker is a tab inside Brainstorm Room; move Brainstorm Room last, admin only.)
+
+## 6. Home page notes
+`home.html` receives `?name=` and `?role=` from the app, so tiles and the greeting follow the real Firebase role.
+Its Staff Hub unread badges and Text quick-chat use the same Firebase sign-in as the app (same address now).
+Maintenance-overdue and time-tracking badges still call their existing Apps Script URLs.

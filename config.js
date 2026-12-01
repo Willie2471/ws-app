@@ -1,0 +1,29 @@
+// ===== WS Staff App settings =====
+// Firebase keys live in firebase-config.js (the same file Staff Hub already uses, unchanged).
+
+// The home screen (your phone-style start page, converted for this app).
+export const HOME_PAGE = "home.html";
+
+// Optional: let people type a short username instead of their email on the login screen.
+// Fill in each person's real sign-in email (the one in Firebase Authentication > Users).
+export const USERNAME_EMAILS = {
+  willie:  "PASTE_WILLIES_EMAIL",
+  william: "PASTE_WILLIAMS_EMAIL",
+  sandra:  "PASTE_SANDRAS_EMAIL"
+};
+
+// The tools. `url` is where each one lives today. When you move a tool into this repo,
+// copy it to tools/<id>.html and set native: "tools/<id>.html" (it then shares this app's login).
+// Home-screen tiles link to "/#tool/<id>", so keep these ids.
+// ASSUMED: the github.io addresses below follow the repo names; correct any that differ.
+export const TOOLS = [
+  { id: "estimator",   name: "Landscape Estimator", icon: "🌿", url: "https://willie2471.github.io/estimator/", native: null, adminOnly: false },
+  { id: "mowing",      name: "Mowing Estimator",    icon: "🚜", url: "https://willie2471.github.io/Staff-Frontend-Mowing-Estimator/", native: null, adminOnly: false },
+  { id: "staff-hub",   name: "Staff Hub",           icon: "💬", url: "https://willie2471.github.io/ws-staff-hub/", native: "tools/staff-hub.html", adminOnly: false },
+  { id: "maintenance", name: "WS Maintenance",      icon: "🔧", url: "https://willie2471.github.io/Maintenance-Dashboard/", native: null, adminOnly: false },
+  { id: "quick-add",   name: "Quick Add",           icon: "⚡", url: "https://willie2471.github.io/Quick-Add/", native: null, adminOnly: false },
+  { id: "survey",      name: "WS Field Survey",     icon: "📋", url: "https://willie2471.github.io/Survey/", native: null, adminOnly: false },
+  // Not part of the six, but linked from the start page today:
+  { id: "help",        name: "Knowledge Base",      icon: "❓", url: "https://help.wslawncareservicesllc.com/", native: null, adminOnly: false },
+  { id: "brainstorm",  name: "Brainstorm Room",     icon: "💡", url: "PASTE_URL", native: null, adminOnly: true }
+];
