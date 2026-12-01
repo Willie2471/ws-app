@@ -61,7 +61,7 @@ $("forgotBtn").addEventListener("click", async () => {
 /* ---------- auth state ---------- */
 onAuthStateChanged(auth, async user => {
   if (unsubMe) { unsubMe(); unsubMe = null; }
-  if (!user) { me = null; $("app").hidden = true; $("login").hidden = false; $("homeFrame").removeAttribute("src"); return; }
+  if (!user) { me = null; $("app").hidden = true; $("login").hidden = false; setFrame($("homeFrame"), "about:blank"); return; }
   const ref = doc(db, "users", user.uid);
   // First sign-in: create the profile doc as STAFF. Rules block self-assigned roles;
   // Willie promotes himself to admin once in the Firebase console (see README).
@@ -73,30 +73,46 @@ onAuthStateChanged(auth, async user => {
     err => { toast("Can't load your profile: " + nice(err)); });
   $("login").hidden = true; $("app").hidden = false;
   registerSW().then(syncPushUI);
-  go(location.hash.slice(1) || (new URLSearchParams(location.search).get("channel") ? "tool/staff-hub" : "home"));   // alert taps open ./?channel=field
+  startRoute();
 });
 
-/* ---------- router ---------- */
+/* ---------- router (phone-style: Home is the root; back always returns Home) ---------- */
+const frameSrc = new WeakMap();
+function setFrame(el, url) {
+  if (frameSrc.get(el) === url) return;
+  frameSrc.set(el, url);
+  try { el.contentWindow.location.replace(url); } catch { el.src = url; }
+}
 const pages = { home: "pHome", tools: "pTools", tool: "pTool", profile: "pProfile" };
+let depth = 0;                                   // how many screens deep we are from Home
 function go(route) {
   let [name, arg] = route.split("/");
   if (!pages[name]) name = "home";
-  if (name === "tool") { if (!openTool(arg)) { name = "tools"; } }
+  if (name === "tool" && !openTool(arg)) name = "tools";
+  const r = name === "tool" ? "tool/" + arg : name;
   for (const [k, id] of Object.entries(pages)) $(id).hidden = k !== name;
-  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.go === (name === "tool" ? "tools" : name)));
-  if (name === "home") ensureHome();
-  if (name !== "tool") $("toolFrame").src = "about:blank";
-  history.replaceState(null, "", "#" + (name === "tool" ? "tool/" + arg : name));
+  $("app").dataset.page = name;
+  if (name === "home") { depth = 0; ensureHome(); }
+  else { let n = history.state && history.state.n; if (n == null) n = depth + 1; depth = n; }
+  if (name !== "tool") setFrame($("toolFrame"), "about:blank");
+  history.replaceState({ n: depth }, "", "#" + r);
 }
-document.querySelectorAll("#nav button").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
-$("toolBack").addEventListener("click", () => go("tools"));
+function nav(route) { history.pushState({ n: depth + 1 }, "", "#" + route); go(route); }
+function goHome() { if (depth > 0) history.go(-depth); else go("home"); }
+document.querySelectorAll(".back").forEach(b => b.addEventListener("click", goHome));
+$("avatarBtn").addEventListener("click", () => { if ($("app").dataset.page !== "profile") nav("profile"); });
+$("toolsBtn").addEventListener("click", () => nav("tools"));
 window.addEventListener("hashchange", () => { if (auth.currentUser) go(location.hash.slice(1) || "home"); });
+function startRoute() {                          // first screen after sign-in; deep links still have Home underneath
+  const first = location.hash.slice(1) || (new URLSearchParams(location.search).get("channel") ? "tool/staff-hub" : "home");
+  history.replaceState({ n: 0 }, "", "#home"); depth = 0;
+  if (first === "home") go("home"); else nav(first);   // alert taps open ./?channel=field
+}
 
 function ensureHome() {
   if (!me) return;                       // render() calls this again once the profile has loaded
   const q = new URLSearchParams({ noavatar: "1", name: (me.name || "").split(" ")[0], role: me.role === "admin" ? "admin" : "staff" });
-  const src = HOME_PAGE + "?" + q;
-  if ($("homeFrame").getAttribute("src") !== src) $("homeFrame").src = src;
+  setFrame($("homeFrame"), HOME_PAGE + "?" + q);
 }
 function visibleTools() { return TOOLS.filter(t => !t.adminOnly || isAdmin()); }
 function openTool(id) {
@@ -105,7 +121,7 @@ function openTool(id) {
   let src = t.native || t.url;
   if (t.id === "staff-hub" && t.native) { const ch = new URLSearchParams(location.search).get("channel"); if (ch) src += "?channel=" + encodeURIComponent(ch); }
   if (!src || src.startsWith("PASTE")) { toast(t.name + " isn't set up yet."); return false; }
-  $("toolTitle").textContent = t.name; $("toolFrame").src = src; return true;
+  $("toolTitle").textContent = t.name; setFrame($("toolFrame"), src); return true;
 }
 function renderTools() {
   $("toolGrid").innerHTML = "";
@@ -114,7 +130,7 @@ function renderTools() {
     b.innerHTML = `<span class="ic"></span><strong></strong><small></small>`;
     b.querySelector(".ic").textContent = t.icon; b.querySelector("strong").textContent = t.name;
     b.querySelector("small").textContent = t.native ? "" : "legacy link";
-    b.addEventListener("click", () => go("tool/" + t.id));
+    b.addEventListener("click", () => nav("tool/" + t.id));
     $("toolGrid").appendChild(b);
   }
 }
@@ -126,6 +142,8 @@ function render() {
   $("pEmail").textContent = auth.currentUser.email || ""; $("nameIn").value = me.name || "";
   const av = $("avBig"); av.innerHTML = "";
   if (me.avatar) { const i = new Image(); i.src = me.avatar; i.alt = ""; av.appendChild(i); } else av.textContent = initial(me.name);
+  const ab = $("avatarBtn"); ab.innerHTML = "";
+  if (me.avatar) { const i = new Image(); i.src = me.avatar; i.alt = ""; ab.appendChild(i); } else ab.textContent = initial(me.name);
   renderTools(); syncPushUI(); if (!$("pHome").hidden) ensureHome(); $("ver").textContent = "WS Staff v" + VERSION;
 }
 $("nameBtn").addEventListener("click", async () => {

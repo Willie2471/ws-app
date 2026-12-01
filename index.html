@@ -33,19 +33,24 @@ label.f{display:block;font-size:.85rem;color:var(--mut);margin:12px 0 4px}
 .lcard .link{background:none;border:0;color:var(--g);padding:10px 0 0;width:100%;font-size:.9rem}
 .tag{text-align:center;color:var(--mut);font-size:.8rem;margin-top:18px}
 
-/* App shell */
-#app{height:100%;display:flex;flex-direction:column}
-#view{flex:1;position:relative;overflow:hidden}
-.page{position:absolute;inset:0;overflow:auto;padding:16px}
+/* App shell: a phone screen. On a big monitor it stays phone-width and centred. */
+body{background:#e4e9e6}
+#app{height:100%;max-width:480px;margin:0 auto;position:relative;background:var(--bg);overflow:hidden;box-shadow:0 0 0 1px var(--line),0 8px 40px rgba(0,0,0,.12)}
+#view{position:absolute;inset:0;overflow:hidden}
+.page{position:absolute;inset:0;overflow:auto}
+.pbody{padding:16px}
 #homeFrame,#toolFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
-#toolbar{position:absolute;top:0;left:0;right:0;height:44px;display:flex;align-items:center;gap:8px;padding:0 8px;background:var(--g);color:#fff;z-index:2}
-#toolbar button{background:none;border:0;color:#fff;font-size:1rem;padding:8px 10px}
-#toolFrame{top:44px;height:calc(100% - 44px)}
-nav{height:calc(var(--nav) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:flex;background:#fff;border-top:1px solid var(--line)}
-nav button{flex:1;background:none;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.75rem;position:relative}
-nav button .ic{font-size:1.4rem;line-height:1}
-nav button.on{color:var(--g);font-weight:600}
-.badge{position:absolute;top:6px;left:calc(50% + 8px);background:var(--err);color:#fff;border-radius:9px;font-size:.65rem;padding:1px 5px}
+.tbar{position:sticky;top:0;z-index:2;height:48px;display:flex;align-items:center;gap:6px;padding:0 64px 0 6px;background:var(--g);color:#fff;font-weight:600}
+.tbar button{background:none;border:0;color:#fff;font-size:1.3rem;line-height:1;padding:10px 12px;border-radius:8px}
+.tbar button:active{background:rgba(255,255,255,.18)}
+#pTool .tbar{position:absolute;left:0;right:0;top:0}
+#toolFrame{top:48px;height:calc(100% - 48px)}
+/* Avatar: top right on every screen, opens Profile */
+#avatarBtn{position:absolute;z-index:5;padding:0;border:0;border-radius:50%;overflow:hidden;background:#E6EBE4;color:#14201A;display:flex;align-items:center;justify-content:center;font-weight:700;width:44px;height:44px;top:calc(10px + env(safe-area-inset-top));right:14px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+#avatarBtn:hover,#avatarBtn:focus-visible{box-shadow:0 0 0 3px rgba(33,163,72,.35)}
+#avatarBtn img{width:100%;height:100%;object-fit:cover;display:block}
+#app[data-page=tools] #avatarBtn,#app[data-page=tool] #avatarBtn{width:36px;height:36px;top:6px;right:10px;font-size:.95rem}
+#app[data-page=profile] #avatarBtn{display:none}
 
 /* Tools grid */
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -94,52 +99,57 @@ h2{margin:4px 0 12px;font-size:1.15rem}
 </section>
 
 <!-- APP -->
-<div id="app" hidden>
+<div id="app" hidden data-page="home">
   <div id="view">
-    <div id="pHome" class="page" style="padding:0"><iframe id="homeFrame" title="Home" allow="clipboard-write"></iframe></div>
-    <div id="pTools" class="page" hidden><h2>Tools</h2><div class="grid" id="toolGrid"></div></div>
-    <div id="pTool" class="page" style="padding:0" hidden>
-      <div id="toolbar"><button id="toolBack" aria-label="Back">←</button><strong id="toolTitle"></strong></div>
+    <div id="pHome" class="page"><iframe id="homeFrame" title="Home" allow="clipboard-write"></iframe></div>
+    <div id="pTools" class="page" hidden>
+      <div class="tbar"><button class="back" aria-label="Back to home">←</button><span>Tools</span></div>
+      <div class="pbody">
+        <p class="hint" style="margin:0 0 12px">Temporary list for the move. This page goes away once every tool is moved in.</p>
+        <div class="grid" id="toolGrid"></div>
+      </div>
+    </div>
+    <div id="pTool" class="page" hidden>
+      <div class="tbar"><button class="back" aria-label="Back to home">←</button><span id="toolTitle"></span></div>
       <iframe id="toolFrame" title="Tool" allow="clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
     </div>
     <div id="pProfile" class="page" hidden>
-      <h2>Profile</h2>
-      <div class="card">
-        <div class="who">
-          <div class="av" id="avBig"></div>
-          <div><strong id="pName"></strong><span class="role" id="pRole"></span><div class="hint" id="pEmail"></div></div>
+      <div class="tbar"><button class="back" aria-label="Back to home">←</button><span>Profile</span></div>
+      <div class="pbody">
+        <div class="card">
+          <div class="who">
+            <div class="av" id="avBig"></div>
+            <div><strong id="pName"></strong><span class="role" id="pRole"></span><div class="hint" id="pEmail"></div></div>
+          </div>
+          <input type="file" id="avFile" accept="image/*" hidden>
+          <button class="btn ghost" id="avBtn" style="margin-top:12px">Change avatar</button>
+          <p class="msg" id="avMsg"></p>
         </div>
-        <input type="file" id="avFile" accept="image/*" hidden>
-        <button class="btn ghost" id="avBtn" style="margin-top:12px">Change avatar</button>
-        <p class="msg" id="avMsg"></p>
+        <div class="card">
+          <h3>Display name</h3>
+          <input id="nameIn" type="text" maxlength="40" autocomplete="name">
+          <button class="btn" id="nameBtn" style="margin-top:10px">Save name</button>
+          <p class="msg" id="nameMsg"></p>
+        </div>
+        <div class="card">
+          <div class="row"><div><h3 style="margin:0">Push notifications</h3><p class="hint" id="pushHint">Alerts for chat and reminders on this phone.</p></div>
+            <label class="sw"><input type="checkbox" id="pushToggle" aria-label="Push notifications"><span></span></label></div>
+          <p class="msg" id="pushMsg"></p>
+        </div>
+        <div class="card">
+          <h3>Change password</h3>
+          <label class="f" for="pwOld">Current password</label><input id="pwOld" type="password" autocomplete="current-password">
+          <label class="f" for="pwNew">New password (6+ characters)</label><input id="pwNew" type="password" autocomplete="new-password">
+          <button class="btn" id="pwBtn" style="margin-top:10px">Update password</button>
+          <p class="msg" id="pwMsg"></p>
+        </div>
+        <button class="btn ghost" id="toolsBtn" style="margin-bottom:14px">All tools (temporary, for the move)</button>
+        <button class="btn danger" id="outBtn">Sign out</button>
+        <p class="hint" style="text-align:center;margin-top:14px" id="ver"></p>
       </div>
-      <div class="card">
-        <h3>Display name</h3>
-        <input id="nameIn" type="text" maxlength="40" autocomplete="name">
-        <button class="btn" id="nameBtn" style="margin-top:10px">Save name</button>
-        <p class="msg" id="nameMsg"></p>
-      </div>
-      <div class="card">
-        <div class="row"><div><h3 style="margin:0">Push notifications</h3><p class="hint" id="pushHint">Alerts for chat and reminders on this phone.</p></div>
-          <label class="sw"><input type="checkbox" id="pushToggle" aria-label="Push notifications"><span></span></label></div>
-        <p class="msg" id="pushMsg"></p>
-      </div>
-      <div class="card">
-        <h3>Change password</h3>
-        <label class="f" for="pwOld">Current password</label><input id="pwOld" type="password" autocomplete="current-password">
-        <label class="f" for="pwNew">New password (6+ characters)</label><input id="pwNew" type="password" autocomplete="new-password">
-        <button class="btn" id="pwBtn" style="margin-top:10px">Update password</button>
-        <p class="msg" id="pwMsg"></p>
-      </div>
-      <button class="btn danger" id="outBtn">Sign out</button>
-      <p class="hint" style="text-align:center;margin-top:14px" id="ver"></p>
     </div>
   </div>
-  <nav id="nav">
-    <button data-go="home" class="on"><span class="ic">🏠</span>Home</button>
-    <button data-go="tools"><span class="ic">🧰</span>Tools</button>
-    <button data-go="profile"><span class="ic">👤</span>Profile</button>
-  </nav>
+  <button id="avatarBtn" type="button" aria-label="Open my profile"></button>
 </div>
 <div id="toast" role="status"></div>
 

@@ -50,6 +50,11 @@ after each visit and uses the saved copy when there's no signal (open each tool 
 Next in suggested order: WS Maintenance → Field Survey → Landscape Estimator → Mowing Estimator.
 (Time Tracker is a tab inside Brainstorm Room; move Brainstorm Room last, admin only.)
 
+## Navigation (phone-style)
+No bottom bar. Home is the root screen. The avatar (top right, every screen) opens Profile; the ← on any other screen returns Home.
+The **Tools** list is temporary: Profile → "All tools (temporary, for the move)". When every tool is moved in, delete the
+`pTools` block in `index.html`, the `toolsBtn` button and its line in `app.js`, and the `tools` entry in the `pages` list.
+
 ## 6. Home page notes
 `home.html` receives `?name=` and `?role=` from the app, so tiles and the greeting follow the real Firebase role.
 Its Staff Hub unread badges and Text quick-chat use the same Firebase sign-in as the app (same address now).
