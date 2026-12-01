@@ -33,12 +33,11 @@ label.f{display:block;font-size:.85rem;color:var(--mut);margin:12px 0 4px}
 .lcard .link{background:none;border:0;color:var(--g);padding:10px 0 0;width:100%;font-size:.9rem}
 .tag{text-align:center;color:var(--mut);font-size:.8rem;margin-top:18px}
 
-/* App shell: a phone screen. On a big monitor it stays phone-width and centred. */
-body{background:#e4e9e6}
-#app{height:100%;max-width:480px;margin:0 auto;position:relative;background:var(--bg);overflow:hidden;box-shadow:0 0 0 1px var(--line),0 8px 40px rgba(0,0,0,.12)}
+/* App shell: fills the whole window on phone and desktop alike. */
+#app{height:100%;position:relative;background:var(--bg);overflow:hidden}
 #view{position:absolute;inset:0;overflow:hidden}
 .page{position:absolute;inset:0;overflow:auto}
-.pbody{padding:16px}
+.pbody{padding:16px;max-width:680px;margin:0 auto}
 #homeFrame,#toolFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .tbar{position:sticky;top:0;z-index:2;height:48px;display:flex;align-items:center;gap:6px;padding:0 64px 0 6px;background:var(--g);color:#fff;font-weight:600}
 .tbar button{background:none;border:0;color:#fff;font-size:1.3rem;line-height:1;padding:10px 12px;border-radius:8px}
