@@ -1,8 +1,26 @@
 // Service worker: makes the app installable, shows alerts when the app is closed,
 // and opens the right place when an alert is tapped.
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch', () => {});
+const CACHE = 'ws-app-v1';
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
+));
+// Offline support: try the network first (so updates show up right away); if there's no signal, or it takes
+// more than 4 seconds and a saved copy exists, use the saved copy. Only this site's own files are saved.
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== location.origin || url.pathname.endsWith('/sw.js')) return;
+  const key = new Request(url.origin + url.pathname);          // ignore ?name=…&role=… so one copy serves all
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(key);
+    const net = fetch(req).then(res => { if (res.ok && res.type === 'basic') cache.put(key, res.clone()); return res; });
+    if (!hit) return net;
+    return Promise.race([net.catch(() => hit), new Promise(r => setTimeout(() => r(hit), 4000))]);
+  })());
+});
 
 // Push alert (Firebase Cloud Messaging "data" message sent by the WS Push Relay)
 self.addEventListener('push', e => {

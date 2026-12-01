@@ -44,7 +44,10 @@ To move a tool: copy it to `tools/<id>.html`, set `native: "tools/<id>.html"` in
 **Done: Staff Hub** (`tools/staff-hub.html`). It shares the app login and push, and alert taps like `./?channel=field` open the right channel.
 Once it works for everyone, the old `willie2471.github.io/ws-staff-hub/` copy can be retired.
 
-Next in suggested order: Quick Add → WS Maintenance → Field Survey → Landscape Estimator → Mowing Estimator.
+**Done: Quick Add** (`tools/quick-add.html`). Same Firebase login; its offline mode now comes from the app's `sw.js`, which saves pages
+after each visit and uses the saved copy when there's no signal (open each tool once while online).
+
+Next in suggested order: WS Maintenance → Field Survey → Landscape Estimator → Mowing Estimator.
 (Time Tracker is a tab inside Brainstorm Room; move Brainstorm Room last, admin only.)
 
 ## 6. Home page notes
