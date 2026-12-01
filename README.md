@@ -57,7 +57,9 @@ It still opens the estimator at its old address (⚙ Settings → estimator URL)
 **Done: Landscape Estimator** (`tools/estimator.html`; SuiteDash avatar/back link removed). It keeps only settings on the phone (Apps Script URL, shared key, PM emails),
 so nothing needs saving first; re-enter the shared key in its settings only if your script uses one. Its Change Order and Pamphlet links still open their own pages.
 
-Next in suggested order: Mowing Estimator.
+**Done: Mowing Estimator** (`tools/mowing.html`, unchanged copy). It styles itself from the Tailwind CDN, so it needs signal on first load (as before).
+
+All six tools are moved in. Remaining clean-up: Brainstorm Room (needs its address), the temporary Tools page, retiring the old SuiteDash pages and old github.io copies.
 (Time Tracker is a tab inside Brainstorm Room; move Brainstorm Room last, admin only.)
 
 ## Navigation (phone-style)

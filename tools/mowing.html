@@ -1,0 +1,2177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Permissions-Policy" content="fullscreen=(self)">
+    <title>Staff Property Measuring Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: transparent; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow-x: hidden; }
+        .fullpage-popup { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); z-index: 999999; overflow-y: auto; overflow-x: hidden; }
+        .fullpage-popup.active { display: block; animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .popup-content { max-width: 1200px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+        @media (min-width: 768px) { .popup-content { padding: 40px 20px; } }
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 10000000; overflow-y: auto; padding: 20px; }
+        .modal-overlay.active { display: flex; align-items: center; justify-content: center; }
+        .modal-content { background: white; border-radius: 20px; padding: 30px 20px; max-width: 750px; width: 100%; position: relative; box-shadow: 0 25px 50px rgba(0,0,0,0.3); animation: slideUp 0.3s ease-out; max-height: 90vh; overflow-y: auto; }
+        @media (min-width: 768px) { .modal-content { padding: 40px; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(50px); } to { opacity: 1; transform: translateY(0); } }
+        @media print {
+            body * { visibility: hidden; }
+            #resultsModal, #resultsModal * { visibility: visible; }
+            #resultsModal { position: absolute; left: 0; top: 0; width: 100%; background: white !important; display: block !important; overflow: visible !important; }
+            .modal-overlay { position: static !important; background: none !important; padding: 0 !important; display: block !important; align-items: unset !important; }
+            .modal-content { box-shadow: none !important; max-height: none !important; overflow: visible !important; border-radius: 0 !important; padding: 20px !important; max-width: 100% !important; }
+            .modal-close, #pdfBtn, #pdfCustomerBtn { display: none !important; }
+            #snippetPanel, .guide-progress, .guide-slot { display: none !important; }
+            .result-section { break-inside: avoid; }
+        }
+        .modal-close { position: absolute; top: 15px; right: 15px; background: #ef4444; color: white; border: none; width: 36px; height: 36px; border-radius: 50%; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.3s; z-index: 10; }
+        .modal-close:hover { background: #dc2626; transform: rotate(90deg); }
+        .form-input { width: 100%; padding: 12px 16px; border: 2px solid #e5e7eb; border-radius: 12px; font-size: 15px; transition: all 0.3s; background: white; }
+        .form-input:focus { outline: none; border-color: #21A348; box-shadow: 0 0 0 3px rgba(33,163,72,0.1); }
+        .service-panel { border: 2px solid #e5e7eb; border-radius: 14px; margin-bottom: 14px; overflow: hidden; transition: border-color 0.2s; }
+        .service-panel.active { border-color: #21A348; }
+        .service-panel-header { display: flex; align-items: center; gap: 12px; padding: 14px 18px; background: #f9fafb; cursor: pointer; user-select: none; }
+        .service-panel.active .service-panel-header { background: #f0fdf4; }
+        .service-panel-header:hover { background: #f0fdf4; }
+        .service-checkbox { width: 20px; height: 20px; accent-color: #21A348; cursor: pointer; flex-shrink: 0; }
+        .service-panel-title { font-weight: 700; font-size: 15px; color: #1f2937; }
+        .service-panel-subtitle { font-size: 12px; color: #6b7280; margin-top: 2px; }
+        .service-panel-body { padding: 18px; display: none; border-top: 1px solid #e5e7eb; }
+        .service-panel.active .service-panel-body { display: block; }
+        .rate-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+        .rate-table th { background: #1f2937; color: white; padding: 7px 10px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .rate-table td { padding: 7px 10px; border-bottom: 1px solid #f3f4f6; color: #374151; }
+        .rate-table tr:nth-child(even) td { background: #f9fafb; }
+        .rate-table tr.highlight-row td { background: #dcfce7; font-weight: 600; color: #166534; }
+        .result-section { border: 1px solid #e5e7eb; border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+        .result-section-header { background: #f0fdf4; padding: 10px 16px; font-weight: 700; font-size: 14px; color: #166534; border-bottom: 1px solid #d1fae5; }
+        .result-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 16px; border-bottom: 1px solid #f9fafb; }
+        .result-row:last-child { border-bottom: none; }
+        .result-label { font-size: 13px; color: #6b7280; }
+        .result-value { font-weight: 700; font-size: 14px; color: #1f2937; }
+        .result-value.green { color: #16a34a; }
+        .result-value.amber { color: #d97706; }
+        .total-box { background: linear-gradient(135deg, #166534, #15803d); color: white; border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+        .total-box-label { font-weight: 600; font-size: 14px; opacity: 0.85; letter-spacing: 1px; text-transform: uppercase; }
+        .total-box-amount { font-weight: 800; font-size: 30px; }
+        .surcharge-badge { display: inline-block; background: #f59e0b; color: white; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px; text-transform: uppercase; margin-left: 6px; }
+        .include-mowing-bar { background: #eff6ff; border: 2px solid #bfdbfe; border-radius: 12px; padding: 14px 18px; margin-bottom: 14px; display: flex; align-items: center; gap: 12px; }
+        .season-toggle-bar { border-radius: 16px; padding: 18px 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; transition: all 0.4s ease; position: relative; overflow: hidden; }
+        .season-toggle-bar.peak { background: linear-gradient(135deg, #78350f 0%, #92400e 50%, #b45309 100%); border: 2px solid #f59e0b; box-shadow: 0 4px 20px rgba(180,83,9,0.35); }
+        .season-toggle-bar.offpeak { background: linear-gradient(135deg, #1e3a5f 0%, #1d4ed8 50%, #2563eb 100%); border: 2px solid #60a5fa; box-shadow: 0 4px 20px rgba(37,99,235,0.35); }
+        .season-toggle-bar::before { content: ''; position: absolute; top: -50%; right: -20px; width: 160px; height: 160px; border-radius: 50%; opacity: 0.07; transition: background 0.4s; }
+        .season-toggle-bar.peak::before { background: #fbbf24; }
+        .season-toggle-bar.offpeak::before { background: #93c5fd; }
+        .season-info { flex: 1; min-width: 0; }
+        .season-label-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .season-icon { font-size: 24px; }
+        .season-name { font-size: 18px; font-weight: 800; color: white; letter-spacing: -0.3px; }
+        .season-desc { font-size: 12px; color: rgba(255,255,255,0.7); margin-top: 4px; }
+        .season-rates-row { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+        .season-rate-chip { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; padding: 5px 12px; font-size: 12px; font-weight: 700; color: white; display: flex; align-items: center; gap: 5px; }
+        .season-rate-chip .chip-label { opacity: 0.7; font-weight: 500; }
+        .season-switch-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+        .season-switch-labels { display: flex; gap: 8px; font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.5px; }
+        .season-switch-labels span.active-label { color: white; }
+        .season-switch { position: relative; width: 72px; height: 36px; cursor: pointer; }
+        .season-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+        .season-slider { position: absolute; inset: 0; border-radius: 36px; transition: background 0.35s; background: rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.3); }
+        .season-slider::before { content: ''; position: absolute; width: 26px; height: 26px; left: 3px; top: 3px; border-radius: 50%; background: white; transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1); box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+        .season-switch input:checked + .season-slider::before { transform: translateX(36px); }
+        .season-switch input:checked + .season-slider { background: rgba(96,165,250,0.4); border-color: rgba(147,197,253,0.6); }
+        .season-result-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+        .season-result-badge.peak { background: #fef3c7; color: #92400e; }
+        .season-result-badge.offpeak { background: #dbeafe; color: #1e40af; }
+        .crew-time-bar { background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%); border: 2px solid #4338ca; border-radius: 14px; padding: 16px 18px; margin-bottom: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        @media (max-width: 640px) { .crew-time-bar { grid-template-columns: 1fr; } }
+        .crew-time-bar label { color: #c7d2fe; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: block; }
+        .crew-time-bar select, .crew-time-bar input { background: rgba(255,255,255,0.1); border: 1.5px solid rgba(165,180,252,0.5); border-radius: 10px; color: white; padding: 10px 14px; font-size: 14px; font-weight: 600; width: 100%; }
+        .crew-time-bar select:focus, .crew-time-bar input:focus { outline: none; border-color: #818cf8; background: rgba(255,255,255,0.15); }
+        .crew-time-bar select option { background: #312e81; color: white; }
+        .crew-time-bar .bar-title { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+        .crew-time-bar .bar-title-text { color: white; font-weight: 700; font-size: 15px; }
+        .crew-time-bar .bar-subtitle { color: #a5b4fc; font-size: 12px; margin-top: 2px; }
+        .mower-fleet-row { grid-column: 1 / -1; background: rgba(255,255,255,0.07); border-radius: 10px; padding: 12px 14px; margin-top: 2px; }
+        .mower-fleet-title { color: #e0e7ff; font-weight: 700; font-size: 13px; margin-bottom: 8px; display:flex; align-items:center; gap:8px; }
+        .mower-chip-list { display: flex; flex-wrap: wrap; gap: 8px; }
+        .mower-chip { display: flex; align-items: center; gap: 7px; background: rgba(255,255,255,0.08); border: 1.5px solid rgba(165,180,252,0.4); border-radius: 10px; padding: 7px 12px; cursor: pointer; user-select: none; transition: all .15s; }
+        .mower-chip:hover { background: rgba(255,255,255,0.14); }
+        .mower-chip.checked { background: #4338ca; border-color: #818cf8; }
+        .mower-chip.disabled { opacity: 0.4; cursor: not-allowed; }
+        .mower-chip input { width: 15px; height: 15px; accent-color: #a5b4fc; margin: 0; }
+        .mower-chip-label { color: #e0e7ff; font-size: 12.5px; font-weight: 600; }
+        .mower-fleet-summary { margin-top: 10px; font-size: 12px; color: #c7d2fe; background: rgba(255,255,255,0.06); border-radius: 8px; padding: 8px 12px; line-height: 1.6; }
+        .mower-fleet-summary b { color: #fff; }
+        .mower-fleet-warning { margin-top: 6px; font-size: 12px; color: #fde68a; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.4); border-radius: 8px; padding: 6px 10px; }
+        .manual-time-section { display: none; }
+        .manual-time-section.visible { display: block; }
+        .manual-time-note { background: #fef9c3; border: 1.5px solid #fde047; border-radius: 10px; padding: 10px 14px; font-size: 12px; color: #713f12; margin-top: 10px; }
+        .time-breakdown-box { background: #eef2ff; border: 1.5px solid #818cf8; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; }
+        .time-breakdown-box .tbb-title { font-size: 12px; font-weight: 700; color: #4338ca; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+        .time-breakdown-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 3px 0; }
+        .time-breakdown-row .tbd-label { color: #6b7280; }
+        .time-breakdown-row .tbd-value { font-weight: 700; color: #1f2937; }
+        .time-breakdown-row.highlight .tbd-value { color: #4338ca; font-size: 15px; }
+        /* Guided Step 3: progress strip, small tag, and a call-out that only appears on hover/tap */
+        .guide-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 14px; padding: 8px 12px; margin-bottom: 14px; }
+        .guide-progress-title { font-weight: 800; font-size: 13px; color: #334155; margin-right: 4px; }
+        .guide-chip { border: 2px solid #cbd5e1; background: white; color: #64748b; border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+        .guide-chip.done { border-color: #16a34a; background: #f0fdf4; color: #166534; }
+        .guide-chip.active { border-color: #f59e0b; background: #fffbeb; color: #92400e; }
+        .guide-progress-count { margin-left: auto; font-size: 12px; font-weight: 600; color: #64748b; }
+        .guide-slot { position: relative; margin: 0 0 6px; }
+        .guide-tag { display: inline-flex; align-items: center; gap: 6px; background: #fffbeb; border: 2px solid #f59e0b; color: #92400e; border-radius: 999px; padding: 1px 12px; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit; }
+        .guide-tag.attn { background: #fee2e2; border-color: #ef4444; color: #7f1d1d; }
+        .guide-pop { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 10px; max-width: 760px; z-index: 60; display: none; }
+        .guide-slot.open .guide-pop { display: block; animation: guideFade 0.15s ease-out; }
+        @keyframes guideFade { from { opacity: 0; } to { opacity: 1; } }
+        .guide-callout.active { position: relative; background: linear-gradient(135deg, #fffbeb, #fef3c7); border: 3px solid #f59e0b; border-radius: 14px; padding: 14px 16px; box-shadow: 0 10px 28px rgba(0,0,0,0.28); font-family: inherit; }
+        .guide-callout.active::after { content: ''; position: absolute; left: 32px; bottom: -12px; width: 18px; height: 18px; background: #fef3c7; border-right: 3px solid #f59e0b; border-bottom: 3px solid #f59e0b; transform: rotate(45deg); }
+        .guide-badge { display: inline-block; background: #f59e0b; color: white; font-size: 10.5px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; }
+        .guide-q { font-size: 16px; font-weight: 800; color: #78350f; margin: 6px 0 4px; line-height: 1.3; }
+        .guide-body { font-size: 13px; color: #78350f; line-height: 1.55; }
+        .guide-why { font-size: 12px; color: #92400e; margin-top: 8px; background: rgba(255,255,255,0.65); border-radius: 8px; padding: 6px 10px; line-height: 1.45; }
+        .guide-now { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .guide-now span { background: white; border: 1.5px solid #fcd34d; border-radius: 8px; padding: 3px 10px; font-size: 12.5px; color: #1f2937; font-weight: 600; }
+        .guide-msg { margin-top: 8px; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 8px; line-height: 1.45; }
+        .guide-msg.error { background: #fecaca; color: #7f1d1d; }
+        .guide-msg.warn { background: #fde68a; color: #78350f; }
+        .guide-msg.note { background: rgba(255,255,255,0.7); color: #78350f; font-weight: 600; }
+        .guide-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .guide-confirm { background: #16a34a; color: white; border: none; border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 800; cursor: pointer; font-family: inherit; box-shadow: 0 3px 10px rgba(22,163,74,0.35); text-align: left; }
+        .guide-confirm:disabled { background: #9ca3af; box-shadow: none; cursor: not-allowed; }
+        .guide-later { background: white; color: #92400e; border: 2px solid #fcd34d; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+        @media (max-width: 640px) { .guide-confirm, .guide-later { width: 100%; } }
+        .guide-target { outline: 2px solid rgba(245,158,11,0.75); outline-offset: 4px; border-radius: 14px; }
+        /* Email snippet generator */
+        .sn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        @media (max-width: 640px) { .sn-grid { grid-template-columns: 1fr; } }
+        .sn-field label { display: block; font-size: 10.5px; font-weight: 700; color: #4338ca; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 3px; }
+        .sn-input { width: 100%; padding: 8px 10px; border: 1.5px solid #c7d2fe; border-radius: 8px; font-size: 13px; background: white; color: #111827; font-family: inherit; }
+        .sn-input:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
+        .sn-input.sn-missing { border-color: #f59e0b; background: #fffbeb; }
+        .sn-badge { font-size: 9.5px; font-weight: 700; text-transform: none; letter-spacing: 0; margin-left: 4px; }
+        .sn-badge.ok { color: #16a34a; }
+        .sn-badge.empty { color: #d97706; }
+    </style>
+</head>
+<body>
+<div id="fullPagePopup" class="fullpage-popup active">
+    <div class="popup-content">
+        <h1 class="text-3xl md:text-5xl font-bold text-center mb-6 md:mb-8" style="color: #21A348;">Staff Property Measuring Tool</h1>
+
+        <!-- STEP 1: Customer Info -->
+        <div id="step1" class="mb-6 md:mb-8">
+            <div class="bg-white rounded-xl shadow-lg p-4 md:p-6 border-2 border-blue-200">
+                <h2 class="text-lg md:text-xl font-bold text-gray-800 mb-4">Step 1: Customer Information <span class="text-xs font-normal text-gray-400">(for reference only)</span></h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-gray-700 font-semibold mb-2 text-sm">Customer First Name <span class="text-xs font-normal text-gray-400">(optional)</span></label>
+                        <input type="text" id="customerFirstName" class="form-input" placeholder="Enter first name...">
+                    </div>
+                    <div>
+                        <label class="block text-gray-700 font-semibold mb-2 text-sm">Customer Last Name <span class="text-xs font-normal text-gray-400">(optional)</span></label>
+                        <input type="text" id="customerLastName" class="form-input" placeholder="Enter last name...">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-semibold mb-2 text-sm">Property Address <span class="text-xs font-normal text-gray-400">(optional, for reference)</span></label>
+                    <input type="text" id="addressInput" class="w-full px-4 py-3 md:py-4 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base md:text-lg" placeholder="Enter property address..." autocomplete="off" oninput="propertyAddress = this.value;">
+                </div>
+                <div class="mt-4 flex justify-end">
+                    <button id="continueToStep2Btn" class="bg-green-600 text-white px-6 py-3 rounded-xl hover:bg-green-700 transition font-semibold shadow-lg">Continue to Measurements →</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP 2: Measurements -->
+        <div id="step2" class="mb-6 md:mb-8">
+            <div class="bg-white rounded-xl shadow-lg p-4 md:p-6 border-2 border-purple-200">
+                <h2 class="text-lg md:text-xl font-bold text-gray-800 mb-4">Step 2: Enter Lawn Measurement</h2>
+                <div class="bg-purple-50 border border-purple-300 rounded-lg p-3 md:p-4 mb-4">
+                    <div class="font-bold text-purple-900 mb-2 text-sm md:text-base">📐 Instructions:</div>
+                    <ol class="list-decimal list-inside space-y-1 text-xs md:text-sm text-purple-800">
+                        <li>Enter a <strong>known square footage</strong> from LotScope (or another measuring source), or</li>
+                        <li>Use <strong>"Can't Measure — Enter Time"</strong> to estimate pricing directly from mow time</li>
+                    </ol>
+                </div>
+
+                <!-- ===== CAN'T MEASURE / MANUAL TIME OVERRIDE ===== -->
+                <div class="border-t-2 border-dashed border-gray-200 pt-5">
+                    <div class="flex items-start gap-3 mb-3">
+                        <input type="checkbox" id="manualTimeToggle" class="mt-1" style="width:18px;height:18px;accent-color:#6366f1;flex-shrink:0;" onchange="toggleManualTime()">
+                        <div>
+                            <div class="font-bold text-gray-800 text-sm">🚫 Can't Measure — Enter Estimated Time Instead</div>
+                            <div class="text-xs text-gray-500 mt-0.5">Use when the property cannot be accurately measured. Staff enter estimated mow time directly — pricing will be calculated from time, not square footage.</div>
+                        </div>
+                    </div>
+                    <div id="manualTimeSection" class="manual-time-section">
+                        <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-indigo-900 font-semibold mb-2 text-sm">Estimated Mow Time (minutes)</label>
+                                    <input type="number" id="manualTimeMins" class="form-input" placeholder="e.g. 45" min="1" max="480" oninput="updateManualTimeDisplay()">
+                                    <div class="text-xs text-indigo-600 mt-1">Enter total estimated mow time for a solo crew member</div>
+                                </div>
+                                <div>
+                                    <label class="block text-indigo-900 font-semibold mb-2 text-sm">Reason for Manual Entry</label>
+                                    <select id="manualTimeReason" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none text-sm">
+                                        <option value="tree_cover">Heavy tree cover / canopy</option>
+                                        <option value="resolution">Property difficult to measure</option>
+                                        <option value="structure_cover">Structure / roof obstruction</option>
+                                        <option value="staff_visited">Staff already visited property</option>
+                                        <option value="customer_info">Customer provided info directly</option>
+                                        <option value="other">Other reason</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="manual-time-note mt-2">
+                                ⚠️ <strong>Manual time bypasses square footage.</strong> Mowing price is calculated directly from your entered minutes × active hourly rate × difficulty multiplier. Area will show as "Est. (manual)" in the estimate.
+                            </div>
+                            <div id="manualTimePreview" class="hidden mt-3 bg-indigo-100 rounded-lg p-3 text-sm text-indigo-900 font-semibold"></div>
+                        </div>
+                        <div class="mt-3 flex justify-end">
+                            <button onclick="applyManualTimeToStep3()" class="bg-indigo-600 text-white px-5 py-2.5 rounded-lg font-semibold text-sm hover:bg-indigo-700 transition">
+                                ✅ Use This Estimate — Go to Services
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== KNOWN SQUARE FOOTAGE ENTRY (LotScope / 3rd party tool) ===== -->
+                <div class="mt-4 border-t-2 border-dashed border-gray-200 pt-5">
+                    <div class="flex items-start gap-3 mb-3">
+                        <input type="checkbox" id="manualSqftToggle" class="mt-1" style="width:18px;height:18px;accent-color:#0891b2;flex-shrink:0;" onchange="toggleManualSqft()">
+                        <div>
+                            <div class="font-bold text-gray-800 text-sm">📐 Enter Known Lawn Area: sq ft or acres (e.g. LotScope)</div>
+                            <div class="text-xs text-gray-500 mt-0.5">Use when you have an accurate lawn measurement from LotScope or another tool. If it gives acreage, enter the acres and the square feet fill in for you. Pricing is calculated from square footage using standard rate tables.</div>
+                        </div>
+                    </div>
+                    <div id="manualSqftSection" class="manual-time-section">
+                        <div class="bg-cyan-50 border border-cyan-200 rounded-xl p-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-cyan-900 font-semibold mb-2 text-sm">Lawn Area (Square Feet)</label>
+                                    <input type="number" id="manualSqftInput" class="form-input" placeholder="e.g. 4500" min="1" oninput="sqftToAcres()">
+                                    <div class="text-xs text-cyan-600 mt-1">Enter total mowable lawn area in square feet</div>
+                                </div>
+                                <div>
+                                    <label class="block text-cyan-900 font-semibold mb-2 text-sm">Lawn Area (Acres)</label>
+                                    <input type="number" id="manualAcreInput" class="form-input" placeholder="e.g. 1.28" min="0" step="0.01" oninput="acresToSqft()">
+                                    <div class="text-xs text-cyan-600 mt-1">1 acre = 43,560 sq ft. LotScope rounds acres, so if it also shows square feet, enter that instead for a tighter number.</div>
+                                </div>
+                            </div>
+                            <div class="mt-2 p-3 bg-cyan-100 rounded-lg text-xs text-cyan-900 font-medium">
+                                📐 <strong>Square footage entry uses standard mowing rate tables.</strong> Select service type and difficulty in Step 3 to complete the estimate.
+                            </div>
+                            <div id="manualSqftPreview" class="hidden mt-3 bg-cyan-100 rounded-lg p-3 text-sm text-cyan-900 font-semibold"></div>
+                        </div>
+                        <div class="mt-3 flex justify-end">
+                            <button onclick="applyManualSqftToStep3()" class="bg-cyan-600 text-white px-5 py-2.5 rounded-lg font-semibold text-sm hover:bg-cyan-700 transition">
+                                ✅ Use This Area — Go to Services
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-5 flex justify-end">
+                    <button id="clearBtn" class="px-4 md:px-6 py-2 md:py-3 bg-red-500 text-white rounded-lg hover:bg-red-600 transition font-semibold text-sm md:text-base">🗑️ Clear Measurement</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP 3: Services -->
+        <div id="step3" class="hidden mb-6 md:mb-8">
+            <div class="bg-white rounded-xl shadow-lg p-4 md:p-6 border-2 border-green-200">
+                <h2 class="text-lg md:text-xl font-bold text-gray-800 mb-1">Step 3: Select Services</h2>
+                <p class="text-sm text-gray-500 mb-5">Select all services needed. Mix and match for full-package or add-on quotes.</p>
+
+                <!-- Guided setup: progress strip + call-outs (rendered by renderGuide) -->
+                <div id="guideProgress" class="guide-progress"></div>
+                <div id="guideSlot-season"></div>
+
+                <!-- ===== SEASON / PRICING MODE TOGGLE ===== -->
+                <div id="seasonToggleBar" class="season-toggle-bar peak">
+                    <div class="season-info">
+                        <div class="season-label-row">
+                            <span id="seasonIcon" class="season-icon">☀️</span>
+                            <span id="seasonName" class="season-name">Peak Season Pricing</span>
+                        </div>
+                        <div id="seasonDesc" class="season-desc">High demand · Full rates apply</div>
+                        <div class="season-rates-row">
+                            <div class="season-rate-chip">
+                                <span class="chip-label">Rate</span>
+                                <span id="seasonRateChip">$158/hr</span>
+                            </div>
+                            <div class="season-rate-chip">
+                                <span class="chip-label">Stand-On Min</span>
+                                <span id="seasonMinStandonChip">$45</span>
+                            </div>
+                            <div class="season-rate-chip">
+                                <span class="chip-label">Push Min</span>
+                                <span id="seasonMinPushChip">$60</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="season-switch-wrap">
+                        <div class="season-switch-labels">
+                            <span id="labelPeak" class="active-label">PEAK</span>
+                            <span id="labelOffpeak">OFF-PEAK</span>
+                        </div>
+                        <label class="season-switch" title="Toggle Peak / Off-Peak pricing">
+                            <input type="checkbox" id="seasonToggleInput" onchange="applySeasonMode()">
+                            <span class="season-slider"></span>
+                        </label>
+                        <div style="font-size:10px;color:rgba(255,255,255,0.5);text-align:center;margin-top:2px;">tap to switch</div>
+                    </div>
+                </div>
+
+                <!-- ===== CREW SIZE & TIME ESTIMATE BAR ===== -->
+                <div id="crewSettingsBar" class="crew-time-bar mb-5">
+                    <div class="bar-title">
+                        <span style="font-size:22px;">👷</span>
+                        <div>
+                            <div class="bar-title-text">Crew & Time Settings</div>
+                            <div class="bar-subtitle">Affects on-site time calculation for all mowing services</div>
+                        </div>
+                    </div>
+                    <div id="guideSlot-crew" style="grid-column: 1 / -1; margin-bottom:-2px;"></div>
+                    <div id="crewSelectWrap">
+                        <label>Crew Size</label>
+                        <select id="crewSize" onchange="recalcCrewTime()">
+                            <option value="1">1 Person (Solo)</option>
+                            <option value="2" selected>2 Person Crew</option>
+                            <option value="3">3 Person Crew</option>
+                            <option value="4">4 Person Crew</option>
+                        </select>
+                    </div>
+                    <div id="crewPreviewWrap">
+                        <label>Crew Time Preview</label>
+                        <div id="crewTimePreview" style="background:rgba(255,255,255,0.12);border:1.5px solid rgba(165,180,252,0.5);border-radius:10px;padding:10px 14px;color:white;font-weight:700;font-size:14px;min-height:42px;display:flex;align-items:center;">
+                            — enter a lawn measurement first
+                        </div>
+                    </div>
+                    <div style="grid-column: 1 / -1; display:flex; align-items:flex-start; gap:10px; background:rgba(255,255,255,0.07); border-radius:10px; padding:10px 14px; margin-top:2px;">
+                        <input type="checkbox" id="splitHedgeTime" style="width:16px;height:16px;accent-color:#a5b4fc;margin-top:2px;flex-shrink:0;" onchange="recalcCrewTime()">
+                        <div>
+                            <div style="color:#e0e7ff;font-weight:700;font-size:13px;">✂️ Split hedge time across crew (both running trimmers)</div>
+                            <div style="color:#a5b4fc;font-size:11px;margin-top:2px;">Checked = hedge on-site time ÷ crew size &nbsp;|&nbsp; Unchecked = hedge stays as solo estimate</div>
+                        </div>
+                        <div style="margin-left:auto;display:flex;align-items:flex-start;gap:10px;flex-shrink:0;">
+                            <input type="checkbox" id="splitBedTime" style="width:16px;height:16px;accent-color:#a5b4fc;margin-top:2px;flex-shrink:0;" onchange="recalcCrewTime()">
+                            <div>
+                                <div style="color:#e0e7ff;font-weight:700;font-size:13px;">🌺 Split bed time across crew</div>
+                                <div style="color:#a5b4fc;font-size:11px;margin-top:2px;">Check only if both crew members work beds simultaneously</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="guideSlot-mowers" style="grid-column: 1 / -1; margin-bottom:-2px;"></div>
+                    <div class="mower-fleet-row" id="mowerFleetRow">
+                        <div class="mower-fleet-title">🚜 Mowers Running This Job</div>
+                        <div class="mower-chip-list" id="mowerChipList"></div>
+                        <div class="mower-fleet-summary" id="mowerFleetSummary"></div>
+                        <div class="mower-fleet-warning" id="mowerFleetWarning" style="display:none;"></div>
+                    </div>
+                </div>
+
+                <!-- Include Mowing Toggle -->
+                <div class="include-mowing-bar">
+                    <input type="checkbox" id="includeMowing" class="service-checkbox" checked onchange="toggleMowingSection()">
+                    <div>
+                        <div class="font-bold text-blue-900 text-sm">Include Lawn Mowing</div>
+                        <div class="text-xs text-blue-600 mt-0.5">Uncheck for add-on bed/hedge quote only (existing mowing customer)</div>
+                    </div>
+                </div>
+
+                <div id="guideSlot-job"></div>
+
+                <!-- MOWING PANEL -->
+                <div class="service-panel active" id="mowingPanel">
+                    <div class="service-panel-header">
+                        <div>
+                            <div class="service-panel-title">🌿 Lawn Mowing Service</div>
+                            <div class="service-panel-subtitle">Stand-On or Push · Difficulty-based pricing · Min 0.43 B.Hrs</div>
+                        </div>
+                    </div>
+                    <div class="service-panel-body" id="mowingPanelBody">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Service Type</label>
+                                <select id="serviceType" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base" onchange="recalcCrewTime()">
+                                    <option value="">Select service...</option>
+                                    <option value="standard">Stand-On Mowing</option>
+                                    <option value="push">Push Mowing - Bagged</option>
+                                </select>
+                                <div id="serviceTypeHint" class="text-xs text-gray-500 mt-1">Choose the mowers running this job (Crew &amp; Time Settings) and the service type will match.</div>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Difficulty Level</label>
+                                <select id="difficultyLevel" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base" onchange="recalcCrewTime()">
+                                    <option value="standard">Standard (Flat)</option>
+                                    <option value="sloped">Sloped/Hilly</option>
+                                    <option value="extreme">Extreme/Obstacles</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Service Frequency</label>
+                                <select id="frequency" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base">
+                                    <option value="onetime">One-time Service</option>
+                                    <option value="weekly">Weekly</option>
+                                    <option value="biweekly">Bi-weekly</option>
+                                    <option value="monthly">Monthly</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="rateMatrixNote" class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-xs text-yellow-900">
+                            <strong>📊 Rate Matrix:</strong> Standard $0.0018/sqft · Sloped $0.0023/sqft · Extreme $0.0027/sqft &nbsp;|&nbsp; Push Mow = 2.5x B.Hrs · Min 0.43 B.Hrs (26 min base) &nbsp;|&nbsp; <span id="activeRateNote" class="font-bold">☀️ Peak: $158/hr · Stand-On min $45 · Push min $60</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BED MAINTENANCE PANEL -->
+                <div class="service-panel" id="bedPanel">
+                    <div class="service-panel-header" id="bedPanelHeader" onclick="togglePanel('bed')">
+                        <input type="checkbox" id="includeBed" class="service-checkbox" onclick="event.stopPropagation(); togglePanel('bed', this.checked)">
+                        <div>
+                            <div class="service-panel-title">🌺 Bed Maintenance — Weed Control</div>
+                            <div class="service-panel-subtitle">Spray (RM18) · Hard Pull · Hybrid — Target $158/hr</div>
+                        </div>
+                    </div>
+                    <div class="service-panel-body">
+                        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 text-xs text-amber-900">
+                            <strong>💡 Hybrid = The Money Maker:</strong> Pull big eyesore weeds by hand for immediate visual impact, then spray small sprouts and cracks with RM18 to kill roots and prevent regrowth. Charge 3x more for hand-pull vs. spray alone.
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Bed Service Type</label>
+                                <select id="bedServiceType" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base" onchange="updateBedRate()">
+                                    <option value="spray_light">Spray Only — Light/Maintenance</option>
+                                    <option value="spray_heavy">Spray Only — Heavy Overgrowth</option>
+                                    <option value="pull_light">Hard Pull — Light (Few Weeds)</option>
+                                    <option value="pull_heavy">Hard Pull — Heavy (The Jungle)</option>
+                                    <option value="hybrid" selected>⭐ Hybrid (Pull + RM18) — Recommended</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Pricing Method</label>
+                                <select id="bedPricingMethod" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base" onchange="toggleBedPricingMethod()">
+                                    <option value="sqft">Per Square Foot</option>
+                                    <option value="linear">Per Linear Foot</option>
+                                </select>
+                            </div>
+                            <div id="bedSqftGroup">
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Bed Area (Sq Ft)</label>
+                                <input type="number" id="bedSqFt" class="form-input" placeholder="e.g. 200" min="0">
+                            </div>
+                            <div id="bedLinearGroup" style="display:none;">
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Linear Feet</label>
+                                <input type="number" id="bedLinearFt" class="form-input" placeholder="e.g. 50" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">First-Cut Surcharge</label>
+                                <select id="bedFirstCut" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base">
+                                    <option value="no">No — Ongoing / Maintenance Customer</option>
+                                    <option value="yes">Yes — First Time / Overgrown (+50%)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">RM18 Material Fee</label>
+                                <select id="bedMaterialFee" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base">
+                                    <option value="0">No Chemical (Pull Only) — $0</option>
+                                    <option value="15" selected>Small Job (&lt;500 sqft) — +$15</option>
+                                    <option value="30">Large Job (&gt;500 sqft) — +$30</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Debris Disposal</label>
+                                <select id="bedDisposal" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base" onchange="toggleBagCount()">
+                                    <option value="0">Customer Keeps (compost/woods) — $0</option>
+                                    <option value="bag">Bag at Curb — $5/bag</option>
+                                    <option value="35">Haul Away — $35 flat</option>
+                                </select>
+                            </div>
+                            <div id="bedBagGroup" style="display:none;">
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Number of Bags</label>
+                                <input type="number" id="bedBagCount" class="form-input" placeholder="e.g. 3" min="1" value="1">
+                            </div>
+                        </div>
+                        <div class="mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Rate Reference</div>
+                        <table class="rate-table">
+                            <thead><tr><th>Service Type</th><th>Condition</th><th>$/Sq Ft</th><th>$/Linear Ft</th></tr></thead>
+                            <tbody>
+                                <tr><td>Spray Only (RM18)</td><td>Light/Maintenance</td><td>$0.10</td><td>$0.30</td></tr>
+                                <tr><td>Spray Only (RM18)</td><td>Heavy Overgrowth</td><td>$0.18</td><td>$0.55</td></tr>
+                                <tr><td>Hard Pull</td><td>Light (Few Weeds)</td><td>$0.25</td><td>$0.75</td></tr>
+                                <tr><td>Hard Pull</td><td>Heavy (The Jungle)</td><td>$0.75+</td><td>$2.25+</td></tr>
+                                <tr class="highlight-row"><td>⭐ Hybrid (Pull + RM18)</td><td>Recommended</td><td>$0.40</td><td>$1.20</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="bg-green-50 border border-green-200 rounded-lg p-2 text-xs text-green-800 mt-2">
+                            <strong>Selected Rate:</strong> <span id="bedRateText">⭐ Hybrid (Pull + RM18) — $0.40/sqft or $1.20/linear ft</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HEDGE / SHRUB PANEL -->
+                <div class="service-panel" id="hedgePanel">
+                    <div class="service-panel-header" onclick="togglePanel('hedge')">
+                        <input type="checkbox" id="includeHedge" class="service-checkbox" onclick="event.stopPropagation(); togglePanel('hedge', this.checked)">
+                        <div>
+                            <div class="service-panel-title">✂️ Hedge / Shrub Trimming</div>
+                            <div class="service-panel-subtitle">Linear foot pricing · Ladder Tax on Tall — Target $158/hr</div>
+                        </div>
+                    </div>
+                    <div class="service-panel-body">
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4 text-xs text-blue-900">
+                            <strong>🪜 Ladder Tax:</strong> Every ladder move, climb, trim, and reposition drops you to 12–18 ft/hr. Always lean toward the higher rate for tall hedges. Need a reach-pole or spotter? Use $7.50+. Deep hedge wall (6+ ft)? Double the price — you're trimming two hedges back-to-back.
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Hedge Category</label>
+                                <select id="hedgeCategory" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base" onchange="updateHedgeRate()">
+                                    <option value="small">Small — Under 3 ft</option>
+                                    <option value="medium">Medium — 3 ft to 6 ft</option>
+                                    <option value="tall">Tall — Over 6 ft (Ladder)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Rate Selection</label>
+                                <select id="hedgeRate" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base">
+                                    <option value="1.75">$1.75/ft — Small, Clean & Easy</option>
+                                    <option value="2.00">$2.00/ft — Small, Slightly Dense</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Linear Feet</label>
+                                <input type="number" id="hedgeLinearFt" class="form-input" placeholder="e.g. 40" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">First-Cut Surcharge</label>
+                                <select id="hedgeFirstCut" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base">
+                                    <option value="no">No — Ongoing / Maintenance Customer</option>
+                                    <option value="yes">Yes — First Time / Overgrown (+50%)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Depth Factor</label>
+                                <select id="hedgeDepth" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base">
+                                    <option value="1">Standard Depth (2–3 ft) — 1x rate</option>
+                                    <option value="2">Deep Wall (6+ ft) — 2x rate</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 font-semibold mb-2 text-sm">Clipping Disposal</label>
+                                <select id="hedgeDisposal" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base">
+                                    <option value="0">Bag at Curb — Included in Rate</option>
+                                    <option value="40">Haul to Dump — +$40 flat fee</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Rate Reference</div>
+                        <table class="rate-table">
+                            <thead><tr><th>Category</th><th>Height</th><th>Est. Speed</th><th>Rate Range</th></tr></thead>
+                            <tbody>
+                                <tr><td>Small</td><td>Under 3 ft</td><td>45–55 ft/hr</td><td>$1.75–$2.00/ft</td></tr>
+                                <tr><td>Medium</td><td>3 ft to 6 ft</td><td>25–35 ft/hr</td><td>$2.75–$3.50/ft</td></tr>
+                                <tr><td>Tall 🪜</td><td>Over 6 ft</td><td>12–18 ft/hr</td><td>$5.00–$7.50/ft</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <button id="calculateBtn" class="w-full py-3 md:py-4 bg-gradient-to-r from-green-600 to-green-800 text-white rounded-xl font-bold text-base md:text-lg hover:shadow-lg transition mt-2">
+                    📊 Get Estimate Totals
+                </button>
+            </div>
+        </div>
+
+        <!-- RESULTS MODAL -->
+        <div id="resultsModal" class="modal-overlay">
+            <div class="modal-content">
+                <button id="closeModal" class="modal-close">×</button>
+                <h2 class="text-xl md:text-2xl font-bold text-gray-800 mb-2 text-center">Property Estimate Summary</h2>
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4 text-sm flex flex-wrap gap-2 items-center">
+                    <span><strong>Customer:</strong> <span id="resultCustomerName">-</span></span>
+                    <span class="text-gray-300">|</span>
+                    <span><strong>Address:</strong> <span id="resultAddress" class="text-gray-600 text-xs">-</span></span>
+                    <span class="text-gray-300">|</span>
+                    <span id="seasonResultBadge" class="season-result-badge peak">☀️ Peak Pricing</span>
+                </div>
+
+                <!-- Time Breakdown Box -->
+                <div class="time-breakdown-box" id="timeBreakdownBox">
+                    <div class="tbb-title">⏱️ Full Stop Time Summary</div>
+                    <div class="time-breakdown-row" style="border-bottom:1px solid #ddd6fe;padding-bottom:6px;margin-bottom:6px;">
+                        <span class="tbd-label" style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#9ca3af;">Crew Size</span>
+                        <span class="tbd-value" id="resCrewSize" style="font-size:13px;">—</span>
+                    </div>
+                    <div class="time-breakdown-row" id="tbbMowRow" style="display:none;">
+                        <span class="tbd-label">🌿 Mowing — solo estimate</span>
+                        <span class="tbd-value" id="resBudgetedTime">—</span>
+                    </div>
+                    <div class="time-breakdown-row" id="tbbMowOnsiteRow" style="display:none;">
+                        <span class="tbd-label" style="padding-left:14px;color:#818cf8;">↳ on-site w/ crew</span>
+                        <span class="tbd-value" style="color:#4338ca;" id="resMowOnsiteTime">—</span>
+                    </div>
+                    <div class="time-breakdown-row" id="tbbBedRow" style="display:none;">
+                        <span class="tbd-label">🌺 Beds — solo estimate</span>
+                        <span class="tbd-value" id="resBedBudgTime">—</span>
+                    </div>
+                    <div class="time-breakdown-row" id="tbbBedOnsiteRow" style="display:none;">
+                        <span class="tbd-label" style="padding-left:14px;color:#818cf8;" id="tbbBedOnsiteLabel">↳ on-site (solo — beds)</span>
+                        <span class="tbd-value" style="color:#4338ca;" id="resBedOnsiteTime">—</span>
+                    </div>
+                    <div class="time-breakdown-row" id="tbbHedgeRow" style="display:none;">
+                        <span class="tbd-label">✂️ Hedges — solo estimate</span>
+                        <span class="tbd-value" id="resHedgeBudgTime">—</span>
+                    </div>
+                    <div class="time-breakdown-row" id="tbbHedgeOnsiteRow" style="display:none;">
+                        <span class="tbd-label" style="padding-left:14px;color:#818cf8;">↳ on-site w/ crew</span>
+                        <span class="tbd-value" style="color:#4338ca;" id="resHedgeOnsiteTime">—</span>
+                    </div>
+                    <div class="time-breakdown-row highlight" style="margin-top:8px;padding-top:8px;border-top:2px solid #818cf8;">
+                        <span class="tbd-label" style="font-weight:700;color:#1e1b4b;font-size:14px;">⏰ Budgeted Time for Service Autopilot</span>
+                        <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+                            <span class="tbd-value" id="resOnsiteTime" style="font-size:17px;color:#3730a3;">—</span>
+                            <span id="resOnsiteDecimal" title="Service Autopilot takes budgeted time in decimal hours (minutes ÷ 60)" style="background:#3730a3;color:white;border-radius:8px;padding:3px 10px;font-size:15px;font-weight:800;white-space:nowrap;">—</span>
+                        </span>
+                    </div>
+                    <div style="font-size:11.5px;color:#4338ca;margin-top:6px;line-height:1.45;">This is the total on-site time for the stop. It is the budgeted time you will enter in Service Autopilot. <b>Service Autopilot takes decimal hours</b> (minutes ÷ 60): <span id="resOnsiteDecimalNote">—</span></div>
+                    <div id="manualTimeNotice" style="display:none;" class="mt-2 text-xs text-indigo-700 bg-indigo-50 rounded p-2 font-medium">
+                        ⚠️ Mowing time based on manual staff estimate — measurement not available
+                    </div>
+                </div>
+
+                <!-- Mowing Results -->
+                <div id="mowingResults" class="result-section">
+                    <div class="result-section-header">🌿 Lawn Mowing</div>
+                    <div class="result-row"><span class="result-label">Lawn Area</span><span class="result-value" id="resMowArea">-</span></div>
+                    <div class="result-row"><span class="result-label">Service Type</span><span class="result-value" id="resMowService">-</span></div>
+                    <div class="result-row"><span class="result-label">Difficulty</span><span class="result-value" id="resMowDifficulty">-</span></div>
+                    <div class="result-row"><span class="result-label">Frequency</span><span class="result-value" id="resMowFrequency">-</span></div>
+                    <div class="result-row"><span class="result-label">Solo Time Estimate</span><span class="result-value green" id="resMowBHrs">-</span></div>
+                    <div class="result-row"><span class="result-label">Cut / Trim Split (of budget)</span><span class="result-value" id="resMowSplit">-</span></div>
+                    <div class="result-row"><span class="result-label">Crew Size</span><span class="result-value" id="resMowCrew">-</span></div>
+                    <div class="result-row" style="background:#eef2ff;"><span class="result-label" style="font-weight:700;color:#3730a3;">⏰ On-Site Time</span><span class="result-value" style="color:#3730a3;font-size:16px;" id="resMowOnsite">-</span></div>
+                    <div class="result-row"><span class="result-label">Pricing Mode</span><span class="result-value" id="resMowPricingMode">-</span></div>
+                    <div class="result-row"><span class="result-label">Mowing Price</span><span class="result-value green" id="resMowPrice">-</span></div>
+                </div>
+
+                <!-- Bed Results -->
+                <div id="bedResults" class="result-section" style="display:none;">
+                    <div class="result-section-header">🌺 Bed Maintenance</div>
+                    <div class="result-row"><span class="result-label">Service Type</span><span class="result-value" id="resBedService">-</span></div>
+                    <div class="result-row"><span class="result-label">Area / Measurement</span><span class="result-value" id="resBedArea">-</span></div>
+                    <div class="result-row"><span class="result-label">Base Price</span><span class="result-value" id="resBedBase">-</span></div>
+                    <div class="result-row" id="resBedFirstCutRow" style="display:none;">
+                        <span class="result-label">First-Cut Surcharge (+50%) <span class="surcharge-badge">First Cut</span></span>
+                        <span class="result-value amber" id="resBedFirstCut">-</span>
+                    </div>
+                    <div class="result-row"><span class="result-label">RM18 Material Fee</span><span class="result-value" id="resBedMaterial">-</span></div>
+                    <div class="result-row"><span class="result-label">Debris Disposal</span><span class="result-value" id="resBedDisposal">-</span></div>
+                    <div class="result-row"><span class="result-label font-semibold text-gray-700">Bed Maintenance Total</span><span class="result-value green" id="resBedTotal">-</span></div>
+                    <div class="result-row" style="background:#eef2ff;"><span class="result-label" style="font-weight:700;color:#3730a3;">⏰ Est. Bed Time (solo)</span><span class="result-value" style="color:#3730a3;" id="resBedTime">-</span></div>
+                </div>
+
+                <!-- Hedge Results -->
+                <div id="hedgeResults" class="result-section" style="display:none;">
+                    <div class="result-section-header">✂️ Hedge / Shrub Trimming</div>
+                    <div class="result-row"><span class="result-label">Category / Height</span><span class="result-value" id="resHedgeCategory">-</span></div>
+                    <div class="result-row"><span class="result-label">Linear Feet</span><span class="result-value" id="resHedgeFt">-</span></div>
+                    <div class="result-row"><span class="result-label">Rate</span><span class="result-value" id="resHedgeRate">-</span></div>
+                    <div class="result-row"><span class="result-label">Depth Factor</span><span class="result-value" id="resHedgeDepth">-</span></div>
+                    <div class="result-row"><span class="result-label">Base Price</span><span class="result-value" id="resHedgeBase">-</span></div>
+                    <div class="result-row" id="resHedgeFirstCutRow" style="display:none;">
+                        <span class="result-label">First-Cut Surcharge (+50%) <span class="surcharge-badge">First Cut</span></span>
+                        <span class="result-value amber" id="resHedgeFirstCut">-</span>
+                    </div>
+                    <div class="result-row"><span class="result-label">Disposal Fee</span><span class="result-value" id="resHedgeDisposal">-</span></div>
+                    <div class="result-row"><span class="result-label font-semibold text-gray-700">Hedge / Shrub Total</span><span class="result-value green" id="resHedgeTotal">-</span></div>
+                    <div class="result-row" style="background:#eef2ff;"><span class="result-label" style="font-weight:700;color:#3730a3;">⏰ Est. Hedge Time (solo)</span><span class="result-value" style="color:#3730a3;" id="resHedgeTime">-</span></div>
+                </div>
+
+                <!-- Grand Total -->
+                <div class="total-box">
+                    <div class="total-box-label">Total Estimate</div>
+                    <div class="total-box-amount" id="resGrandTotal">$0.00</div>
+                </div>
+
+                <!-- ===== INTERNAL MARGIN ESTIMATE (staff-only, never on customer copy) ===== -->
+                <div id="marginPanel" style="background:#fefce8;border:2px solid #eab308;border-radius:14px;padding:16px 18px;margin-bottom:16px;">
+                    <div style="font-size:13px;font-weight:800;color:#854d0e;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
+                        🧮 Internal Margin Estimate <span style="font-size:10px;font-weight:700;background:#eab308;color:white;padding:2px 8px;border-radius:10px;text-transform:uppercase;letter-spacing:0.4px;">Staff Only — Not on Customer Copy</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                        <div style="background:white;border:1px solid #fde68a;border-radius:8px;padding:8px 12px;">
+                            <div style="font-size:10px;color:#a16207;font-weight:700;text-transform:uppercase;">Crew Labor Cost</div>
+                            <div style="font-size:14px;font-weight:700;color:#111827;" id="resLaborCost">-</div>
+                        </div>
+                        <div style="background:white;border:1px solid #fde68a;border-radius:8px;padding:8px 12px;">
+                            <div style="font-size:10px;color:#a16207;font-weight:700;text-transform:uppercase;">Mower Fuel Cost</div>
+                            <div style="font-size:14px;font-weight:700;color:#111827;" id="resFuelCost">-</div>
+                        </div>
+                        <div style="background:white;border:1px solid #fde68a;border-radius:8px;padding:8px 12px;">
+                            <div style="font-size:10px;color:#a16207;font-weight:700;text-transform:uppercase;">Est. Cost to Run Job</div>
+                            <div style="font-size:14px;font-weight:700;color:#111827;" id="resTotalCost">-</div>
+                        </div>
+                        <div style="background:white;border:1px solid #fde68a;border-radius:8px;padding:8px 12px;">
+                            <div style="font-size:10px;color:#a16207;font-weight:700;text-transform:uppercase;">Est. Margin</div>
+                            <div style="font-size:14px;font-weight:700;" id="resMargin">-</div>
+                        </div>
+                    </div>
+                    <div style="background:#fffbeb;border-radius:8px;padding:8px 12px;margin-top:10px;font-size:11px;color:#92400e;line-height:1.5;">
+                        💡 Price billed is flat regardless of crew/mower count. This panel shows whether running extra mowers on this job is still profitable — it does not change what the customer is charged.
+                    </div>
+                </div>
+
+                <div class="bg-orange-50 border border-orange-200 rounded-xl p-3 text-xs text-orange-900 mb-4">
+                    <strong>📋 Note:</strong> Final pricing may vary based on actual site conditions. Customer approval required for price changes.
+                </div>
+                <!-- ===== EMAIL SNIPPET GENERATOR ===== -->
+                <div id="snippetPanel" style="background:#f8faff;border:2px solid #6366f1;border-radius:14px;padding:16px 18px;margin-bottom:16px;">
+                    <div style="font-size:13px;font-weight:800;color:#3730a3;">📧 Estimate Email Snippet Generator</div>
+                    <div style="font-size:11px;color:#6366f1;margin:2px 0 12px;">Prefilled from this estimate. Edit any field and the code updates. Empty fields keep their merge tag, except Important Notes, which stays blank.</div>
+                    <div class="sn-grid">
+                        <div class="sn-field">
+                            <label>Services Interested In <span id="snServicesBadge" class="sn-badge"></span></label>
+                            <input type="text" id="snServices" class="sn-input" list="snServiceList" oninput="refreshSnippet()">
+                            <datalist id="snServiceList"><option value="Mowing Service"><option value="Bed Maintenance"><option value="Bed/Shrub Maintenance"><option value="Mowing/Bed Maintenance"></datalist>
+                        </div>
+                        <div class="sn-field">
+                            <label>Frequency <span id="snFrequencyBadge" class="sn-badge"></span></label>
+                            <select id="snFrequency" class="sn-input" onchange="snAutoPricingInfo(); refreshSnippet()">
+                                <option value="One Time">One Time</option>
+                                <option value="Weekly">Weekly</option>
+                                <option value="Bi-Weekly">Bi-Weekly</option>
+                                <option value="Monthly">Monthly</option>
+                            </select>
+                        </div>
+                        <div class="sn-field">
+                            <label>Per Cut Cost ($) <span id="snPerVisitBadge" class="sn-badge"></span></label>
+                            <input type="text" id="snPerVisit" class="sn-input" inputmode="decimal" oninput="refreshSnippet()">
+                        </div>
+                        <div class="sn-field">
+                            <label>Service Area <span id="snAreaBadge" class="sn-badge"></span></label>
+                            <select id="snArea" class="sn-input" onchange="this.dataset.edited='1'; refreshSnippet()">
+                                <option value="">— Select —</option>
+                                <option value="Front">Front</option>
+                                <option value="Back">Back</option>
+                                <option value="Front &amp; Back">Front &amp; Back</option>
+                            </select>
+                        </div>
+                        <div class="sn-field">
+                            <label>Mowing Type (Scope of Work) <span class="sn-badge ok">auto from service type</span></label>
+                            <select id="snMowType" class="sn-input" onchange="refreshSnippet()">
+                                <option value="standard">Stand-On: "Mowing with a professional grade mower"</option>
+                                <option value="push">Push Mowing: "Push Mowing with Bagger (haul away grass clippings)"</option>
+                            </select>
+                        </div>
+                        <div class="sn-field">
+                            <label>Skip Notice Required</label>
+                            <select id="snSkipNotice" class="sn-input" onchange="refreshSnippet()">
+                                <option value="24">24 hours in advance</option>
+                                <option value="48">48 hours in advance</option>
+                            </select>
+                        </div>
+                        <div class="sn-field" style="grid-column: 1 / -1;">
+                            <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0;font-size:12.5px;cursor:pointer;">
+                                <input type="checkbox" id="snPricingInfo" checked style="margin-top:3px;" onchange="this.dataset.edited='1'; refreshSnippet()">
+                                <span>Include the <b>Understanding Your Year-Round Lawn Care Pricing</b> section (per-cut billing, seasonal schedule, rain delays &amp; skips). Turns on automatically for recurring service.</span>
+                            </label>
+                        </div>
+                        <div class="sn-field" style="grid-column: 1 / -1;">
+                            <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0;font-size:12.5px;cursor:pointer;">
+                                <input type="checkbox" id="snDocs" checked style="margin-top:3px;" onchange="refreshSnippet()">
+                                <span>Include <b>Terms &amp; Documents</b> (Terms and Conditions, Applicator License, Best Management Practices, General Liability Insurance). Each opens in place.</span>
+                            </label>
+                        </div>
+                        <div class="sn-field" style="grid-column: 1 / -1;">
+                            <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0;font-size:12.5px;cursor:pointer;">
+                                <input type="checkbox" id="snInline" checked style="margin-top:3px;" onchange="refreshSnippet()">
+                                <span>Show the <b>Pet Waste Policy</b> text in place. Uncheck for a plain button that opens the PDF in a new tab.</span>
+                            </label>
+                        </div>
+                        <div class="sn-field" style="grid-column: 1 / -1;">
+                            <label>Important Notes <span id="snNotesBadge" class="sn-badge"></span></label>
+                            <textarea id="snNotes" class="sn-input" rows="2" style="resize:vertical;" placeholder="e.g. Gate code, dogs in yard, skip side yard..." oninput="refreshSnippet()"></textarea>
+                        </div>
+                    </div>
+                    <div id="snStatus" style="font-size:11px;color:#4338ca;background:#eef2ff;border-radius:8px;padding:7px 10px;margin:10px 0;line-height:1.5;"></div>
+                    <textarea id="snCode" readonly rows="5" onclick="this.select()" style="width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;border:1.5px solid #c7d2fe;border-radius:8px;padding:8px;background:white;color:#1f2937;"></textarea>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                        <button id="snCopyBtn" type="button" onclick="copySnippet()" style="background:#3730a3;color:white;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">📋 Copy HTML Code</button>
+                    </div>
+                    <details style="margin-top:10px;">
+                        <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#3730a3;">👁️ Preview how it will look</summary>
+                        <div id="snPreview" style="margin-top:8px;border:1.5px solid #e0e7ff;border-radius:8px;padding:12px;background:white;overflow-x:auto;"></div>
+                    </details>
+                </div>
+
+                <!-- ACTION BUTTONS -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button id="pdfBtn" class="px-6 py-3 md:py-4 bg-gray-700 text-white rounded-xl font-semibold hover:bg-gray-800 transition text-sm md:text-base flex items-center justify-center gap-2">
+                        🗂️ Staff Copy <span class="text-xs opacity-70 font-normal">(full detail)</span>
+                    </button>
+                    <button id="pdfCustomerBtn" class="px-6 py-3 md:py-4 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition text-sm md:text-base flex items-center justify-center gap-2">
+                        📄 Customer Copy <span class="text-xs opacity-70 font-normal">(send to customer)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+<script>
+    // ===== PRICING CONSTANTS =====
+    const PEAK_HOURLY_RATE        = 158;
+    const OFFPEAK_HOURLY_RATE     = 110;
+    const PEAK_MIN_STANDON        = 45;
+    const PEAK_MIN_PUSH           = 60;
+    const OFFPEAK_MIN_STANDON     = 45;
+    const OFFPEAK_MIN_PUSH        = 45;
+
+    let HOURLY_RATE               = PEAK_HOURLY_RATE;
+    let MINIMUM_CHARGE_STANDON    = PEAK_MIN_STANDON;
+    let MINIMUM_CHARGE_PUSH       = PEAK_MIN_PUSH;
+    let isOffPeak                 = false;
+
+    const FIXED_TRIM_TIME = 20;
+    const STANDON_SQFT_PER_HOUR = 3 * 4 * 5280 * 0.80;
+    const PUSH_SQFT_PER_HOUR    = 1.833 * 2 * 5280 * 0.80;
+    const DIFFICULTY_MULTIPLIERS = {
+        standard: { multiplier: 1.0, rate: 0.0018 },
+        sloped:   { multiplier: 1.25, rate: 0.0023 },
+        extreme:  { multiplier: 1.5, rate: 0.0027 }
+    };
+    const B_HRS_MIN = 0.43, B_HRS_TRIGGER = 8250, B_HRS_STEP_RATE = 0.02;
+    const BED_RATES = {
+        spray_light: { sqft: 0.10, linear: 0.30, label: 'Spray Only — Light/Maintenance' },
+        spray_heavy: { sqft: 0.18, linear: 0.55, label: 'Spray Only — Heavy Overgrowth' },
+        pull_light:  { sqft: 0.25, linear: 0.75, label: 'Hard Pull — Light (Few Weeds)' },
+        pull_heavy:  { sqft: 0.75, linear: 2.25, label: 'Hard Pull — Heavy (The Jungle)' },
+        hybrid:      { sqft: 0.40, linear: 1.20, label: '⭐ Hybrid (Pull + RM18)' }
+    };
+    const HEDGE_RATE_OPTIONS = {
+        small:  [{v:'1.75',l:'$1.75/ft — Small, Clean & Easy'},{v:'2.00',l:'$2.00/ft — Small, Slightly Dense'}],
+        medium: [{v:'2.75',l:'$2.75/ft — Medium, Steady'},{v:'3.00',l:'$3.00/ft — Medium, Standard'},{v:'3.50',l:'$3.50/ft — Medium, Dense / Fatigue'}],
+        tall:   [{v:'5.00',l:'$5.00/ft — Tall, Basic Ladder'},{v:'6.25',l:'$6.25/ft — Tall, Standard Ladder'},{v:'7.50',l:'$7.50/ft — Tall, Reach Pole / Spotter Required'}]
+    };
+
+    // ===== MOWER FLEET =====
+    const MOWER_FLEET = [
+        { id:'gs1',    label:'Grandstand 36" (Unit 1)', type:'standon', widthIn:36, available:true  },
+        { id:'gs2',    label:'Grandstand 36" (Unit 2)', type:'standon', widthIn:36, available:true  },
+        { id:'gs60',   label:'Toro Grandstand 60"',     type:'standon', widthIn:60, available:true, efficiency:0.90, fuelPerHr:4.00 },
+        { id:'push30', label:'Push Mower 30"',          type:'push',    widthIn:30, available:true  },
+        { id:'push22', label:'Push Mower 22"',          type:'push',    widthIn:22, available:true  }
+    ];
+
+    let selectedMowerIds = new Set(); // all mowers unchecked by default
+
+    // Stand-on rate is scaled from the 36" baseline (STANDON_SQFT_PER_HOUR) using EFFECTIVE cut width
+    // (deck width minus a pass-to-pass overlap). 36" = 1.00x exactly, so existing pricing is unchanged.
+    // Optional m.efficiency derates big decks for extra turning/trimming/gate-fit losses.
+    const PASS_OVERLAP_IN = 4;
+    function getMowerRate(m) {
+        if (m.type === 'standon') {
+            const effRatio = (m.widthIn - PASS_OVERLAP_IN) / (36 - PASS_OVERLAP_IN);
+            return STANDON_SQFT_PER_HOUR * effRatio * (m.efficiency || 1);
+        }
+        return PUSH_SQFT_PER_HOUR * (m.widthIn / 22);
+    }
+
+    function getCombinedMowerRate() {
+        let total = 0;
+        MOWER_FLEET.forEach(m => { if (selectedMowerIds.has(m.id)) total += getMowerRate(m); });
+        return total;
+    }
+
+    function getMowSpeedupFactor(svcType) {
+        const baseline = svcType === 'push' ? PUSH_SQFT_PER_HOUR : STANDON_SQFT_PER_HOUR;
+        const combined = getCombinedMowerRate();
+        if (combined <= 0) return 1;
+        return combined / baseline;
+    }
+
+    // Splits the solo budget (bMins, which already includes trim/edge/blow) into a cutting part and a
+    // trim part, WITHOUT adding any time: cut + trim = bMins. Pricing is untouched.
+    //  - trim part = FIXED_TRIM_TIME (the same 20 min baked into price) x difficulty, capped at the budget
+    //  - cutting runs at the combined speed of the mowers checked
+    //  - with support techs (crew - mowers), trim runs alongside cutting: on-site = longer of the two
+    //  - with no support techs, mower operators trim after cutting, sharing the trim: cut + trim / mowers
+    //  - no mowers checked: no way to know who is doing what, so show the solo budget
+    function calcMowOnsite(bMins, svcType, difficulty, crewSize) {
+        const mowers = selectedMowerIds.size;
+        if (mowers === 0 || bMins <= 0) return { onsite: bMins, trim: 0, cut: bMins, cutOnsite: bMins, trimOnsite: 0, support: 0, mode: 'solo' };
+        const diffMult = (DIFFICULTY_MULTIPLIERS[difficulty] || DIFFICULTY_MULTIPLIERS.standard).multiplier;
+        const trim = Math.min(Math.ceil(FIXED_TRIM_TIME * diffMult), bMins);
+        const cut = bMins - trim;
+        const cutOnsite = Math.ceil(cut / getMowSpeedupFactor(svcType));
+        const support = Math.max(0, crewSize - mowers);
+        let trimOnsite, onsite, mode;
+        if (support > 0) {
+            trimOnsite = Math.ceil(trim / support);
+            onsite = Math.max(cutOnsite, trimOnsite);
+            mode = 'parallel';
+        } else {
+            trimOnsite = Math.ceil(trim / mowers);
+            onsite = cutOnsite + trimOnsite;
+            mode = 'sequential';
+        }
+        return { onsite, trim, cut, cutOnsite, trimOnsite, support, mode };
+    }
+
+    // Service type follows the mowers checked: stand-on only -> Stand-On Mowing only,
+    // push only -> Push Mowing only, mixed or none -> both options stay available.
+    function syncServiceTypeToMowers() {
+        const sel = document.getElementById('serviceType');
+        const hint = document.getElementById('serviceTypeHint');
+        if (!sel) return;
+        const chosen = MOWER_FLEET.filter(m => selectedMowerIds.has(m.id));
+        const hasStandon = chosen.some(m => m.type === 'standon');
+        const hasPush    = chosen.some(m => m.type === 'push');
+        const standonOpt = sel.querySelector('option[value="standard"]');
+        const pushOpt    = sel.querySelector('option[value="push"]');
+        standonOpt.disabled = hasPush && !hasStandon;
+        pushOpt.disabled    = hasStandon && !hasPush;
+        let msg = 'Choose the mowers running this job (Crew & Time Settings) and the service type will match.';
+        if (hasStandon && !hasPush) {
+            sel.value = 'standard';
+            msg = '🔒 Locked to Stand-On Mowing — only stand-on mowers are checked.';
+        } else if (hasPush && !hasStandon) {
+            sel.value = 'push';
+            msg = '🔒 Locked to Push Mowing — only push mowers are checked.';
+        } else if (hasStandon && hasPush) {
+            msg = 'Stand-on and push mowers are both checked — pick the service type this job is priced as.';
+        }
+        if (hint) hint.textContent = msg;
+    }
+
+    function toggleMower(id) {
+        if (selectedMowerIds.has(id)) selectedMowerIds.delete(id);
+        else selectedMowerIds.add(id);
+        syncServiceTypeToMowers();
+        renderMowerFleet();
+        recalcCrewTime();
+    }
+
+    function renderMowerFleet() {
+        const wrap = document.getElementById('mowerChipList');
+        if (!wrap) return;
+        wrap.innerHTML = MOWER_FLEET.map(m => {
+            const checked = selectedMowerIds.has(m.id);
+            const disabled = !m.available;
+            return `<label class="mower-chip ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}">
+                <input type="checkbox" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} onchange="toggleMower('${m.id}')">
+                <span class="mower-chip-label">${m.label}</span>
+            </label>`;
+        }).join('');
+
+        const crew = getCrewSize();
+        const mowersRunning = selectedMowerIds.size;
+        const techsSupport = Math.max(0, crew - mowersRunning);
+        const combined = getCombinedMowerRate();
+        const speedup = STANDON_SQFT_PER_HOUR > 0 ? (combined / STANDON_SQFT_PER_HOUR) : 0;
+
+        const summary = document.getElementById('mowerFleetSummary');
+        if (summary) {
+            summary.innerHTML = `🚜 <b>${mowersRunning}</b> mower${mowersRunning !== 1 ? 's' : ''} running &nbsp;·&nbsp;
+                ✂️ <b>${techsSupport}</b> tech${techsSupport !== 1 ? 's' : ''} trimming/support &nbsp;·&nbsp;
+                ⚡ <b>${speedup.toFixed(2)}x</b> a single 36" standon's cutting speed`;
+        }
+        // Mower/crew warnings now live in the guided Step 3 call-out (renderGuide), so the old inline warning stays hidden.
+        const warn = document.getElementById('mowerFleetWarning');
+        if (warn) warn.style.display = 'none';
+    }
+
+    function getMowersRunningLabel() {
+        const names = MOWER_FLEET.filter(m => selectedMowerIds.has(m.id)).map(m => m.label.replace(' (coming soon)', ''));
+        return names.length ? names.join(', ') : 'None selected';
+    }
+
+    // ===== INTERNAL COST / MARGIN ESTIMATE (staff-only) =====
+    const TECH_HOURLY_WAGE   = 18;
+    const MOWER_FUEL_RATE = {
+        standon: 3.00,
+        push:    1.25
+    };
+
+    function estimateJobCost(totalOnsiteMins, crewSize) {
+        const hours = totalOnsiteMins / 60;
+        const laborCost = hours * crewSize * TECH_HOURLY_WAGE;
+        let fuelCost = 0;
+        MOWER_FLEET.forEach(m => { if (selectedMowerIds.has(m.id)) fuelCost += (m.fuelPerHr || MOWER_FUEL_RATE[m.type]) * hours; });
+        return { laborCost, fuelCost, totalCost: laborCost + fuelCost };
+    }
+
+    // ===== EMAIL SNIPPET GENERATOR (replaces the old ServiceAutopilot data-entry panel) =====
+    // Builds the estimate email block with this job's values filled in. Any field left blank keeps its
+    // original merge tag, so the email system can still fill it in when the email is sent.
+    // Pet Waste & Property Readiness Policy: PDF hosted on the Wix site (public usrfiles.com link). Swap this one line if it moves.
+    const PET_POLICY_URL = 'https://99a075c2-a42b-4342-a3a7-90765639cf6c.usrfiles.com/ugd/99a075_45db89ae12db447f9c665bc63b110387.pdf';
+    // Learn More page (Wix site). Swap this one line if it moves.
+    const LEARN_MORE_URL = 'https://www.wslawncareservicesllc.com/lawnmowingservicepamplet';
+    // Documents shown in the "Terms & Documents" block of the snippet.
+    const DOC_LINKS = {
+        cert: 'https://d15k2d11r6t6rl.cloudfront.net/pub/6brz/ftj1sozt/n3x/r7f/tu0/Applicator%20Certificate.png',
+        bmp:  'https://d15k2d11r6t6rl.cloudfront.net/pub/6brz/ftj1sozt/05y/mtm/bxh/Florida%20Department%20of%20Environment%20Protection.png',
+        gl:   'https://d15k2d11r6t6rl.cloudfront.net/pub/6brz/ftj1sozt/mw9/4i5/om8/GL_ACORD_02_01_2026_P104393107-3248628897856.PDF'
+    };
+    const TERMS = [
+        ['1. Service Overview', ['We agree to provide lawn care services to the client as outlined in the agreed-upon service package.', 'Any additional request not covered by initial estimate will be considered add-ons and will incur additional costs to the owner.']],
+        ['2. Service Schedule', ['The service schedule will be established and communicated to the client in advance.', 'Weather conditions may affect the service schedule, and we will communicate any necessary adjustments.']],
+        ['3. Payment', ['The client agrees to pay the specified amount for the agreed-upon services.', 'Invoices are due upon arrival, and late payments may incur additional charges.']],
+        ['4. Cancellation and Rescheduling', ['The client agrees to provide a 7 day notice for cancellations or rescheduling of services.', 'Cancellation fees may apply for services canceled without proper notice.']],
+        ['5. Property Access', ['The client agrees to provide access to the property during scheduled service times.', 'We are not responsible for any damage caused to items left on the lawn, and the client should remove any obstacles or hazards including dog waste. If obstructing items, including dog waste, prevent service, a trip/rescheduling fee equal to your Per Cut Price may apply (see our Pet Waste & Property Readiness Policy).']],
+        ['6. Quality of Service', ['We strive to provide high-quality services, but results may vary based on factors such as weather and lawn condition.', 'We will address any concerns or issues promptly upon notification by the client.']],
+        ['7. Liability', ['WS Lawn Care Services, LLC is not liable for any damage to property or injuries that occur on the client\u2019s premises, except in the case of negligence on our part in this instance WS Lawn Care Services LLC is insured.']],
+        ['8. Equipment and Supplies', ['WS Lawn Care Services, LLC will provide all necessary equipment and supplies for the services.', 'The client agrees not to interfere with or attempt to operate the equipment.']],
+        ['9. Termination of Services', ['Either party may terminate services with 7 day notice.', 'Termination does not relieve the client of any outstanding payment obligations.']],
+        ['10. Governing Law', ['This agreement is governed by the laws of Florida.', 'Any disputes will be resolved through negotiation, and if not resolved, through legal action in Florida.']],
+        ['11. Changes to Terms and Conditions', ['WS Lawn Care Services, LLC reserves the right to modify these terms and conditions without prior notice to the client.']]
+    ];
+    // Pet Waste & Property Readiness Policy as text (title, intro paragraph, bullets, closing note). The PDF stays linked as a download.
+    const PET_POLICY_TEXT = [
+        ['1. Purpose & Health Standards', ['To ensure the health and safety of your household, pets, and our service technicians\u2014as well as to maintain the sanitary condition of our commercial equipment\u2014WS Lawn Care Services, LLC enforces a strict zero-tolerance policy regarding mowing or trimming over animal waste.'], []],
+        ['2. Client Responsibilities', [], [
+            ['Pre-Service Cleanup:', 'All areas of the property to be serviced must be completely cleared of pet waste prior to our crew\u2019s scheduled arrival.'],
+            ['Pet Containment:', 'For the safety of both your animals and our technicians, pets must be secured indoors or in an area separate from the active work zone during scheduled service hours.']]],
+        ['3. Health, Environmental & Equipment Rationale', ['Operating commercial mowing equipment over pet waste presents significant hazards that directly impact your property and community:'], [
+            ['Pathogen Transmission:', 'Mower blades aerosolize and disperse harmful bacteria and parasites (including E. coli, Salmonella, roundworm, hookworm, and tapeworm), creating cross-contamination risks across your lawn and between client properties.'],
+            ['Environmental Contamination:', 'Pulverized waste accelerates runoff into soil, storm drains, and local waterways.'],
+            ['Equipment Damage & Sanitation:', 'Waste buildup damages and dulls mower blades, compromises cut quality, and requires intensive equipment sanitization.'],
+            ['Sanitation & Pest Control:', 'Mowing over waste creates lingering odors and attracts flies, rodents, and other pests to your outdoor living spaces.']]],
+        ['4. Service Protocol When Waste Is Present', ['If excessive pet waste is present upon our crew\u2019s arrival, WS Lawn Care Services, LLC reserves the right to execute one of the following actions at the technician\u2019s discretion:'], [
+            ['Option A (Area Bypass):', 'Our crew will skip the affected section(s) of the yard and service only the clear areas. Standard full-service rates will still apply.'],
+            ['Option B (Service Reschedule):', 'If waste is widespread across the property, service will be postponed until the next scheduled visit or until the yard is cleared. A trip/rescheduling fee equal to your Per Cut Price may apply.']],
+            '(Note: Technicians are not equipped or insured to perform pet waste removal and will not clear waste prior to mowing.)'],
+        ['5. Recommended Pet Waste Management Partner', ['If you prefer not to manage pet waste removal yourself, WS Lawn Care Services, LLC recommends partnering with a dedicated waste removal service to maintain your yard prior to your scheduled lawn care visits:'], [
+            ['Provider:', 'Space Coast Poop Patrol (Dog Waste Management Company)'],
+            ['Phone:', '321-496-3262']]],
+        ['6. Acknowledgment & Cooperation', ['By scheduling or accepting services with WS Lawn Care Services, LLC, the client acknowledges and agrees to comply with the terms outlined in this policy. We appreciate your cooperation in helping us maintain a safe, clean, and healthy environment for everyone.'], []]
+    ];
+    const SNIPPET_FIELD_TAGS = { snServices: '[ServicesInterestedIn]', snFrequency: '[ServiceFrequency]', snArea: '[ServiceArea]', snPerVisit: '[ServicePerVisitCost]' };
+
+    function escHtml(str) { return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function cleanMoney(v) { const n = parseFloat(String(v).replace(/[^0-9.]/g, '')); return isNaN(n) ? '' : n.toFixed(2); }
+    function snVal(id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; }
+
+    // Year-round per-cut pricing explanation (inserted after the price banner for recurring mowing).
+    function pricingSectionHtml(skipHours) {
+        const card = (bg, border, title, body) => `<div style="background: ${bg}; border-left: 4px solid ${border}; padding: 12px 16px; margin: 10px 0; border-radius: 0 6px 6px 0;"><div style="font-size: 15px; font-weight: bold; margin-bottom: 6px;">${title}</div>${body}</div>`;
+        const row = (label, text) => `<div style="margin: 4px 0; line-height: 1.6;"><strong>${label}</strong> ${text}</div>`;
+        return `<div style="margin: 20px 0;"><h3 style="color: #2e7d32; border-bottom: 3px solid #2e7d32; margin: 0; padding: 10px 20px; background: linear-gradient(to right, #e8f5e9, #f1f8f4);">🧾 Understanding Your Year-Round Lawn Care Pricing</h3><div style="background: #f1f8f4; padding: 16px 20px;">`
+            + `<p style="margin: 0 0 8px 0; line-height: 1.6;">To keep your billing fair and transparent, we charge <strong>per cut</strong> rather than locking you into a rigid flat monthly fee. Because your lawn&rsquo;s needs change with the weather, your monthly total will fluctuate throughout the year: you&rsquo;ll see higher monthly totals during the busy summer months and much lower totals in the winter, which naturally evens out across the year.</p>`
+            + card('#fff9e6', '#f9a825', '🌞 Spring/Summer Schedule (April – September)',
+                row('Frequency:', 'Every 1–2 weeks (depending on your grass type)') + row('What to expect:', 'Warmer weather means faster growth, requiring more frequent visits and a higher monthly total to keep your yard looking sharp.'))
+            + card('#e8f4fd', '#1976d2', '❄️ Fall/Winter Schedule (October – March)',
+                row('Frequency:', 'Every 3–4 weeks (depending on your grass type)') + row('What to expect:', 'As growth slows down, we space out our visits, giving your budget a break with lower monthly totals.'))
+            + card('#ffffff', '#2e7d32', '🌧️ Rain Delays &amp; Customer-Requested Skips',
+                `<div style="line-height: 1.6;">Because you only pay per visit, billing around weather and schedule changes is straightforward. If bad weather prevents us from mowing on your regular day, we will simply push your service to the next available dry day and resume your normal schedule the following cycle. If you ever need to skip a scheduled visit, just reach out at least <strong>${skipHours} hours</strong> in advance&mdash;you won&rsquo;t be billed for the skipped cut (note: if skipping causes heavy overgrowth before your next scheduled visit, an additional tall-grass charge may apply).</div>`)
+            + `<div style="background: #fff9e6; border: 2px dashed #f9a825; padding: 12px; margin: 10px 0 0 0; border-radius: 5px; line-height: 1.6;"><strong>📅 Calendar Note:</strong> Because we bill per visit, some longer months may include an extra scheduled cut depending on how the dates fall. For example, on an every-2-weeks schedule, service on Monday the 1st, Monday the 15th, and Monday the 29th equals 3 visits for that month.</div>`
+            + `</div></div>`;
+    }
+
+    // One tap-to-open section (plain HTML, no scripts). The shared name makes browsers keep only one open at a time.
+    function docBox(title, body) {
+        return `<details name="wsdocs" style="margin: 8px 0; border: 2px solid #2e7d32; border-radius: 8px; background: #ffffff; text-align: left;"><summary style="cursor: pointer; padding: 12px 16px; font-weight: bold; color: #2e7d32; font-size: 15px;">${title}</summary><div style="padding: 4px 14px 14px; font-size: 14px; line-height: 1.5;">${body}</div></details>`;
+    }
+    function docFallback(url, lead) {
+        return `<div style="font-size: 12px; text-align: center; margin-top: 8px;">${lead} <a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="color: #2e7d32; font-weight: bold;">Open it in a new tab</a></div>`;
+    }
+    // minW: the page inside needs at least this much room; narrower screens scroll sideways instead of cutting words off.
+    function docFrame(url, h, minW) {
+        const fr = `<iframe src="${escHtml(url)}" style="width: 100%; ${minW ? 'min-width: ' + minW + 'px; ' : ''}height: ${h}px; border: 1px solid #d9e4dd; border-radius: 6px; background: #fff; display: block;" loading="lazy"></iframe>`;
+        return (minW ? `<div style="overflow-x: auto; max-width: 100%;">${fr}</div>` : fr) + docFallback(url, 'Not showing?');
+    }
+    // PDFs cannot be shown inside an email frame on phones, so they open as a button instead.
+    function docPdfLink(url, label) {
+        return `<div style="text-align: center; padding: 8px 0;"><a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: #2e7d32; color: white; padding: 10px 20px; border-radius: 5px; font-weight: bold; text-decoration: none;">${label}</a></div><div style="font-size: 12px; text-align: center; color: #555;">Opens as a PDF in a new tab.</div>`;
+    }
+    function docImage(url, alt) {
+        return `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer"><img src="${escHtml(url)}" alt="${escHtml(alt)}" style="width: 100%; max-width: 760px; display: block; margin: 0 auto; border: 1px solid #d9e4dd; border-radius: 6px;"></a><div style="font-size: 12px; text-align: center; margin-top: 8px;">Tap the image to open it full size.</div>`;
+    }
+    function termsHtml() {
+        return '<div style="font-weight: bold; margin-bottom: 6px;">WS Lawn Care Services, LLC \u2013 Terms and Conditions</div>' + TERMS.map(t =>
+            `<div style="margin-top: 10px;"><strong>${escHtml(t[0])}:</strong>${t[1].map(x => `<div style="margin-top: 3px;">${escHtml(x)}</div>`).join('')}</div>`).join('');
+    }
+    // A full-width button that opens its content in place (inline = true) or a plain link button (inline = false).
+    function linkButton(label, url, filled, inline, frameH, minW) {
+        const base = `display: block; box-sizing: border-box; width: 300px; max-width: 100%; margin: 0 auto; padding: 10px 20px; border-radius: 5px; font-weight: bold; text-align: center; text-decoration: none; border: 2px solid #2e7d32; ${filled ? 'background: #2e7d32; color: white;' : 'background: #ffffff; color: #2e7d32;'}`;
+        if (!inline) return `<a href="${escHtml(url)}" rel="noopener noreferrer" style="${base}" target="_blank">${label}</a>`;
+        return `<details name="wsdocs" style="text-align: left;"><summary style="${base} cursor: pointer; list-style: none;">${label}</summary>${docFrame(url, frameH, minW)}</details>`;
+    }
+    function petPolicyHtml() {
+        const body = PET_POLICY_TEXT.map(sec => {
+            const paras = sec[1].map(t => `<div style="margin-top: 3px;">${escHtml(t)}</div>`).join('');
+            const bullets = sec[2].length ? `<ul style="margin: 4px 0 0 0; padding-left: 20px;">${sec[2].map(b => `<li style="margin-top: 3px;"><strong>${escHtml(b[0])}</strong> ${escHtml(b[1])}</li>`).join('')}</ul>` : '';
+            const note = sec[3] ? `<div style="margin-top: 6px; font-style: italic;">${escHtml(sec[3])}</div>` : '';
+            return `<div style="margin-top: 10px;"><strong>${escHtml(sec[0])}</strong>${paras}${bullets}${note}</div>`;
+        }).join('');
+        return `<div style="font-weight: bold; margin-bottom: 6px;">WS Lawn Care Services, LLC \u2013 Pet Waste &amp; Property Readiness Policy</div>${body}${docPdfLink(PET_POLICY_URL, '\ud83d\udcc4 Download the PDF')}`;
+    }
+    // Certificate of insurance summary as text (from the ACORD certificate; update when the policy renews).
+    function glHtml() {
+        const row = (a, b) => `<tr><td style="padding: 6px 8px; background: #e8f5e9; font-weight: bold; width: 55%;">${a}</td><td style="padding: 6px 8px;">${b}</td></tr>`;
+        return `<div style="font-weight: bold; margin-bottom: 6px;">Commercial General Liability \u2013 Certificate of Insurance</div>`
+            + `<table style="width: 100%; border-collapse: collapse; font-size: 14px;"><tbody>`
+            + row('Insured', 'WS Lawn Care Services, LLC')
+            + row('Insurer', 'Hiscox Insurance Company Inc')
+            + row('Policy Period', '02/01/2026 \u2013 02/01/2027')
+            + row('Each Occurrence', '$1,000,000')
+            + row('General Aggregate', '$2,000,000')
+            + row('Personal &amp; Advertising Injury', '$1,000,000')
+            + row('Damage to Rented Premises', '$100,000')
+            + row('Medical Expense (any one person)', '$5,000')
+            + `</tbody></table>`
+            + docPdfLink(DOC_LINKS.gl, '\ud83d\udee1\ufe0f View Full Certificate (PDF)');
+    }
+    function petButton(inline) {
+        const label = '\ud83d\udc3e View Our Pet Waste Policy';
+        if (!inline) return linkButton(label, PET_POLICY_URL, false, false);
+        const base = 'display: block; box-sizing: border-box; width: 300px; max-width: 100%; margin: 0 auto; padding: 10px 20px; border-radius: 5px; font-weight: bold; text-align: center; border: 2px solid #2e7d32; background: #ffffff; color: #2e7d32; cursor: pointer; list-style: none;';
+        return `<details name="wsdocs" style="text-align: left;"><summary style="${base}">${label}</summary><div style="margin-top: 8px; padding: 4px 14px 14px; border: 2px solid #2e7d32; border-radius: 8px; background: #ffffff; font-size: 14px; line-height: 1.5;">${petPolicyHtml()}</div></details>`;
+    }
+    function docsBlockHtml() {
+        return `<div style="margin: 20px 0;"><div style="font-size: 16px; font-weight: bold; color: #2e7d32; margin-bottom: 6px; text-align: center;">\ud83d\udcce Terms &amp; Documents</div>`
+            + docBox('\ud83d\udcc4 Terms and Conditions', termsHtml())
+            + docBox('\ud83e\udeaa Applicator License', docImage(DOC_LINKS.cert, 'Applicator Certificate'))
+            + docBox('\ud83c\udf3f Best Management Practices', docImage(DOC_LINKS.bmp, 'Florida Department of Environmental Protection Best Management Practices'))
+            + docBox('\ud83d\udee1\ufe0f General Liability Insurance', glHtml())
+            + `<div style="font-size: 12px; color: #555; text-align: center; margin-top: 6px;">Tap a title to open it. Tap it again to close.</div></div>`;
+    }
+
+    function buildEmailSnippet(v) {
+        const G = 'font-family: Verdana; color: rgb(65, 168, 95);';
+        const tag = (name, inner) => `<code data-bee-code="" data-bee-name="${name}" data-bee-type="mergetag" spellcheck="false">${inner}</code>`;
+
+        const servicesHtml = v.services
+            ? `<strong><span style="font-size: 18px;">${escHtml(v.services)}</span></strong>`
+            : tag('Physical Address 1', `<strong><span style="font-size: 18px;">[ServicesInterestedIn]</span></strong>`);
+        const pad = `<strong><span style="${G}">&nbsp;</span></strong><br>`;
+        const freqHtml = (v.frequency
+            ? `<strong><span style="${G}">${escHtml(v.frequency)}</span></strong>`
+            : tag('Service Frequency', `<strong><span style="${G}">[ServiceFrequency]</span></strong>`)) + pad;
+        const areaHtml = (v.area
+            ? `<strong><span style="${G}">${escHtml(v.area)}</span></strong>`
+            : tag('Service Area', `<strong><span style="${G}">[ServiceArea]</span></strong>`)) + pad;
+        // Important Notes is optional: when nothing is noted it is simply left blank (no merge tag).
+        const notesHtml = v.notes ? escHtml(v.notes).replace(/\n/g, '<br>') : '';
+        const mowDesc = v.mowType === 'push' ? 'Push Mowing with Bagger (haul away grass clippings)' : 'Mowing with a professional grade mower';
+        // The pricing section already covers the seasonal schedule and the extra-visit note, so the notes box drops that text when it is included.
+        const notesFooter = v.pricingInfo
+            ? `<em>Excessive grass fee applies if over 1' tall</em>`
+            : `<em>Excessive grass fee applies if over 1' tall<br>&nbsp;***Some months may have extra visit due to 31 days - for example every 2 weeks Monday 1st, Monday 15, and Monday 29th = 3 visits for that month.*** 🌞 Spring/Summer Schedule April-September Frequency 1-2 week (depends on grass type) ❄ Fall/Winter Schedule October-March Frequency 3-4 week (depends on grass type)</em>`;
+        const pricingHtml = v.pricingInfo ? pricingSectionHtml(v.skipHours || '24') : '';
+        const perVisit = cleanMoney(v.perVisit);
+        const perVisitHtml = (perVisit ? '$' + perVisit : tag('Service Per Visit Cost', '$[ServicePerVisitCost]')) + '&nbsp;';
+
+        return `<div style="background: linear-gradient(to right, #f0f7f0, #ffffff); padding: 15px; border-left: 4px solid #2e7d32; margin: 10px 0;"><span style="${G}">${servicesHtml}</span></div><div style="background: linear-gradient(to right, #f0f7f0, #ffffff); padding: 15px; border-left: 4px solid #2e7d32; margin: 10px 0;"><em style="color: #666;">*Prices are estimated based on aerial footage and may need adjustment for anything not captured on aerial footage.&nbsp;</em></div><br><div style="margin: 15px 0;"><table style="width: 100%; border-collapse: collapse;"><tbody><tr><td style="padding: 8px; background: #e8f5e9; width: 30%; font-weight: bold;">📅 Frequency:</td><td style="padding: 8px;">${freqHtml}</td></tr><tr><td style="padding: 8px; background: #e8f5e9; font-weight: bold;">📍 Service Area:</td><td style="padding: 8px;">${areaHtml}</td></tr></tbody></table></div><div style="margin: 15px 0;"><div style="margin: 0 0 10px 0;">${linkButton('📖 Learn More About This Service', LEARN_MORE_URL, true, false)}</div><div style="margin: 0;">${petButton(v.inline)}</div></div><div style="background: #fff9e6; border: 2px dashed #f9a825; padding: 12px; margin: 15px 0; border-radius: 5px;"><strong>⚠️ Important Notes: ${notesHtml}</strong><br>${notesFooter}</div><br><div style="background: linear-gradient(135deg, #2e7d32, #43a047); color: white; padding: 20px; border-radius: 8px; margin: 20px 0; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);"><div style="font-size: 16px; margin-bottom: 10px;">💰 <strong>Your Per Cut Cost:</strong></div><div style="font-size: 28px; font-weight: bold;">${perVisitHtml}</div></div>${pricingHtml}<div style="background: #f1f8f4; padding: 20px; border-radius: 0; margin: 20px 0;"><h3 style="color: #2e7d32; border-bottom: 3px solid #2e7d32; padding-bottom: 10px; margin: -20px -20px 15px -20px; padding: 10px 20px; background: linear-gradient(to right, #e8f5e9, #f1f8f4);">✓ What's Included - Our Scope of Work:</h3><div style="line-height: 1.8;"><div style="padding: 10px; margin: 8px -20px; background: white; border-left: 4px solid #2e7d32;"><strong>1.</strong> ${mowDesc}</div><div style="padding: 10px; margin: 8px -20px; background: white; border-left: 4px solid #2e7d32;"><strong>2.</strong> Line trimming areas around mail boxes, and tree rings</div><div style="padding: 10px; margin: 8px -20px; background: white; border-left: 4px solid #2e7d32;"><strong>3.</strong> Edging the sidewalks, driveways, and curbs with a metal blade edger (if applicable)</div><div style="padding: 10px; margin: 8px -20px; background: white; border-left: 4px solid #2e7d32;"><strong>4.</strong> Cleaning up includes blowing all grass clippings off sidewalks, walkways, and driveways</div><div style="padding: 10px; margin: 8px -20px; background: white; border-left: 4px solid #2e7d32;"><strong>5.</strong> Convert to leaf clean up in the fall utilizing mulching blades and blowers</div></div></div>${v.docs ? docsBlockHtml() : ''}`;
+    }
+
+    function refreshSnippet() {
+        if (!document.getElementById('snCode')) return;
+        const v = {
+            services: snVal('snServices'), frequency: snVal('snFrequency'), area: snVal('snArea'),
+            perVisit: snVal('snPerVisit'), notes: snVal('snNotes'),
+            mowType: snVal('snMowType'), skipHours: snVal('snSkipNotice'), pricingInfo: document.getElementById('snPricingInfo').checked,
+            docs: document.getElementById('snDocs').checked, inline: document.getElementById('snInline').checked
+        };
+        const html = buildEmailSnippet(v);
+        document.getElementById('snCode').value = html;
+        document.getElementById('snPreview').innerHTML = html;
+        const kept = [];
+        const notesEl = document.getElementById('snNotes');
+        const notesEmpty = !notesEl.value.trim();
+        notesEl.classList.remove('sn-missing');
+        const notesBadge = document.getElementById('snNotesBadge');
+        if (notesBadge) { notesBadge.textContent = notesEmpty ? 'optional — left blank' : '✓ filled'; notesBadge.className = 'sn-badge ' + (notesEmpty ? '' : 'ok'); }
+        Object.keys(SNIPPET_FIELD_TAGS).forEach(id => {
+            const el = document.getElementById(id);
+            const empty = !(id === 'snPerVisit' ? cleanMoney(el.value) : el.value.trim());
+            el.classList.toggle('sn-missing', empty);
+            const badge = document.getElementById(id + 'Badge');
+            if (badge) { badge.textContent = empty ? 'empty — keeps merge tag' : '✓ filled'; badge.className = 'sn-badge ' + (empty ? 'empty' : 'ok'); }
+            if (empty) kept.push(SNIPPET_FIELD_TAGS[id]);
+        });
+        document.getElementById('snStatus').innerHTML = kept.length
+            ? `Left blank, so these stay as merge tags for your email system to fill: <b>${kept.join(', ')}</b>`
+            : 'Every field is filled in — no merge tags left in the snippet.';
+    }
+
+    function snAutoPricingInfo() {
+        const pi = document.getElementById('snPricingInfo');
+        if (pi.dataset.edited === '1') return;
+        pi.checked = snVal('snFrequency') !== 'One Time';
+    }
+
+    function populateSnippetFields(grandTotal) {
+        const inclMow   = document.getElementById('includeMowing').checked;
+        const inclBed   = document.getElementById('includeBed').checked;
+        const inclHedge = document.getElementById('includeHedge').checked;
+        const isPush    = document.getElementById('serviceType').value === 'push';
+        let key = 'mow_only';
+        if (inclMow && inclBed && inclHedge)  key = 'mow_bed_hedge';
+        else if (inclMow && inclBed)          key = 'mow_bed';
+        else if (inclBed && inclHedge)        key = 'bed_hedge';
+        else if (inclMow && inclHedge)        key = 'mow_hedge';
+        else if (inclMow)                     key = isPush ? 'push_only' : 'mow_only';
+        else if (inclBed)                     key = 'bed_only';
+        else if (inclHedge)                   key = 'hedge_only';
+        const serviceLabel = { mow_only:'Mowing Service', push_only:'Mowing Service', bed_only:'Bed Maintenance', hedge_only:'Bed/Shrub Maintenance', mow_bed:'Mowing/Bed Maintenance', bed_hedge:'Bed/Shrub Maintenance', mow_hedge:'Mowing Service', mow_bed_hedge:'Mowing/Bed Maintenance' }[key];
+        const freqVal = inclMow ? (document.getElementById('frequency').value || 'onetime') : 'onetime';
+        const freqLabel = { onetime:'One Time', weekly:'Weekly', biweekly:'Bi-Weekly', monthly:'Monthly' }[freqVal] || 'One Time';
+
+        document.getElementById('snMowType').value   = isPush ? 'push' : 'standard';
+        document.getElementById('snServices').value  = serviceLabel;
+        document.getElementById('snFrequency').value = freqLabel;
+        document.getElementById('snPerVisit').value  = grandTotal.toFixed(2);
+        document.getElementById('snPricingInfo').dataset.edited = '0';
+        snAutoPricingInfo();
+        const area = document.getElementById('snArea');
+        if (!area.value.trim() && area.dataset.edited !== '1') area.value = 'Front & Back';
+        refreshSnippet();
+    }
+
+    function copySnippet() {
+        const ta = document.getElementById('snCode');
+        const btn = document.getElementById('snCopyBtn');
+        const done = (ok) => { btn.textContent = ok ? '✅ Copied!' : '⚠️ Press Ctrl+C to copy'; setTimeout(() => { btn.textContent = '📋 Copy HTML Code'; }, 2000); };
+        const fallback = () => { ta.focus(); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} done(ok); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(() => done(true)).catch(fallback);
+        else fallback();
+    }
+
+    // ===== GUIDED STEP-BY-STEP (Step 3) =====
+    // Each sub-step gets a call-out with a question that makes the user stop and think. The first unconfirmed
+    // step is highlighted; "Get Estimate Totals" unlocks once every applicable step is confirmed. A confirmed
+    // step drops back to "needs attention" on its own if its inputs become invalid (e.g. more mowers than techs).
+    let lastTotalOnsiteMins = null;
+    const guideConfirmed = {};
+    let guideOpenId = null, guideActiveId = null, guideCloseTimer = null, guideSuppressed = null;
+
+    function selText(id) { const el = document.getElementById(id); return el && el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : ''; }
+    function numVal(id) { return parseFloat(document.getElementById(id).value) || 0; }
+
+    function guideState() {
+        const crew = getCrewSize();
+        const mowers = selectedMowerIds.size;
+        return {
+            crew, mowers, support: Math.max(0, crew - mowers),
+            inclMow:   document.getElementById('includeMowing').checked,
+            inclBed:   document.getElementById('includeBed').checked,
+            inclHedge: document.getElementById('includeHedge').checked
+        };
+    }
+
+    const GUIDE_STEPS = [
+        {
+            id: 'season', label: 'Season', icon: '☀️', targets: ['seasonToggleBar'],
+            applies: s => s.inclMow,
+            title: 'Peak or off-peak: what does this job really deserve?',
+            body: 'Use peak pricing when demand is high. Off-peak rates are for the slow season, or for a neighborhood you truly want to work in and are willing to give a favorable rate. Ask yourself: if my schedule would fill at the full rate, why am I discounting this one?',
+            why: 'Switches the mowing rate and minimums ($158/hr peak vs $110/hr off-peak). Beds and hedges are not affected.',
+            now: s => [isOffPeak ? '❄️ Off-Peak · $110/hr' : '☀️ Peak · $158/hr'],
+            check: s => ({ errors: [], warns: [], notes: [] }),
+            confirm: s => isOffPeak ? 'Yes, Off-Peak is justified for this property' : 'Yes, Peak pricing is right for this job'
+        },
+        {
+            id: 'crew', label: 'Crew', icon: '👷', targets: ['crewSelectWrap', 'crewPreviewWrap'],
+            applies: s => true,
+            title: 'Who is on the truck 80% of the time?',
+            body: 'Pick the crew size you will be running this stop with on a normal day, not the best case. If the job only works with an extra tech who is not usually there, the time and margin below will be wrong.',
+            why: 'Changes on-site time and labor cost in the margin estimate. It never changes the price the customer pays.',
+            now: s => [`👥 ${s.crew}-person crew`].concat(s.mowers > 0 && lastTotalOnsiteMins != null ? [`⏰ Est. stop: ${formatMins(lastTotalOnsiteMins)}`] : []),
+            check: s => ({ errors: [], warns: [], notes: [] }),
+            confirm: s => s.crew === 1 ? 'Yes, I am running this solo' : `Yes, a ${s.crew}-person crew is my normal day`
+        },
+        {
+            id: 'mowers', label: 'Mowers', icon: '🚜', targets: ['mowerFleetRow'],
+            applies: s => s.inclMow,
+            title: 'What equipment will realistically do this job?',
+            body: 'Check what you would actually put on the truck for this lot: think lot size, gates, slopes and wet ground, not just the fastest machine you own. Every mower needs its own operator.',
+            why: 'Sets cutting speed, on-site time and fuel cost. The service type switches to match the mowers you pick.',
+            now: s => {
+                const names = MOWER_FLEET.filter(m => selectedMowerIds.has(m.id)).map(m => m.label);
+                if (!names.length) return ['No mowers checked yet'];
+                const speed = STANDON_SQFT_PER_HOUR > 0 ? getCombinedMowerRate() / STANDON_SQFT_PER_HOUR : 0;
+                return [`🚜 ${names.join(' + ')}`, `⚡ ${speed.toFixed(2)}x a 36" stand-on`].concat(lastTotalOnsiteMins != null ? [`⏰ Est. stop: ${formatMins(lastTotalOnsiteMins)}`] : []);
+            },
+            check: s => {
+                const errors = [], notes = [];
+                if (s.mowers === 0) errors.push('Check at least one mower. The stop time and fuel cost depend on it.');
+                else if (s.mowers > s.crew) errors.push(`${s.mowers} mowers are checked but only ${s.crew} tech${s.crew !== 1 ? 's' : ''} will be on site. Each mower needs an operator, so lower the mowers or raise the crew size.`);
+                else if (s.support === 0) notes.push('No support tech: mower operators will trim after cutting, so the stop runs longer.');
+                else notes.push(`${s.support} tech${s.support !== 1 ? 's' : ''} will trim and edge while the mower${s.mowers !== 1 ? 's' : ''} cut${s.mowers === 1 ? 's' : ''}.`);
+                return { errors, warns: [], notes };
+            },
+            confirm: s => 'Yes, this is the equipment that really goes on this job'
+        },
+        {
+            id: 'job', label: 'Lawn', icon: '🌿', targets: ['mowingPanel'],
+            applies: s => s.inclMow,
+            title: 'How hard is this lawn, really?',
+            body: 'Set the service type, difficulty and frequency for what you would see standing in the yard: slopes, obstacles, soft ground, gates, overgrowth. Choose the difficulty you would bet on, not the one that makes the price look nicer.',
+            why: 'Difficulty sets the per-sq-ft rate (Standard $0.0018, Sloped $0.0023, Extreme $0.0027) and the mowing time.',
+            now: s => [selText('serviceType') || 'No service type yet', selText('difficultyLevel'), selText('frequency')].filter(Boolean),
+            check: s => {
+                const errors = [], notes = [];
+                if (!isManualTimeMode && totalArea <= 0) errors.push('No lawn measurement yet. Go back to Step 2.');
+                if (!document.getElementById('serviceType').value) errors.push('Choose a service type (Stand-On or Push).');
+                if (document.getElementById('difficultyLevel').value === 'standard') notes.push('Standard means flat and open. Any slopes, obstacles, soft ground or tight gates? Bump the difficulty up.');
+                return { errors, warns: [], notes };
+            },
+            confirm: s => 'Yes, this service and difficulty match what I would see on site'
+        }
+    ];
+
+    function guideCompute() {
+        const s = guideState();
+        const list = GUIDE_STEPS.filter(st => st.applies(s)).map(st => {
+            const chk = st.check(s);
+            return { st, chk, done: !!guideConfirmed[st.id] && chk.errors.length === 0 };
+        });
+        return { s, list, active: list.find(x => !x.done) || null };
+    }
+
+    function guideAllDone() { return !guideCompute().active; }
+
+    // Only the active step is rendered: a small tag (always visible) plus the call-out, which stays hidden
+    // until the user hovers the highlighted section, hovers/taps the tag, or focuses one of its controls.
+    function guideSlotHtml(item, idx, total, s) {
+        const st = item.st;
+        const attn = !!guideConfirmed[st.id] && item.chk.errors.length > 0;
+        const chips = st.now(s).map(t => `<span>${escHtml(t)}</span>`).join('');
+        const msgs = item.chk.errors.map(m => `<div class="guide-msg error">⛔ ${escHtml(m)}</div>`).concat(
+            item.chk.warns.map(m => `<div class="guide-msg warn">⚠️ ${escHtml(m)}</div>`),
+            item.chk.notes.map(m => `<div class="guide-msg note">ℹ️ ${escHtml(m)}</div>`)).join('');
+        const blocked = item.chk.errors.length > 0;
+        const tag = `<button type="button" class="guide-tag${attn ? ' attn' : ''}" title="Hover the highlighted section (or tap here) to review this step" onclick="guideToggle('${st.id}')">${attn ? '⚠️' : '💡'} ${st.label} · ${idx} of ${total}${attn ? ' · needs attention' : ''}</button>`;
+        const pop = `<div class="guide-pop"><div class="guide-callout active">
+            <span class="guide-badge">Step 3 · ${idx} of ${total} · ${st.label}</span>
+            <div class="guide-q">${st.icon} ${st.title}</div>
+            <div class="guide-body">${st.body}</div>
+            <div class="guide-why"><b>Why it matters:</b> ${st.why}</div>
+            <div class="guide-now">${chips}</div>
+            ${msgs}
+            <div class="guide-actions">
+                <button type="button" class="guide-confirm" ${blocked ? 'disabled' : ''} onclick="guideConfirm('${st.id}')">${blocked ? '⛔ Fix the red item above first' : '✅ ' + escHtml(st.confirm(s))}</button>
+                <button type="button" class="guide-later" onclick="guideDismiss()">✏️ Not yet, let me adjust</button>
+            </div>
+        </div></div>`;
+        return tag + pop;
+    }
+
+    function renderGuide() {
+        const prog = document.getElementById('guideProgress');
+        if (!prog) return;
+        const g = guideCompute();
+        const total = g.list.length;
+        const doneCount = g.list.filter(x => x.done).length;
+
+        prog.innerHTML = `<span class="guide-progress-title">🧭 Guided setup</span>` +
+            g.list.map(x => x.done
+                ? `<button type="button" class="guide-chip done" title="${escHtml(x.st.now(g.s).join(' · '))} (click to change)" onclick="guideReopen('${x.st.id}')">✓ ${x.st.label}</button>`
+                : `<button type="button" class="guide-chip ${x === g.active ? 'active' : ''}" onclick="guideGoTo('${x.st.id}')">${x.st.label}</button>`).join('') +
+            `<span class="guide-progress-count">${g.active ? `${doneCount} of ${total} confirmed · hover the highlighted section for the next question` : '✅ All confirmed: totals unlocked'}</span>`;
+
+        guideActiveId = g.active ? g.active.st.id : null;
+        if (guideOpenId && guideOpenId !== guideActiveId) guideOpenId = null;
+        GUIDE_STEPS.forEach(st => {
+            const slot = document.getElementById('guideSlot-' + st.id);
+            if (!slot) return;
+            const item = g.list.find(x => x.st === st);
+            if (!item || item !== g.active) { slot.className = ''; slot.innerHTML = ''; return; }
+            slot.className = 'guide-slot' + (guideOpenId === st.id ? ' open' : '');
+            slot.innerHTML = guideSlotHtml(item, g.list.indexOf(item) + 1, total, g.s);
+        });
+        if (guideOpenId) guideClamp();
+
+        document.querySelectorAll('.guide-target').forEach(el => el.classList.remove('guide-target'));
+        if (g.active) g.active.st.targets.forEach(id => { const el = document.getElementById(id); if (el && el.offsetParent !== null) el.classList.add('guide-target'); });
+
+        const btn = document.getElementById('calculateBtn');
+        if (btn) {
+            const left = total - doneCount;
+            btn.textContent = g.active ? `🔒 Get Estimate Totals (confirm ${left} more step${left !== 1 ? 's' : ''} above)` : '📊 Get Estimate Totals';
+            btn.style.opacity = g.active ? '0.6' : '';
+            btn.setAttribute('aria-disabled', g.active ? 'true' : 'false');
+        }
+    }
+
+    function guideScrollTo(el) { if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    function guideGoTo(id) { guideScrollTo(document.getElementById('guideSlot-' + id)); }
+    function guideGoToActive() {
+        const g = guideCompute();
+        guideScrollTo(g.active ? document.getElementById('guideSlot-' + g.active.st.id) : document.getElementById('calculateBtn'));
+    }
+    function guideConfirm(id) {
+        const g = guideCompute();
+        const item = g.list.find(x => x.st.id === id);
+        if (!item || item.chk.errors.length) { renderGuide(); return; }
+        guideConfirmed[id] = true;
+        guideOpenId = null;
+        renderGuide();
+        guideGoToActive();
+    }
+    function guideReopen(id) {
+        guideConfirmed[id] = false;
+        guideOpenId = null;
+        renderGuide();
+        guideGoTo(id);
+    }
+    function resetGuide() {
+        Object.keys(guideConfirmed).forEach(k => delete guideConfirmed[k]);
+        guideOpenId = null;
+        renderGuide();
+    }
+
+    // --- show/hide the call-out ---
+    // If the call-out would run off the top of the screen, nudge it down just enough to be fully readable.
+    function guideClamp() {
+        requestAnimationFrame(() => {
+            const slot = document.getElementById('guideSlot-' + guideOpenId);
+            const pop = slot && slot.querySelector('.guide-pop');
+            if (!pop) return;
+            pop.style.transform = '';
+            const top = pop.getBoundingClientRect().top;
+            if (top < 8) pop.style.transform = `translateY(${Math.ceil(8 - top)}px)`;
+        });
+    }
+    // force = the user clearly asked for it (tapped the tag, focused a control), so it overrides a dismissal.
+    function guideOpen(id, force) {
+        clearTimeout(guideCloseTimer);
+        if (id !== guideActiveId || guideOpenId === id) return;
+        if (!force && guideSuppressed === id) return;
+        guideSuppressed = null;
+        guideOpenId = id;
+        renderGuide();
+    }
+    // Mouse truly left the section + tag + call-out: close it and forget any earlier dismissal.
+    function guideScheduleClose() { clearTimeout(guideCloseTimer); guideCloseTimer = setTimeout(() => { guideSuppressed = null; guideClose(); }, 250); }
+    function guideClose() {
+        clearTimeout(guideCloseTimer);
+        if (!guideOpenId) return;
+        guideOpenId = null;
+        renderGuide();
+    }
+    // Esc / "Not yet": stay closed even though the pointer is still hovering the section, until it leaves.
+    function guideDismiss() { guideSuppressed = guideOpenId; guideClose(); }
+    function guideToggle(id) { guideOpen(id, true); }
+    function guideBindEvents() {
+        GUIDE_STEPS.forEach(st => {
+            const slot = document.getElementById('guideSlot-' + st.id);
+            if (slot) {
+                slot.addEventListener('mouseenter', () => guideOpen(st.id));
+                slot.addEventListener('mouseleave', guideScheduleClose);
+                slot.addEventListener('focusin', () => clearTimeout(guideCloseTimer));
+            }
+            (st.hover || st.targets).forEach(tid => {
+                const el = document.getElementById(tid);
+                if (!el) return;
+                el.addEventListener('mouseenter', () => guideOpen(st.id));
+                el.addEventListener('mouseleave', guideScheduleClose);
+                el.addEventListener('focusin', () => guideOpen(st.id, true));
+            });
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') guideDismiss(); });
+        document.addEventListener('click', e => {
+            if (!guideOpenId) return;
+            const st = GUIDE_STEPS.find(x => x.id === guideOpenId);
+            const slot = document.getElementById('guideSlot-' + guideOpenId);
+            // Use the event path (fixed when the click started): re-rendering can detach the clicked button before this runs.
+            const path = e.composedPath ? e.composedPath() : [];
+            const inside = (slot && path.includes(slot)) || (st && (st.hover || st.targets).some(tid => { const el = document.getElementById(tid); return el && path.includes(el); }));
+            if (!inside) guideClose();
+        });
+    }
+
+    // ===== SEASON MODE =====
+    function applySeasonMode() {
+        isOffPeak = document.getElementById('seasonToggleInput').checked;
+        const bar   = document.getElementById('seasonToggleBar');
+        const icon  = document.getElementById('seasonIcon');
+        const name  = document.getElementById('seasonName');
+        const desc  = document.getElementById('seasonDesc');
+        const labelPeak    = document.getElementById('labelPeak');
+        const labelOffpeak = document.getElementById('labelOffpeak');
+        const rateChip     = document.getElementById('seasonRateChip');
+        const minSChip     = document.getElementById('seasonMinStandonChip');
+        const minPChip     = document.getElementById('seasonMinPushChip');
+        const rateNote     = document.getElementById('activeRateNote');
+
+        if (isOffPeak) {
+            HOURLY_RATE            = OFFPEAK_HOURLY_RATE;
+            MINIMUM_CHARGE_STANDON = OFFPEAK_MIN_STANDON;
+            MINIMUM_CHARGE_PUSH    = OFFPEAK_MIN_PUSH;
+            bar.classList.remove('peak'); bar.classList.add('offpeak');
+            icon.textContent  = '❄️'; name.textContent  = 'Off-Peak Pricing'; desc.textContent  = 'Low demand · Competitive rates active';
+            labelPeak.classList.remove('active-label'); labelOffpeak.classList.add('active-label');
+            rateChip.textContent  = '$110/hr'; minSChip.textContent  = '$45'; minPChip.textContent  = '$45';
+            rateNote.textContent  = '❄️ Off-Peak: $110/hr · Stand-On min $45 · Push min $45';
+        } else {
+            HOURLY_RATE            = PEAK_HOURLY_RATE;
+            MINIMUM_CHARGE_STANDON = PEAK_MIN_STANDON;
+            MINIMUM_CHARGE_PUSH    = PEAK_MIN_PUSH;
+            bar.classList.remove('offpeak'); bar.classList.add('peak');
+            icon.textContent  = '☀️'; name.textContent  = 'Peak Season Pricing'; desc.textContent  = 'High demand · Full rates apply';
+            labelPeak.classList.add('active-label'); labelOffpeak.classList.remove('active-label');
+            rateChip.textContent  = '$158/hr'; minSChip.textContent  = '$45'; minPChip.textContent  = '$60';
+            rateNote.textContent  = '☀️ Peak: $158/hr · Stand-On min $45 · Push min $60';
+        }
+
+        recalcCrewTime();
+    }
+
+    // ===== CALCULATIONS =====
+    function calculateMowing(area, svcType, difficulty) {
+        const sqftPerHr = svcType === 'standard' ? STANDON_SQFT_PER_HOUR : PUSH_SQFT_PER_HOUR;
+        const minCharge = svcType === 'standard' ? MINIMUM_CHARGE_STANDON : MINIMUM_CHARGE_PUSH;
+        const diff = DIFFICULTY_MULTIPLIERS[difficulty];
+        let price = ((area / sqftPerHr * 60 + FIXED_TRIM_TIME) / 60) * HOURLY_RATE * diff.multiplier;
+        let finalPrice = Math.max(minCharge, price);
+        finalPrice = finalPrice < 100 ? Math.round(finalPrice / 5) * 5 : Math.round(finalPrice / 10) * 10;
+        const svcMult = svcType === 'push' ? 2.5 : 1.0;
+        const overage = Math.max(0, area - B_HRS_TRIGGER);
+        const bMins = Math.ceil((B_HRS_MIN + overage / 1000 * B_HRS_STEP_RATE) * svcMult * diff.multiplier * 60);
+        return { price: finalPrice, bMins };
+    }
+
+    function calculateMowingFromTime(timeMins, svcType, difficulty) {
+        const diff = DIFFICULTY_MULTIPLIERS[difficulty];
+        const minCharge = svcType === 'standard' ? MINIMUM_CHARGE_STANDON : MINIMUM_CHARGE_PUSH;
+        let price = (timeMins / 60) * HOURLY_RATE * diff.multiplier;
+        let finalPrice = Math.max(minCharge, price);
+        finalPrice = finalPrice < 100 ? Math.round(finalPrice / 5) * 5 : Math.round(finalPrice / 10) * 10;
+        const svcMult = svcType === 'push' ? 2.5 : 1.0;
+        const bMins = Math.ceil(timeMins * svcMult * diff.multiplier);
+        return { price: finalPrice, bMins };
+    }
+
+    // ===== CREW SIZE HELPERS =====
+    function getCrewSize() { return parseInt(document.getElementById('crewSize').value) || 1; }
+    function calcOnsiteTime(bMins, crewSize) { return Math.ceil(bMins / crewSize); }
+    // Service Autopilot takes budgeted time as decimal hours (minutes / 60), so show that next to the h/min version.
+    function toDecimalHours(mins) { return (mins / 60).toFixed(2); }
+
+    function formatMins(mins) {
+        if (mins < 60) return mins + ' min';
+        const h = Math.floor(mins / 60), m = mins % 60;
+        return m > 0 ? `${h} hr ${m} min` : `${h} hr`;
+    }
+
+    function recalcCrewTime() {
+        renderMowerFleet();
+        const svc  = document.getElementById('serviceType').value;
+        const diff = document.getElementById('difficultyLevel').value;
+        const crew = getCrewSize();
+        const preview = document.getElementById('crewTimePreview');
+        const splitHedge = document.getElementById('splitHedgeTime').checked;
+        const splitBed   = document.getElementById('splitBedTime').checked;
+        const inclBedCheck   = document.getElementById('includeBed').checked;
+        const inclHedgeCheck = document.getElementById('includeHedge').checked;
+
+        let mowBudg = 0, mowOnsite = 0;
+        if (isManualTimeMode && manualTimeMins > 0 && diff) {
+            const result = calculateMowingFromTime(manualTimeMins, svc || 'standard', diff);
+            mowBudg = result.bMins; mowOnsite = calcMowOnsite(mowBudg, svc || 'standard', diff, crew).onsite;
+        } else if (svc && diff && totalArea > 0) {
+            const result = calculateMowing(totalArea, svc, diff);
+            mowBudg = result.bMins; mowOnsite = calcMowOnsite(mowBudg, svc, diff, crew).onsite;
+        }
+
+        let bedBudg = 0, bedOnsite = 0;
+        if (inclBedCheck) { try { const bed = calculateBed(); bedBudg = Math.round((bed.total / PEAK_HOURLY_RATE) * 60); bedOnsite = splitBed ? calcOnsiteTime(bedBudg, crew) : bedBudg; } catch(e) {} }
+
+        let hedgeBudg = 0, hedgeOnsite = 0;
+        if (inclHedgeCheck) { try { const hedge = calculateHedge(); hedgeBudg = Math.round((hedge.total / PEAK_HOURLY_RATE) * 60); hedgeOnsite = splitHedge ? calcOnsiteTime(hedgeBudg, crew) : hedgeBudg; } catch(e) {} }
+
+        if (mowOnsite === 0 && bedOnsite === 0 && hedgeOnsite === 0) { preview.textContent = '— enter a lawn measurement and add services to preview'; lastTotalOnsiteMins = null; renderGuide(); return; }
+        const parallelOnsite = Math.max(mowOnsite, hedgeOnsite);
+        const totalOnsite = parallelOnsite + bedOnsite;
+        let parts = [];
+        if (mowBudg > 0)   parts.push(`Mow: ${formatMins(mowOnsite)}`);
+        if (hedgeBudg > 0) parts.push(`Hedges: ${formatMins(hedgeOnsite)}`);
+        if (bedBudg > 0)   parts.push(`Beds: ${formatMins(bedOnsite)}`);
+        preview.textContent = `Total stop: ${formatMins(totalOnsite)} (${crew}-person crew)${parts.length ? ' — ' + parts.join(' · ') : ''}`;
+        lastTotalOnsiteMins = totalOnsite;
+        renderGuide();
+    }
+
+    // ===== STATE =====
+    let isManualTimeMode = false, manualTimeMins = 0;
+    let isManualSqftMode = false;
+    let totalArea = 0, propertyAddress = '', customerName = '';
+
+    function toggleManualTime() {
+        const checked = document.getElementById('manualTimeToggle').checked;
+        document.getElementById('manualTimeSection').classList.toggle('visible', checked);
+        if (!checked) { isManualTimeMode = false; manualTimeMins = 0; updateStep3Visibility(); }
+    }
+
+    function updateManualTimeDisplay() {
+        const mins = parseInt(document.getElementById('manualTimeMins').value) || 0;
+        const preview = document.getElementById('manualTimePreview');
+        if (mins > 0) {
+            const hrs = (mins / 60).toFixed(2);
+            const basePrice = (mins / 60) * HOURLY_RATE;
+            preview.classList.remove('hidden');
+            preview.innerHTML = `${mins} min = ${hrs} hrs &nbsp;·&nbsp; Base price (standard, active rate $${HOURLY_RATE}/hr): ~$${basePrice.toFixed(2)} before difficulty`;
+        } else { preview.classList.add('hidden'); }
+    }
+
+    function applyManualTimeToStep3() {
+        const mins = parseInt(document.getElementById('manualTimeMins').value) || 0;
+        if (mins < 1) { alert('Please enter estimated mow time in minutes'); return; }
+        isManualTimeMode = true; manualTimeMins = mins;
+        document.getElementById('step3').classList.remove('hidden');
+        recalcCrewTime();
+        guideGoToActive();
+    }
+
+    function toggleManualSqft() {
+        const checked = document.getElementById('manualSqftToggle').checked;
+        document.getElementById('manualSqftSection').classList.toggle('visible', checked);
+        if (!checked) {
+            isManualSqftMode = false;
+            totalArea = 0;
+            document.getElementById('manualSqftPreview').classList.add('hidden');
+            updateStep3Visibility();
+            recalcCrewTime();
+        }
+    }
+
+    const SQFT_PER_ACRE = 43560;
+    // Acres and square feet stay in sync: typing either one fills in the other (square feet drives pricing).
+    function acresToSqft() {
+        const ac = parseFloat(document.getElementById('manualAcreInput').value);
+        document.getElementById('manualSqftInput').value = ac > 0 ? Math.round(ac * SQFT_PER_ACRE) : '';
+        updateManualSqftDisplay();
+    }
+    function sqftToAcres() {
+        const sq = parseInt(document.getElementById('manualSqftInput').value) || 0;
+        document.getElementById('manualAcreInput').value = sq > 0 ? (sq / SQFT_PER_ACRE).toFixed(3) : '';
+        updateManualSqftDisplay();
+    }
+
+    function updateManualSqftDisplay() {
+        const sqft = parseInt(document.getElementById('manualSqftInput').value) || 0;
+        const preview = document.getElementById('manualSqftPreview');
+        if (sqft > 0) {
+            const acres = (sqft / 43560).toFixed(3);
+            preview.classList.remove('hidden');
+            preview.innerHTML = `${sqft.toLocaleString()} sq ft &nbsp;·&nbsp; ${acres} acres`;
+        } else {
+            preview.classList.add('hidden');
+        }
+    }
+
+    function applyManualSqftToStep3() {
+        const sqft = parseInt(document.getElementById('manualSqftInput').value) || 0;
+        if (sqft < 1) { alert('Please enter a square footage greater than 0'); return; }
+        isManualSqftMode = true;
+        totalArea = sqft;
+        document.getElementById('step3').classList.remove('hidden');
+        recalcCrewTime();
+        guideGoToActive();
+    }
+
+    function updateStep3Visibility() {
+        if (!isManualTimeMode && !isManualSqftMode) document.getElementById('step3').classList.add('hidden');
+    }
+
+    document.getElementById('continueToStep2Btn').addEventListener('click', () => {
+        document.getElementById('step2').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+        totalArea = 0;
+        isManualTimeMode = false; manualTimeMins = 0;
+        isManualSqftMode = false;
+        document.getElementById('manualTimeToggle').checked = false;
+        document.getElementById('manualTimeSection').classList.remove('visible');
+        document.getElementById('manualTimeMins').value = '';
+        document.getElementById('manualTimePreview').classList.add('hidden');
+        document.getElementById('manualSqftToggle').checked = false;
+        document.getElementById('manualSqftSection').classList.remove('visible');
+        document.getElementById('manualSqftInput').value = '';
+        document.getElementById('manualAcreInput').value = '';
+        document.getElementById('manualSqftPreview').classList.add('hidden');
+        document.getElementById('step3').classList.add('hidden');
+        document.getElementById('resultsModal').classList.remove('active');
+        resetGuide();
+        recalcCrewTime();
+    });
+
+    function calculateBed() {
+        const st = document.getElementById('bedServiceType').value;
+        const method = document.getElementById('bedPricingMethod').value;
+        const firstCut = document.getElementById('bedFirstCut').value === 'yes';
+        const materialFee = parseFloat(document.getElementById('bedMaterialFee').value) || 0;
+        const disposalVal = document.getElementById('bedDisposal').value;
+        const rates = BED_RATES[st];
+        let measurement = 0, measureLabel = '';
+        if (method === 'sqft') { measurement = parseFloat(document.getElementById('bedSqFt').value) || 0; measureLabel = measurement + ' sq ft'; }
+        else { measurement = parseFloat(document.getElementById('bedLinearFt').value) || 0; measureLabel = measurement + ' linear ft'; }
+        const rate = method === 'sqft' ? rates.sqft : rates.linear;
+        const basePrice = measurement * rate;
+        const surcharge = firstCut ? basePrice * 0.5 : 0;
+        let disposalCost = 0, disposalLabel = 'Included / N/A';
+        if (disposalVal === 'bag') { const bags = parseInt(document.getElementById('bedBagCount').value) || 1; disposalCost = bags * 5; disposalLabel = `$${disposalCost.toFixed(2)} (${bags} bag${bags > 1 ? 's' : ''} × $5)`; }
+        else if (disposalVal === '35') { disposalCost = 35; disposalLabel = '$35.00 (haul away)'; }
+        return { serviceLabel: rates.label, measureLabel, basePrice, surcharge, firstCut, materialFee, disposalLabel, disposalCost, total: basePrice + surcharge + materialFee + disposalCost };
+    }
+
+    function calculateHedge() {
+        const cat = document.getElementById('hedgeCategory').value;
+        const rate = parseFloat(document.getElementById('hedgeRate').value);
+        const linearFt = parseFloat(document.getElementById('hedgeLinearFt').value) || 0;
+        const firstCut = document.getElementById('hedgeFirstCut').value === 'yes';
+        const depth = parseFloat(document.getElementById('hedgeDepth').value);
+        const disposalVal = document.getElementById('hedgeDisposal').value;
+        const catLabels = { small: 'Small (Under 3 ft)', medium: 'Medium (3–6 ft)', tall: 'Tall (Over 6 ft) 🪜' };
+        const depthLabel = depth === 2 ? 'Deep Wall — 2x Rate Applied' : 'Standard (1x)';
+        const basePrice = linearFt * rate * depth;
+        const surcharge = firstCut ? basePrice * 0.5 : 0;
+        const disposalCost = disposalVal === '40' ? 40 : 0;
+        const disposalLabel = disposalVal === '40' ? '$40.00 (haul to dump)' : 'Included in rate';
+        return { categoryLabel: catLabels[cat], linearFt, rate, depthLabel, basePrice, surcharge, firstCut, disposalLabel, total: basePrice + surcharge + disposalCost };
+    }
+
+    // ===== UI HELPERS =====
+    function togglePanel(type, forceState) {
+        const panel = document.getElementById(type + 'Panel');
+        const checkbox = document.getElementById('include' + type.charAt(0).toUpperCase() + type.slice(1));
+        const isActive = forceState !== undefined ? forceState : !panel.classList.contains('active');
+        panel.classList.toggle('active', isActive);
+        if (checkbox) checkbox.checked = isActive;
+        recalcCrewTime();
+    }
+    function toggleMowingSection() {
+        const checked = document.getElementById('includeMowing').checked;
+        const panel = document.getElementById('mowingPanel');
+        panel.style.display = checked ? 'block' : 'none';
+        panel.classList.toggle('active', checked);
+        recalcCrewTime();
+    }
+    function toggleBedPricingMethod() {
+        const m = document.getElementById('bedPricingMethod').value;
+        document.getElementById('bedSqftGroup').style.display = m === 'sqft' ? 'block' : 'none';
+        document.getElementById('bedLinearGroup').style.display = m === 'linear' ? 'block' : 'none';
+    }
+    function toggleBagCount() {
+        document.getElementById('bedBagGroup').style.display = document.getElementById('bedDisposal').value === 'bag' ? 'block' : 'none';
+    }
+    function updateBedRate() {
+        const st = document.getElementById('bedServiceType').value;
+        const r = BED_RATES[st];
+        document.getElementById('bedRateText').textContent = `${r.label} — $${r.sqft}/sqft or $${r.linear}/linear ft`;
+    }
+    function updateHedgeRate() {
+        const cat = document.getElementById('hedgeCategory').value;
+        document.getElementById('hedgeRate').innerHTML = HEDGE_RATE_OPTIONS[cat].map(o => `<option value="${o.v}">${o.l}</option>`).join('');
+    }
+
+    // ===== CALCULATE BUTTON =====
+    document.getElementById('calculateBtn').addEventListener('click', () => {
+        if (!guideAllDone()) { guideGoToActive(); return; }
+        const firstName = document.getElementById('customerFirstName').value.trim();
+        const lastName  = document.getElementById('customerLastName').value.trim();
+        const inclMow   = document.getElementById('includeMowing').checked;
+        const inclBed   = document.getElementById('includeBed').checked;
+        const inclHedge = document.getElementById('includeHedge').checked;
+        if (!inclMow && !inclBed && !inclHedge) { alert('Please select at least one service'); return; }
+        if (inclBed) {
+            const bedMeas = document.getElementById('bedPricingMethod').value === 'sqft' ? numVal('bedSqFt') : numVal('bedLinearFt');
+            if (bedMeas <= 0) { alert('Please enter the bed measurement, or uncheck Bed Maintenance'); return; }
+        }
+        if (inclHedge && numVal('hedgeLinearFt') <= 0) { alert('Please enter the hedge linear feet, or uncheck Hedges'); return; }
+        if (inclMow) {
+            const svc = document.getElementById('serviceType').value;
+            if (!svc) { alert('Please select a mowing service type'); return; }
+            if (!isManualTimeMode && totalArea === 0) { alert('Please enter a known square footage or use "Can\'t Measure" to enter time manually'); return; }
+            if (isManualTimeMode && manualTimeMins < 1) { alert('Please enter estimated mow time in minutes'); return; }
+        }
+
+        customerName = `${firstName} ${lastName}`.trim();
+        document.getElementById('resultCustomerName').textContent = customerName || 'Not entered';
+        document.getElementById('resultAddress').textContent = propertyAddress || 'Not entered';
+
+        const badge = document.getElementById('seasonResultBadge');
+        if (isOffPeak) { badge.className = 'season-result-badge offpeak'; badge.textContent = '❄️ Off-Peak Pricing ($110/hr)'; }
+        else { badge.className = 'season-result-badge peak'; badge.textContent = '☀️ Peak Pricing ($158/hr)'; }
+
+        let grandTotal = 0;
+        const crew = getCrewSize();
+        const crewLabel = crew === 1 ? '1 Person (Solo)' : `${crew}-Person Crew`;
+        const pricingModeLabel = isOffPeak ? `❄️ Off-Peak ($${HOURLY_RATE}/hr)` : `☀️ Peak ($${HOURLY_RATE}/hr)`;
+
+        // Mowing
+        if (inclMow) {
+            const svc  = document.getElementById('serviceType').value;
+            const diff = document.getElementById('difficultyLevel').value;
+            const freq = document.getElementById('frequency').value;
+            let mow, areaLabel;
+            if (isManualTimeMode) {
+                mow = calculateMowingFromTime(manualTimeMins, svc, diff);
+                const reasonEl = document.getElementById('manualTimeReason');
+                areaLabel = `Est. (manual) — ${reasonEl.options[reasonEl.selectedIndex].text}`;
+            } else {
+                mow = calculateMowing(totalArea, svc, diff);
+                areaLabel = totalArea.toLocaleString() + ' sq ft (' + (totalArea / SQFT_PER_ACRE).toFixed(2) + ' acres, entered)';
+            }
+            const mowSplit = calcMowOnsite(mow.bMins, svc, diff, crew);
+            const onsiteMins = mowSplit.onsite;
+            const svcNames  = {standard:'Stand-On Mowing', push:'Push Mowing - Bagged'};
+            const diffNames = {standard:'Standard (Flat)', sloped:'Sloped/Hilly', extreme:'Extreme/Obstacles'};
+            const freqNames = {onetime:'One-time', weekly:'Weekly', biweekly:'Bi-weekly', monthly:'Monthly'};
+            const mowersRunning = selectedMowerIds.size;
+            const techsSupport  = Math.max(0, crew - mowersRunning);
+            document.getElementById('resMowArea').textContent      = areaLabel;
+            document.getElementById('resMowService').textContent   = svcNames[svc];
+            document.getElementById('resMowDifficulty').textContent= diffNames[diff];
+            document.getElementById('resMowFrequency').textContent = freqNames[freq];
+            document.getElementById('resMowBHrs').textContent      = formatMins(mow.bMins);
+            document.getElementById('resMowCrew').textContent      = `${crewLabel} — ${getMowersRunningLabel()}${techsSupport > 0 ? ` (+${techsSupport} trimming/support)` : ''}`;
+            document.getElementById('resMowOnsite').textContent    = formatMins(onsiteMins);
+            document.getElementById('resMowSplit').textContent     = mowSplit.mode === 'solo'
+                ? 'Check mowers to split'
+                : `${formatMins(mowSplit.cut)} cut + ${formatMins(mowSplit.trim)} trim` + (mowSplit.mode === 'parallel'
+                    ? ` → ${formatMins(mowSplit.cutOnsite)} cut ‖ ${formatMins(mowSplit.trimOnsite)} trim (${mowSplit.support} support, in parallel)`
+                    : ` → ${formatMins(mowSplit.cutOnsite)} cut, then ${formatMins(mowSplit.trimOnsite)} trim (no support tech)`);
+            document.getElementById('resMowPricingMode').textContent = pricingModeLabel;
+            document.getElementById('resMowPrice').textContent     = '$' + mow.price.toFixed(2);
+            document.getElementById('mowingResults').style.display = 'block';
+            grandTotal += mow.price;
+            document.getElementById('resBudgetedTime').textContent   = formatMins(mow.bMins);
+            document.getElementById('resMowOnsiteTime').textContent  = formatMins(onsiteMins);
+            document.getElementById('tbbMowRow').style.display       = 'flex';
+            document.getElementById('tbbMowOnsiteRow').style.display = onsiteMins !== mow.bMins ? 'flex' : 'none';
+            document.getElementById('timeBreakdownBox').style.display= 'block';
+            document.getElementById('manualTimeNotice').style.display= isManualTimeMode ? 'block' : 'none';
+        } else {
+            document.getElementById('mowingResults').style.display   = 'none';
+            document.getElementById('tbbMowRow').style.display       = 'none';
+            document.getElementById('tbbMowOnsiteRow').style.display = 'none';
+        }
+
+        // Bed
+        let bedBudgMins = 0;
+        if (inclBed) {
+            const bed = calculateBed();
+            bedBudgMins = Math.round((bed.total / PEAK_HOURLY_RATE) * 60);
+            const splitBed = document.getElementById('splitBedTime').checked;
+            const bedOnsiteMins = splitBed ? calcOnsiteTime(bedBudgMins, crew) : bedBudgMins;
+            document.getElementById('resBedService').textContent  = bed.serviceLabel;
+            document.getElementById('resBedArea').textContent     = bed.measureLabel;
+            document.getElementById('resBedBase').textContent     = '$' + bed.basePrice.toFixed(2);
+            if (bed.firstCut) { document.getElementById('resBedFirstCutRow').style.display = 'flex'; document.getElementById('resBedFirstCut').textContent = '+$' + bed.surcharge.toFixed(2); }
+            else { document.getElementById('resBedFirstCutRow').style.display = 'none'; }
+            document.getElementById('resBedMaterial').textContent = bed.materialFee > 0 ? '+$' + bed.materialFee.toFixed(2) : '$0.00';
+            document.getElementById('resBedDisposal').textContent = bed.disposalLabel;
+            document.getElementById('resBedTotal').textContent    = '$' + bed.total.toFixed(2);
+            document.getElementById('resBedTime').textContent     = formatMins(bedBudgMins) + (splitBed && crew > 1 ? ` → ${formatMins(bedOnsiteMins)} w/ crew` : ' (solo)');
+            document.getElementById('bedResults').style.display   = 'block';
+            grandTotal += bed.total;
+            document.getElementById('resBedBudgTime').textContent    = formatMins(bedBudgMins);
+            document.getElementById('resBedOnsiteTime').textContent  = formatMins(bedOnsiteMins);
+            document.getElementById('tbbBedOnsiteLabel').textContent = splitBed && crew > 1 ? '↳ on-site w/ crew (split)' : '↳ on-site (solo — beds)';
+            document.getElementById('tbbBedRow').style.display       = 'flex';
+            document.getElementById('tbbBedOnsiteRow').style.display = 'flex';
+        } else {
+            document.getElementById('bedResults').style.display   = 'none';
+            document.getElementById('tbbBedRow').style.display    = 'none';
+            document.getElementById('tbbBedOnsiteRow').style.display = 'none';
+        }
+
+        // Hedge
+        let hedgeBudgMins = 0;
+        if (inclHedge) {
+            const hedge = calculateHedge();
+            hedgeBudgMins = Math.round((hedge.total / PEAK_HOURLY_RATE) * 60);
+            const splitHedge = document.getElementById('splitHedgeTime').checked;
+            const hedgeOnsiteMins = splitHedge ? calcOnsiteTime(hedgeBudgMins, crew) : hedgeBudgMins;
+            document.getElementById('resHedgeCategory').textContent = hedge.categoryLabel;
+            document.getElementById('resHedgeFt').textContent       = hedge.linearFt + ' linear ft';
+            document.getElementById('resHedgeRate').textContent     = '$' + hedge.rate.toFixed(2) + '/ft';
+            document.getElementById('resHedgeDepth').textContent    = hedge.depthLabel;
+            document.getElementById('resHedgeBase').textContent     = '$' + hedge.basePrice.toFixed(2);
+            if (hedge.firstCut) { document.getElementById('resHedgeFirstCutRow').style.display = 'flex'; document.getElementById('resHedgeFirstCut').textContent = '+$' + hedge.surcharge.toFixed(2); }
+            else { document.getElementById('resHedgeFirstCutRow').style.display = 'none'; }
+            document.getElementById('resHedgeDisposal').textContent = hedge.disposalLabel;
+            document.getElementById('resHedgeTotal').textContent    = '$' + hedge.total.toFixed(2);
+            document.getElementById('resHedgeTime').textContent     = formatMins(hedgeBudgMins) + (splitHedge && crew > 1 ? ` → ${formatMins(hedgeOnsiteMins)} w/ crew` : ' (solo)');
+            document.getElementById('hedgeResults').style.display   = 'block';
+            grandTotal += hedge.total;
+            document.getElementById('resHedgeBudgTime').textContent   = formatMins(hedgeBudgMins);
+            document.getElementById('resHedgeOnsiteTime').textContent = formatMins(hedgeOnsiteMins);
+            document.getElementById('tbbHedgeRow').style.display      = 'flex';
+            document.getElementById('tbbHedgeOnsiteRow').style.display= crew > 1 ? 'flex' : 'none';
+        } else {
+            document.getElementById('hedgeResults').style.display    = 'none';
+            document.getElementById('tbbHedgeRow').style.display     = 'none';
+            document.getElementById('tbbHedgeOnsiteRow').style.display = 'none';
+        }
+
+        // Total on-site
+        const mowBMinsForTotal = inclMow ? (isManualTimeMode
+            ? Math.ceil(manualTimeMins * DIFFICULTY_MULTIPLIERS[document.getElementById('difficultyLevel').value].multiplier * (document.getElementById('serviceType').value === 'push' ? 2.5 : 1.0))
+            : calculateMowing(totalArea, document.getElementById('serviceType').value, document.getElementById('difficultyLevel').value).bMins) : 0;
+        const mowOnsite   = inclMow ? calcMowOnsite(mowBMinsForTotal, document.getElementById('serviceType').value, document.getElementById('difficultyLevel').value, crew).onsite : 0;
+        const splitHedgeF = document.getElementById('splitHedgeTime').checked;
+        const splitBedF   = document.getElementById('splitBedTime').checked;
+        const hedgeOnsite = inclHedge ? (splitHedgeF ? calcOnsiteTime(hedgeBudgMins, crew) : hedgeBudgMins) : 0;
+        const bedOnsite   = inclBed   ? (splitBedF   ? calcOnsiteTime(bedBudgMins, crew)   : bedBudgMins)   : 0;
+        const totalOnsiteMins = Math.max(mowOnsite, hedgeOnsite) + bedOnsite;
+
+        const mowersRunningTotal = selectedMowerIds.size;
+        const techsSupportTotal  = Math.max(0, crew - mowersRunningTotal);
+        document.getElementById('resCrewSize').textContent  = `${crewLabel}${inclMow ? ` (🚜 ${mowersRunningTotal} mowing${techsSupportTotal > 0 ? `, ✂️ ${techsSupportTotal} support` : ''})` : ''}`;
+        document.getElementById('resOnsiteTime').textContent= formatMins(totalOnsiteMins);
+        document.getElementById('resOnsiteDecimal').textContent = toDecimalHours(totalOnsiteMins) + ' hrs';
+        document.getElementById('resOnsiteDecimalNote').textContent = `${totalOnsiteMins} min ÷ 60 = ${toDecimalHours(totalOnsiteMins)} hrs`;
+        document.getElementById('timeBreakdownBox').style.display = 'block';
+        document.getElementById('resGrandTotal').textContent = '$' + grandTotal.toFixed(2);
+
+        // ===== INTERNAL MARGIN ESTIMATE =====
+        const jobCost = estimateJobCost(totalOnsiteMins, crew);
+        const margin  = grandTotal - jobCost.totalCost;
+        const marginPct = grandTotal > 0 ? (margin / grandTotal * 100) : 0;
+        document.getElementById('resLaborCost').textContent = '$' + jobCost.laborCost.toFixed(2);
+        document.getElementById('resFuelCost').textContent  = '$' + jobCost.fuelCost.toFixed(2);
+        document.getElementById('resTotalCost').textContent = '$' + jobCost.totalCost.toFixed(2);
+        const marginEl = document.getElementById('resMargin');
+        marginEl.textContent = '$' + margin.toFixed(2) + ' (' + marginPct.toFixed(0) + '%)';
+        marginEl.style.color = margin >= 0 ? '#16a34a' : '#dc2626';
+
+        // ===== PREFILL EMAIL SNIPPET GENERATOR =====
+        populateSnippetFields(grandTotal);
+
+        document.getElementById('resultsModal').classList.add('active');
+    });
+
+    // ===== PDF (Staff) =====
+    document.getElementById('pdfBtn').addEventListener('click', () => {
+        const dateStr    = new Date().toLocaleDateString('en-US', {year:'numeric',month:'long',day:'numeric'});
+        const grandTotal = document.getElementById('resGrandTotal').textContent;
+        const inclMow    = document.getElementById('mowingResults').style.display !== 'none';
+        const inclBed    = document.getElementById('bedResults').style.display !== 'none';
+        const inclHedge  = document.getElementById('hedgeResults').style.display !== 'none';
+        const pricingMode = isOffPeak ? `❄️ Off-Peak Pricing — $${HOURLY_RATE}/hr` : `☀️ Peak Pricing — $${HOURLY_RATE}/hr`;
+
+        let mowSec = '', bedSec = '', hedgeSec = '';
+        if (inclMow) {
+            mowSec = `<div class="pdf-section"><div class="pdf-section-title">🌿 Lawn Mowing</div><div class="pdf-info-grid">
+                <div class="pdf-info-item"><div class="pdf-info-label">Lawn Area</div><div class="pdf-info-value">${document.getElementById('resMowArea').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Service Type</div><div class="pdf-info-value">${document.getElementById('resMowService').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Difficulty</div><div class="pdf-info-value">${document.getElementById('resMowDifficulty').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Frequency</div><div class="pdf-info-value">${document.getElementById('resMowFrequency').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Solo Time Estimate</div><div class="pdf-info-value">${document.getElementById('resMowBHrs').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Crew Size</div><div class="pdf-info-value">${document.getElementById('resMowCrew').textContent}</div></div>
+                <div class="pdf-info-item onsite-highlight"><div class="pdf-info-label">⏰ On-Site Time</div><div class="pdf-info-value">${document.getElementById('resMowOnsite').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Pricing Mode</div><div class="pdf-info-value">${document.getElementById('resMowPricingMode').textContent}</div></div>
+                <div class="pdf-info-item highlight"><div class="pdf-info-label">Mowing Price</div><div class="pdf-info-value">${document.getElementById('resMowPrice').textContent}</div></div>
+            </div></div>`;
+        }
+        if (inclBed) {
+            const fcHtml = document.getElementById('resBedFirstCutRow').style.display !== 'none'
+                ? `<div class="pdf-info-item surcharge"><div class="pdf-info-label">First-Cut Surcharge (+50%)</div><div class="pdf-info-value">${document.getElementById('resBedFirstCut').textContent}</div></div>` : '';
+            bedSec = `<div class="pdf-section"><div class="pdf-section-title">🌺 Bed Maintenance</div><div class="pdf-info-grid">
+                <div class="pdf-info-item"><div class="pdf-info-label">Service Type</div><div class="pdf-info-value">${document.getElementById('resBedService').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Area / Measurement</div><div class="pdf-info-value">${document.getElementById('resBedArea').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Base Price</div><div class="pdf-info-value">${document.getElementById('resBedBase').textContent}</div></div>
+                ${fcHtml}
+                <div class="pdf-info-item"><div class="pdf-info-label">RM18 Material Fee</div><div class="pdf-info-value">${document.getElementById('resBedMaterial').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Debris Disposal</div><div class="pdf-info-value">${document.getElementById('resBedDisposal').textContent}</div></div>
+                <div class="pdf-info-item onsite-highlight"><div class="pdf-info-label">⏰ Est. Bed Time</div><div class="pdf-info-value">${document.getElementById('resBedTime').textContent}</div></div>
+                <div class="pdf-info-item highlight"><div class="pdf-info-label">Bed Total</div><div class="pdf-info-value">${document.getElementById('resBedTotal').textContent}</div></div>
+            </div></div>`;
+        }
+        if (inclHedge) {
+            const fcHtml = document.getElementById('resHedgeFirstCutRow').style.display !== 'none'
+                ? `<div class="pdf-info-item surcharge"><div class="pdf-info-label">First-Cut Surcharge (+50%)</div><div class="pdf-info-value">${document.getElementById('resHedgeFirstCut').textContent}</div></div>` : '';
+            hedgeSec = `<div class="pdf-section"><div class="pdf-section-title">✂️ Hedge / Shrub Trimming</div><div class="pdf-info-grid">
+                <div class="pdf-info-item"><div class="pdf-info-label">Category</div><div class="pdf-info-value">${document.getElementById('resHedgeCategory').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Linear Feet</div><div class="pdf-info-value">${document.getElementById('resHedgeFt').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Rate</div><div class="pdf-info-value">${document.getElementById('resHedgeRate').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Depth Factor</div><div class="pdf-info-value">${document.getElementById('resHedgeDepth').textContent}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Base Price</div><div class="pdf-info-value">${document.getElementById('resHedgeBase').textContent}</div></div>
+                ${fcHtml}
+                <div class="pdf-info-item"><div class="pdf-info-label">Disposal</div><div class="pdf-info-value">${document.getElementById('resHedgeDisposal').textContent}</div></div>
+                <div class="pdf-info-item onsite-highlight"><div class="pdf-info-label">⏰ Est. Hedge Time</div><div class="pdf-info-value">${document.getElementById('resHedgeTime').textContent}</div></div>
+                <div class="pdf-info-item highlight"><div class="pdf-info-label">Hedge Total</div><div class="pdf-info-value">${document.getElementById('resHedgeTotal').textContent}</div></div>
+            </div></div>`;
+        }
+
+        const totalStopTimeSec = `<div style="background:#eef2ff;border:2px solid #818cf8;border-radius:12px;padding:16px 20px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;">
+            <div><div style="font-size:11px;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:0.5px;">⏱️ Budgeted Time for Service Autopilot (${document.getElementById('resCrewSize').textContent})</div><div style="font-size:11px;color:#818cf8;margin-top:3px;">Total on-site time: enter this as the budgeted time in Service Autopilot · Mow/hedge run in parallel · Beds sequential</div></div>
+            <div style="text-align:right;"><div style="font-size:24px;font-weight:800;color:#3730a3;">${document.getElementById('resOnsiteDecimal').textContent}</div><div style="font-size:12px;font-weight:700;color:#6366f1;">${document.getElementById('resOnsiteTime').textContent} · Service Autopilot decimal hours</div></div>
+        </div>`;
+
+        const pricingBannerColor = isOffPeak ? '#1d4ed8' : '#b45309';
+        const pricingBannerBg    = isOffPeak ? '#dbeafe' : '#fef3c7';
+
+        const pw = window.open('','_blank','width=900,height=800');
+        pw.document.write(`<!DOCTYPE html><html><head><title>Estimate - ${customerName}</title>
+        <style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:Arial,sans-serif;padding:20px;background:white;}
+        .pdf-page{background:white;padding:40px;max-width:800px;margin:0 auto;}
+        .pdf-header{text-align:center;margin-bottom:30px;border-bottom:3px solid #21A348;padding-bottom:20px;}
+        .pdf-logo{max-width:200px;margin:0 auto 15px;display:block;}
+        .pdf-title{font-size:28px;font-weight:700;color:#21A348;margin-bottom:10px;}
+        .pdf-subtitle{font-size:14px;color:#6b7280;}
+        .pricing-banner{background:${pricingBannerBg};border:1.5px solid ${pricingBannerColor};border-radius:8px;padding:8px 14px;margin-bottom:20px;font-size:13px;font-weight:700;color:${pricingBannerColor};text-align:center;}
+        .pdf-section{margin-bottom:25px;page-break-inside:avoid;}
+        .pdf-section-title{font-size:17px;font-weight:700;color:#374151;margin-bottom:12px;border-left:4px solid #21A348;padding-left:12px;}
+        .pdf-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+        .pdf-info-item{background:#f9fafb;padding:12px;border-radius:8px;border:1px solid #e5e7eb;}
+        .pdf-info-label{font-size:12px;color:#6b7280;margin-bottom:4px;}
+        .pdf-info-value{font-size:15px;font-weight:600;color:#374151;}
+        .highlight{background:#dcfce7!important;}.highlight .pdf-info-value{color:#16a34a;font-size:18px;}
+        .onsite-highlight{background:#eef2ff!important;border:1px solid #818cf8!important;}.onsite-highlight .pdf-info-value{color:#3730a3;font-size:18px;}
+        .surcharge{background:#fef3c7!important;}.surcharge .pdf-info-value{color:#d97706;}
+        .grand-box{background:linear-gradient(135deg,#166534,#15803d);color:white;border-radius:12px;padding:18px 20px;margin:20px 0;display:flex;justify-content:space-between;align-items:center;}
+        .grand-label{font-weight:600;font-size:14px;opacity:0.85;text-transform:uppercase;letter-spacing:1px;}
+        .grand-amount{font-weight:800;font-size:28px;}
+        .pdf-footer{margin-top:30px;padding-top:20px;border-top:2px solid #e5e7eb;text-align:center;font-size:12px;color:#6b7280;}
+        .pdf-footer p{margin:5px 0;}
+        @media print{body{padding:0;}.pdf-page{padding:20px;}}@page{margin:0.5in;}
+        </style></head><body><div class="pdf-page">
+        <div class="pdf-header">
+            <img src="https://04bab2c6a63da3ec5306-1c92bab3ac761f2036299816f4cab718.ssl.cf1.rackcdn.com//eaf97ab3-bb79-4ee9-8077-7feb7fb9e12c.png" alt="WS Lawn Care" class="pdf-logo" onerror="this.style.display='none'">
+            <div class="pdf-title">Property Estimate Report</div>
+            <div class="pdf-subtitle">Generated: ${dateStr}</div>
+        </div>
+        <div class="pricing-banner">${pricingMode}</div>
+        <div class="pdf-section"><div class="pdf-section-title">Customer Information</div>
+        <div class="pdf-info-grid">
+            <div class="pdf-info-item"><div class="pdf-info-label">Customer Name</div><div class="pdf-info-value">${customerName || 'Not entered'}</div></div>
+            <div class="pdf-info-item"><div class="pdf-info-label">Property Address</div><div class="pdf-info-value">${propertyAddress || 'Not entered'}</div></div>
+        </div></div>
+        ${mowSec}${bedSec}${hedgeSec}
+        ${totalStopTimeSec}
+        <div class="grand-box"><div class="grand-label">Total Estimate</div><div class="grand-amount">${grandTotal}</div></div>
+        <div class="pdf-footer">
+            <p><strong>WS Lawn Care Services, LLC</strong></p>
+            <p>This is an estimate. Final pricing subject to site inspection and customer approval.</p>
+            <p>All services include: Mowing, Weed Trimming, Edging, and Blowing</p>
+        </div></div>
+        <script type="text/javascript">window.onload=function(){setTimeout(function(){window.print();},250);};<\/script>
+        </body></html>`);
+        pw.document.close();
+    });
+
+    // ===== CUSTOMER PDF =====
+    document.getElementById('pdfCustomerBtn').addEventListener('click', () => {
+        const dateStr    = new Date().toLocaleDateString('en-US', {year:'numeric',month:'long',day:'numeric'});
+        const grandTotal = document.getElementById('resGrandTotal').textContent;
+        const inclMow    = document.getElementById('mowingResults').style.display !== 'none';
+        const inclBed    = document.getElementById('bedResults').style.display !== 'none';
+        const inclHedge  = document.getElementById('hedgeResults').style.display !== 'none';
+        const svcTypeRaw = document.getElementById('resMowService').textContent;
+        const freqRaw    = document.getElementById('resMowFrequency').textContent;
+
+        let mowSec = '', bedSec = '', hedgeSec = '';
+        if (inclMow) {
+            mowSec = `<div class="pdf-section"><div class="pdf-section-title">🌿 Lawn Mowing</div><div class="pdf-info-grid">
+                <div class="pdf-info-item"><div class="pdf-info-label">Service</div><div class="pdf-info-value">${svcTypeRaw}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Frequency</div><div class="pdf-info-value">${freqRaw}</div></div>
+                <div class="pdf-info-item highlight full-width"><div class="pdf-info-label">Price</div><div class="pdf-info-value">${document.getElementById('resMowPrice').textContent}</div></div>
+            </div><div class="service-includes">✅ Includes: Mowing, Weed Trimming, Edging &amp; Blowing</div></div>`;
+        }
+        if (inclBed) {
+            const bedSvcRaw = document.getElementById('resBedService').textContent;
+            const bedSvcFriendly = bedSvcRaw.includes('Hybrid') ? 'Hand Weed Removal + Herbicide Treatment' : bedSvcRaw.includes('Pull') ? 'Hand Weed Removal' : 'Herbicide Spray Treatment';
+            const hasDisposal = document.getElementById('resBedDisposal').textContent !== 'Included / N/A' && document.getElementById('resBedDisposal').textContent !== '$0.00';
+            const disposalRow = hasDisposal ? `<div class="pdf-info-item"><div class="pdf-info-label">Debris Removal</div><div class="pdf-info-value">${document.getElementById('resBedDisposal').textContent}</div></div>` : '';
+            bedSec = `<div class="pdf-section"><div class="pdf-section-title">🌺 Bed Maintenance</div><div class="pdf-info-grid">
+                <div class="pdf-info-item"><div class="pdf-info-label">Service</div><div class="pdf-info-value">${bedSvcFriendly}</div></div>
+                ${disposalRow}
+                <div class="pdf-info-item highlight full-width"><div class="pdf-info-label">Price</div><div class="pdf-info-value">${document.getElementById('resBedTotal').textContent}</div></div>
+            </div></div>`;
+        }
+        if (inclHedge) {
+            const hedgeCat  = document.getElementById('resHedgeCategory').textContent;
+            const hedgeFt   = document.getElementById('resHedgeFt').textContent;
+            const hedgeDisp = document.getElementById('resHedgeDisposal').textContent;
+            const hedgeDispRow = hedgeDisp !== 'Included in rate' ? `<div class="pdf-info-item"><div class="pdf-info-label">Clipping Disposal</div><div class="pdf-info-value">${hedgeDisp}</div></div>` : '';
+            hedgeSec = `<div class="pdf-section"><div class="pdf-section-title">✂️ Hedge &amp; Shrub Trimming</div><div class="pdf-info-grid">
+                <div class="pdf-info-item"><div class="pdf-info-label">Height Category</div><div class="pdf-info-value">${hedgeCat}</div></div>
+                <div class="pdf-info-item"><div class="pdf-info-label">Linear Footage</div><div class="pdf-info-value">${hedgeFt}</div></div>
+                ${hedgeDispRow}
+                <div class="pdf-info-item highlight full-width"><div class="pdf-info-label">Price</div><div class="pdf-info-value">${document.getElementById('resHedgeTotal').textContent}</div></div>
+            </div></div>`;
+        }
+
+        const pw = window.open('','_blank','width=900,height=800');
+        pw.document.write(`<!DOCTYPE html><html><head><title>Service Estimate — ${customerName}</title>
+        <style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:'Helvetica Neue',Arial,sans-serif;background:white;color:#1f2937;}
+        .pdf-page{max-width:760px;margin:0 auto;padding:48px 40px;}
+        .pdf-header{text-align:center;margin-bottom:36px;padding-bottom:24px;border-bottom:3px solid #21A348;}
+        .pdf-logo{max-width:180px;margin:0 auto 14px;display:block;}
+        .pdf-title{font-size:26px;font-weight:800;color:#21A348;margin-bottom:6px;letter-spacing:-0.5px;}
+        .pdf-subtitle{font-size:13px;color:#9ca3af;}
+        .customer-bar{background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:12px;padding:16px 20px;margin-bottom:28px;display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+        .customer-bar-label{font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;}
+        .customer-bar-value{font-size:15px;font-weight:700;color:#111827;}
+        .pdf-section{margin-bottom:22px;page-break-inside:avoid;}
+        .pdf-section-title{font-size:16px;font-weight:800;color:#111827;margin-bottom:12px;padding-left:12px;border-left:4px solid #21A348;}
+        .pdf-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+        .pdf-info-item{background:#f9fafb;padding:12px 14px;border-radius:10px;border:1px solid #e5e7eb;}
+        .pdf-info-item.full-width{grid-column:1/-1;}
+        .pdf-info-label{font-size:11px;color:#9ca3af;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px;}
+        .pdf-info-value{font-size:15px;font-weight:700;color:#1f2937;}
+        .highlight{background:#f0fdf4!important;border:1.5px solid #86efac!important;}.highlight .pdf-info-value{color:#16a34a;font-size:20px;}
+        .service-includes{margin-top:10px;font-size:12px;color:#6b7280;background:#f9fafb;border-radius:8px;padding:8px 12px;border:1px solid #e5e7eb;}
+        .grand-box{background:linear-gradient(135deg,#14532d,#166534,#15803d);color:white;border-radius:14px;padding:22px 26px;margin:24px 0;display:flex;justify-content:space-between;align-items:center;box-shadow:0 4px 20px rgba(22,101,52,0.25);}
+        .grand-label{font-weight:700;font-size:13px;opacity:0.85;text-transform:uppercase;letter-spacing:1.5px;}
+        .grand-date{font-size:11px;opacity:0.6;margin-top:4px;}
+        .grand-amount{font-weight:900;font-size:34px;letter-spacing:-1px;}
+        .validity-note{background:#fffbeb;border:1.5px solid #fde68a;border-radius:10px;padding:12px 16px;font-size:12px;color:#92400e;margin-bottom:20px;line-height:1.6;}
+        .pdf-footer{margin-top:32px;padding-top:20px;border-top:2px solid #f3f4f6;text-align:center;font-size:11.5px;color:#9ca3af;line-height:1.8;}
+        .pdf-footer strong{color:#6b7280;}
+        @media print{body{padding:0;}.pdf-page{padding:24px;}}@page{margin:0.5in;}
+        </style></head><body><div class="pdf-page">
+        <div class="pdf-header">
+            <img src="https://04bab2c6a63da3ec5306-1c92bab3ac761f2036299816f4cab718.ssl.cf1.rackcdn.com//eaf97ab3-bb79-4ee9-8077-7feb7fb9e12c.png" alt="WS Lawn Care" class="pdf-logo" onerror="this.style.display='none'">
+            <div class="pdf-title">Service Estimate</div>
+            <div class="pdf-subtitle">Prepared for you on ${dateStr}</div>
+        </div>
+        <div class="customer-bar">
+            <div><div class="customer-bar-label">Prepared For</div><div class="customer-bar-value">${customerName || 'Valued Customer'}</div></div>
+            <div><div class="customer-bar-label">Property Address</div><div class="customer-bar-value">${propertyAddress || 'On file'}</div></div>
+        </div>
+        ${mowSec}${bedSec}${hedgeSec}
+        <div class="validity-note">📋 <strong>About this estimate:</strong> Prices are based on a property assessment and are valid for 30 days. Final pricing may be adjusted following an on-site visit if conditions differ significantly from the assessment. No work will begin without your approval.</div>
+        <div class="grand-box">
+            <div><div class="grand-label">Total Estimate</div><div class="grand-date">Valid through ${new Date(Date.now() + 30*24*60*60*1000).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}</div></div>
+            <div class="grand-amount">${grandTotal}</div>
+        </div>
+        <div class="pdf-footer">
+            <p><strong>WS Lawn Care Services, LLC</strong></p>
+            <p>Questions? Contact us to schedule or discuss your service options.</p>
+            <p style="margin-top:8px;font-size:10.5px;">This document is a service estimate and does not constitute a contract. Actual pricing subject to on-site confirmation.</p>
+        </div>
+        </div>
+        <script type="text/javascript">window.onload=function(){setTimeout(function(){window.print();},250);};<\/script>
+        </body></html>`);
+        pw.document.close();
+    });
+
+    document.getElementById('closeModal').addEventListener('click', () => document.getElementById('resultsModal').classList.remove('active'));
+    document.getElementById('resultsModal').addEventListener('click', (e) => { if (e.target.id === 'resultsModal') document.getElementById('resultsModal').classList.remove('active'); });
+
+    window.addEventListener('load', () => {
+        toggleMowingSection();
+        syncServiceTypeToMowers();
+        renderMowerFleet();
+        guideBindEvents();
+        renderGuide();
+        ['step2', 'step3'].forEach(id => ['input', 'change'].forEach(evt => document.getElementById(id).addEventListener(evt, renderGuide)));
+    });
+</script>
+</body>
+</html>

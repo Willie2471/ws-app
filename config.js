@@ -18,7 +18,7 @@ export const USERNAME_EMAILS = {
 // ASSUMED: the github.io addresses below follow the repo names; correct any that differ.
 export const TOOLS = [
   { id: "estimator",   name: "Landscape Estimator", icon: "🌿", url: "https://willie2471.github.io/estimator/", native: "tools/estimator.html", adminOnly: false },
-  { id: "mowing",      name: "Mowing Estimator",    icon: "🚜", url: "https://willie2471.github.io/Staff-Frontend-Mowing-Estimator/", native: null, adminOnly: false },
+  { id: "mowing",      name: "Mowing Estimator",    icon: "🚜", url: "https://willie2471.github.io/Staff-Frontend-Mowing-Estimator/", native: "tools/mowing.html", adminOnly: false },
   { id: "staff-hub",   name: "Staff Hub",           icon: "💬", url: "https://willie2471.github.io/ws-staff-hub/", native: "tools/staff-hub.html", adminOnly: false },
   { id: "maintenance", name: "WS Maintenance",      icon: "🔧", url: "https://willie2471.github.io/Maintenance-Dashboard/", native: "tools/maintenance.html", adminOnly: false },
   { id: "quick-add",   name: "Quick Add",           icon: "⚡", url: "https://willie2471.github.io/Quick-Add/", native: "tools/quick-add.html", adminOnly: false },
