@@ -64,21 +64,31 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocs, addDoc, deleteDoc, setDoc, onSnapshot, collection, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-// Guides that have a quiz in the Knowledge Base. The key must match the quiz script in Trails.
-const GUIDES = [
-  { key: "managing-invoices", title: "Managing Invoices" },
-  { key: "mowing-estimate", title: "Mowing Estimate Creation" },
-  { key: "field survey app", title: "Using the WS Field Survey App" },
-  { key: "staff hub", title: "Getting Started with the WS Staff Hub" },
-  { key: "navigating-maintenance-dashboard", title: "Navigating the Maintenance Dashboard" },
-  { key: "", title: "Other (no quiz — staff tap “I finished”)" }
+// Guides that already have a quiz in the Knowledge Base (the key must match the quiz script in Trails).
+const BASE = "https://help.wslawncareservicesllc.com/";
+const KNOWN = [
+  { key: "managing-invoices", title: "Managing Invoices", url: BASE + "managing-invoices-in-service-autopilot-aNloL8t1TUvW" },
+  { key: "mowing-estimate", title: "Mowing Estimate Creation", url: BASE + "step-by-step-guide-to-mowing-estimate-creation-GQkIntS9I72U" },
+  { key: "field survey app", title: "Using the WS Field Survey App", url: BASE + "k78s745FcQj0" },
+  { key: "staff hub", title: "Getting Started with the WS Staff Hub", url: BASE + "pCZXsrwKMhXW" },
+  { key: "navigating-maintenance-dashboard", title: "Navigating the Maintenance Dashboard", url: BASE + "step-by-step-guide-to-navigating-maintenance-dashboard-YxkcosuJoMUg" }
 ];
+// Any other guide you open in the Knowledge Base inside this app is added here automatically (no quiz: staff tap "I finished").
+let GUIDES = KNOWN.concat([{ key: "", title: "Other (paste a link)", url: "" }]);
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let db, users = [], assigns = [], done = {};
-$("g").innerHTML = GUIDES.map((g, i) => `<option value="${i}">${esc(g.title)}</option>`).join("");
+function buildSelect(keep) {
+  const found = Object.values(found_ || {}).filter(x => x && x.url && !KNOWN.some(k => k.url === x.url)).sort((a, b) => String(a.title).localeCompare(String(b.title)));
+  GUIDES = KNOWN.concat(found.map(x => ({ key: "", title: x.title, url: x.url, auto: 1 })), [{ key: "", title: "Other (paste a link)", url: "" }]);
+  const cur = keep ? $("g").value : "0";
+  $("g").innerHTML = GUIDES.map((g, i) => `<option value="${i}">${esc(g.title)}${g.auto ? " (no quiz)" : ""}</option>`).join("");
+  $("g").value = GUIDES[+cur] ? cur : "0";
+}
+let found_ = {};
 let links = {};   // guide link remembered per guide (saved in Firestore config/trainingLinks the first time you assign it)
-const pick = () => { const g = GUIDES[+$("g").value]; $("t").value = g.key ? g.title : ""; $("u").value = links[g.key] || ""; };
+const pick = () => { const g = GUIDES[+$("g").value]; $("t").value = g.url ? g.title : ""; $("u").value = g.url || links[g.key] || ""; };
+buildSelect();
 $("g").addEventListener("change", pick); pick();
 
 function paint() {
@@ -119,6 +129,7 @@ onAuthStateChanged(auth, async u => {
   const snap = await getDocs(collection(db, "users"));
   users = snap.docs.map(d => ({ id: d.id, name: d.data().name || d.data().email || "Staff", role: d.data().role })).filter(x => x.id !== u.uid);
   $("who").innerHTML = users.map(x => `<label class="chk"><input type="checkbox" value="${x.id}"> ${esc(x.name)}</label>`).join("") || '<div class="hint">No staff accounts yet.</div>';
+  onSnapshot(doc(db, "config", "trainingGuides"), s => { found_ = s.exists() ? s.data() : {}; buildSelect(true); if (!$("u").value) pick(); });
   onSnapshot(doc(db, "config", "trainingLinks"), s => { links = s.exists() ? s.data() : {}; if (!$("u").value) $("u").value = links[GUIDES[+$("g").value].key] || ""; });
   onSnapshot(collection(db, "training"), s => { assigns = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)); paint(); });
   onSnapshot(collection(db, "trainingDone"), s => { done = {}; s.forEach(d => done[d.id] = 1); paint(); });

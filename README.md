@@ -100,3 +100,4 @@ Maintenance-overdue and time-tracking badges still call their existing Apps Scri
 - **Staff see:** a red "Training required" banner on Home (above the safety tip). "Must finish first" assignments replace the whole app with the training until it is done.
 - **Completion:** passing the quiz in the Knowledge Base (the quiz script in Trails posts a message to the app) checks it off. Trainings with no quiz show an "I finished" button instead.
 - **Setup:** publish `firestore.rules` (collections `training`, `trainingDone`) and paste the updated quiz script into Trails custom code.
+- **New guides:** make the guide in Trails as usual. Open it once in the Knowledge Base inside this app (as admin) and it appears in the Training page's guide list with its link filled in. Editing the video or steps in Trails updates what staff see right away, because the app opens the live guide. Guides with a quiz need a block in the Trails quiz script.

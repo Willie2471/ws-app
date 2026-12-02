@@ -166,7 +166,15 @@ $("trainFin").addEventListener("click", () => finishTraining(trainAssign.find(x 
 // The quiz in the Knowledge Base tells the app when someone passes.
 window.addEventListener("message", e => {
   if (e.origin !== "https://help.wslawncareservicesllc.com") return;
-  const m = e.data; if (!m || m.type !== "ws-quiz" || !m.passed || !me) return;
+  const m = e.data; if (!m || !me) return;
+  if (m.type === "ws-guide") {                    // admin opening a guide adds it to the Training page's list automatically
+    if (isAdmin() && m.url && /^https:\/\/help\.wslawncareservicesllc\.com\/[^?#]+$/.test(m.url) && m.title) {
+      const id = m.url.split("/").pop().replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 60);
+      setDoc(doc(db, "config", "trainingGuides"), { [id]: { title: String(m.title).slice(0, 80), url: m.url } }, { merge: true }).catch(() => {});
+    }
+    return;
+  }
+  if (m.type !== "ws-quiz" || !m.passed) return;
   trainAssign.filter(a => a.guideKey && a.guideKey === m.key && !trainDone[me.uid + "_" + a.id]).forEach(a => finishTraining(a, m.pct));
 });
 // Home asks the app for pending-training details through the Firestore listeners it runs itself; nothing to do here.
