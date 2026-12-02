@@ -77,8 +77,8 @@
   <form action="https://www.google.com/search" method="get" target="_blank">
     <input type="hidden" name="udm" value="50">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3C4A41" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"></path></svg>
-    <label class="sr" for="q">Ask Gemini</label>
-    <input id="q" name="q" type="text" placeholder="Ask Gemini a question…" autocomplete="off" enterkeyhint="search">
+    <label class="sr" for="q">Ask WS Lawn Wiz</label>
+    <input id="q" name="q" type="text" placeholder="Ask WS Lawn Wiz a question…" autocomplete="off" enterkeyhint="search">
   </form>
 
   <nav class="dock" id="dock" aria-label="Quick actions"></nav>
@@ -988,7 +988,7 @@
 </script>
 <!-- ===== end overdue badge ===== -->
 
-<!-- ===== Ask Gemini sheet ===== -->
+<!-- ===== Ask WS Lawn Wiz sheet ===== -->
 <style>
   .ask-back{position:fixed;inset:0;background:rgba(20,32,26,.55);display:none;align-items:flex-end;justify-content:center;z-index:65}
   .ask-back.show{display:flex}
@@ -1004,6 +1004,8 @@
   .ask-src{margin-top:8px;font-size:12px;color:#3C4A41}
   .ask-src a{color:#14702F;margin-right:10px}
   .ask-note{font-size:12px;color:#5B6B60;margin:2px 0 8px}
+  .ask-help{margin-top:10px;padding-top:8px;border-top:1px solid #D5DED4;font-size:14px;color:#3C4A41}
+  .ask-help button{border:0;background:none;padding:0;font:inherit;font-weight:700;color:#14702F;text-decoration:underline;cursor:pointer}
   .ask-form{display:flex;gap:10px;padding:10px 14px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #E3E9E1}
   .ask-form input{flex:1;min-width:0;height:48px;border:1px solid #D5DED4;border-radius:999px;padding:0 18px;font-family:inherit;font-size:16px;background:#F3F6F1;color:#14201A;outline:0}
   .ask-form button{height:48px;padding:0 20px;border-radius:999px;border:0;background:#21A348;color:#fff;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer}
@@ -1011,7 +1013,7 @@
 </style>
 <div class="ask-back" id="askBack" role="dialog" aria-modal="true" aria-labelledby="askTitle">
   <div class="ask-sheet">
-    <div class="ask-head"><h2 id="askTitle">Ask Gemini</h2><button class="ask-close" id="askClose" type="button">Close</button></div>
+    <div class="ask-head"><h2 id="askTitle">Ask WS Lawn Wiz</h2><button class="ask-close" id="askClose" type="button">Close</button></div>
     <div class="ask-log" id="askLog" aria-live="polite"></div>
     <div class="ask-form"><input id="askIn" type="text" placeholder="Ask a follow-up…" autocomplete="off" enterkeyhint="send" aria-label="Your question"><button id="askSend" type="button">Send</button></div>
   </div>
@@ -1086,8 +1088,14 @@
     }).catch(function (e) {
       wait.className = 'ask-a err';
       clearTimeout(tmo);
-      wait.textContent = (e && e.name === 'AbortError') ? 'That took too long. Try again, or call the office.' : (e && e.message && e.message !== 'Failed to fetch') ? e.message : 'Could not reach Gemini. Check your signal and try again.';
+      wait.textContent = (e && e.name === 'AbortError') ? 'That took too long. Try again, or call the office.' : (e && e.message && e.message !== 'Failed to fetch') ? e.message : 'Could not reach WS Lawn Wiz. Check your signal and try again.';
     }).then(function () {
+      var h = el('div', 'ask-help', 'Need help? '), hb = el('button', '', 'Enter a support ticket'); hb.type = 'button';
+      hb.addEventListener('click', function () {
+        pushed = false; hideSheet();
+        var qa = document.querySelector('#dock a[aria-label="Quick Add"]'); if (qa) qa.click();
+      });
+      h.appendChild(hb); wait.appendChild(h);
       if (!log.querySelector('.ask-note')) log.appendChild(el('div', 'ask-note', 'A quick guide only. Check the product label or equipment manual for anything safety-related.'));
       busy = false; send.disabled = false; scrollDown();
     });
@@ -1105,7 +1113,7 @@
   inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); followUp(); } });
 })();
 </script>
-<!-- ===== end Ask Gemini sheet ===== -->
+<!-- ===== end Ask WS Lawn Wiz sheet ===== -->
 
 <!-- Staff Hub unread badges + inline field chat: reads the same Firebase project and sign-in as the Staff Hub (same github.io origin). Fails silently. -->
 <script src="firebase-config.js"></script>
