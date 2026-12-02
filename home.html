@@ -413,7 +413,6 @@
   .ann-i { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 4px; }
   .ann-i small { display: block; margin: -2px 0 10px; color: #3C4A41; font-size: 12px; }
   .ann-empty { text-align: center; color: #3C4A41; padding: 26px 0; font-size: 15px; }
-  @media (min-width: 820px) { .tip { max-width: 560px; } }
 </style>
 <div class="qa-back" id="annBack" role="dialog" aria-modal="true" aria-labelledby="annTitle">
   <div class="qa-sheet">
@@ -1019,9 +1018,8 @@
 </div>
 <script>
 (function () {
-  // After you set up the Apps Script (ws-ask-gemini.gs), paste its /exec address and your password here.
+  // The Apps Script (WS-Ask-Gemini.gs) checks the person's Firebase sign-in, so no password is kept here.
   var ASK_URL = 'https://script.google.com/macros/s/AKfycbyQgD6kvELgMQm14VkmMVIhqouWJuz8bQ0c04Q1tvd6tRUk8pZXRLDJfUWOhDKHg5LmKg/exec';
-  var ASK_KEY = 'wsask-ItrustGod51';
 
   var form = document.querySelector('main form'), q = document.getElementById('q');
   var back = document.getElementById('askBack'), log = document.getElementById('askLog');
@@ -1066,10 +1064,14 @@
     busy = true; send.disabled = true;
     log.appendChild(el('div', 'ask-q', text));
     var wait = el('div', 'ask-a wait', 'Thinking…'); log.appendChild(wait); scrollDown();
-    fetch(ASK_URL, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ key: ASK_KEY, q: text, h: hist.slice(-3) })
+    var ctl = window.AbortController ? new AbortController() : null, tmo = setTimeout(function () { if (ctl) ctl.abort(); }, 60000);
+    (window.wsGetToken ? window.wsGetToken() : Promise.resolve('')).then(function (tok) {
+      return fetch(ASK_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctl ? ctl.signal : undefined,
+        body: JSON.stringify({ token: tok, q: text, h: hist.slice(-3) })
+      });
     }).then(function (r) { return r.json(); }).then(function (j) {
+      clearTimeout(tmo);
       if (!j || !j.ok) throw new Error((j && j.error) || 'No answer came back.');
       wait.className = 'ask-a'; wait.textContent = ''; fill(wait, j.answer);
       if (j.sources && j.sources.length) {
@@ -1083,7 +1085,8 @@
       hist.push({ q: text, a: String(j.answer).slice(0, 1000) });
     }).catch(function (e) {
       wait.className = 'ask-a err';
-      wait.textContent = (e && e.message && e.message !== 'Failed to fetch') ? e.message : 'Could not reach Gemini. Check your signal and try again.';
+      clearTimeout(tmo);
+      wait.textContent = (e && e.name === 'AbortError') ? 'That took too long. Try again, or call the office.' : (e && e.message && e.message !== 'Failed to fetch') ? e.message : 'Could not reach Gemini. Check your signal and try again.';
     }).then(function () {
       if (!log.querySelector('.ask-note')) log.appendChild(el('div', 'ask-note', 'A quick guide only. Check the product label or equipment manual for anything safety-related.'));
       busy = false; send.disabled = false; scrollDown();
@@ -1403,6 +1406,7 @@
     var A = await import(V + 'firebase-app.js'), AU = await import(V + 'firebase-auth.js'), F = await import(V + 'firebase-firestore.js');
     var app = A.getApps && A.getApps().length ? A.getApp() : A.initializeApp(cfg);
     var auth = AU.getAuth(app), db = F.getFirestore(app);
+    window.wsGetToken = function () { return auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(''); };   // used by the Ask sheet
     var $ = function (id) { return document.getElementById(id); };
     var isAdmin = new URLSearchParams(location.search).get('role') === 'admin';
 
