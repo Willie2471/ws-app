@@ -542,7 +542,7 @@
   if (!isAdmin || !dock) return;
 
   var SYNC_URL = 'https://script.google.com/macros/s/AKfycbwuYLQdo2fXqCcoVCAg5eMkpBsWbmrE6sls7Uo1ajXQ4rBxF6TQo997wLG8W49XqELi/exec';
-  var SYNC_KEY = 'wslc-b029354f820bec335a23';
+  var SYNC_KEY = ''; try { SYNC_KEY = localStorage.getItem('ws_sync_key') || ''; } catch (e) {}   // saved on the phone via Profile; never in the code
   var CATS = [
     { id:'idea',     label:'Idea',     color:'#FFE27A' },
     { id:'action',   label:'Action',   color:'#FFB27A' },
@@ -686,7 +686,7 @@
   if (!bdg) return;
 
   var SYNC_URL = 'https://script.google.com/macros/s/AKfycbwuYLQdo2fXqCcoVCAg5eMkpBsWbmrE6sls7Uo1ajXQ4rBxF6TQo997wLG8W49XqELi/exec';
-  var SYNC_KEY = 'wslc-b029354f820bec335a23';
+  var SYNC_KEY = ''; try { SYNC_KEY = localStorage.getItem('ws_sync_key') || ''; } catch (e) {}   // saved on the phone via Profile; never in the code
   var POLL_MS = 30000;
   var base = tile.getAttribute('aria-label') || 'WS Brainstorm Room';
   var run = null;      // { start: ms, name: 'task text' } while a timer is running
@@ -802,6 +802,7 @@
     tile.title = label;
   }
   function check() {
+    if (!SYNC_KEY) return;
     fetch(SYNC_URL + '?key=' + encodeURIComponent(SYNC_KEY) + '&t=' + Date.now() + '&action=load')
       .then(function (r) { return r.json(); })
       .then(function (j) {

@@ -130,6 +130,14 @@ h2{margin:4px 0 12px;font-size:1.15rem}
           <button class="btn" id="pwBtn" style="margin-top:10px">Update password</button>
           <p class="msg" id="pwMsg"></p>
         </div>
+        <div class="card" id="keyCard" hidden>
+          <h3>Brainstorm sync key</h3>
+          <p class="hint" id="keyHint">Admin only. Kept on this phone only, never in the app's code.</p>
+          <input id="keyIn" type="password" autocomplete="off" autocapitalize="none" placeholder="Paste the key from your Apps Script">
+          <button class="btn" id="keyBtn" style="margin-top:10px">Save key on this phone</button>
+          <button class="btn ghost" id="keyClear" style="margin-top:8px">Remove from this phone</button>
+          <p class="msg" id="keyMsg"></p>
+        </div>
         <button class="btn danger" id="outBtn">Sign out</button>
         <p class="hint" style="text-align:center;margin-top:14px" id="ver"></p>
       </div>

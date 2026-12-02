@@ -1889,11 +1889,11 @@ PC9odG1sPgo=
   // the quotes to share this board across every device. Leave SYNC_URL empty and the
   // board stays on the device you are using.
   var SYNC_URL = 'https://script.google.com/macros/s/AKfycbwuYLQdo2fXqCcoVCAg5eMkpBsWbmrE6sls7Uo1ajXQ4rBxF6TQo997wLG8W49XqELi/exec';
-  var SYNC_KEY = 'wslc-b029354f820bec335a23';
+  var SYNC_KEY = ''; try { SYNC_KEY = localStorage.getItem('ws_sync_key') || ''; } catch (e) {}   // saved on the phone via Profile; never in the code
   var CONFIG = window.BRAINSTORM_CONFIG || {};
   if (CONFIG.syncUrl !== undefined) { SYNC_URL = CONFIG.syncUrl; SYNC_KEY = CONFIG.syncKey || ''; }
   var POLL_MS = CONFIG.pollMs || 15000;
-  var SYNC_ON = !!SYNC_URL;
+  var SYNC_ON = !!SYNC_URL && !!SYNC_KEY;   // no key on this phone yet: the board stays local until it is added in Profile
 
   var CATS = [
     { id: 'idea',     label: 'Idea',     color: '#FFE27A' },

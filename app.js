@@ -10,7 +10,7 @@ import { HOME_PAGE, TOOLS, USERNAME_EMAILS } from "./config.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -133,7 +133,7 @@ function render() {
   if (me.avatar) { const i = new Image(); i.src = me.avatar; i.alt = ""; av.appendChild(i); } else av.textContent = initial(me.name);
   const ab = $("avatarBtn"); ab.innerHTML = "";
   if (me.avatar) { const i = new Image(); i.src = me.avatar; i.alt = ""; ab.appendChild(i); } else ab.textContent = initial(me.name);
-  syncPushUI(); if (!$("pHome").hidden) ensureHome(); $("ver").textContent = "WS Staff v" + VERSION;
+  keyUI(); syncPushUI(); if (!$("pHome").hidden) ensureHome(); $("ver").textContent = "WS Staff v" + VERSION;
 }
 $("nameBtn").addEventListener("click", async () => {
   const n = $("nameIn").value.trim(); if (!n) return say("nameMsg", "Enter a name.", "err");
@@ -158,6 +158,20 @@ function shrink(file, px) {
     img.onerror = () => rej(new Error("That file isn't a readable image.")); img.src = u;
   });
 }
+/* Brainstorm sync key: lives only in this phone's storage (same address, so Home and Brainstorm read it too). Never in the code. */
+const KEY_STORE = "ws_sync_key";
+const getKey = () => { try { return localStorage.getItem(KEY_STORE) || ""; } catch { return ""; } };
+function keyUI() {
+  $("keyCard").hidden = !isAdmin();
+  $("keyHint").textContent = getKey() ? "A key is saved on this phone." : "No key on this phone yet. Brainstorm and the Home timer badge need it.";
+}
+function reloadHome() { frameSrc.delete($("homeFrame")); setFrame($("homeFrame"), "about:blank"); frameSrc.delete($("homeFrame")); ensureHome(); }
+$("keyBtn").addEventListener("click", () => {
+  const k = $("keyIn").value.trim(); if (!k) return say("keyMsg", "Paste the key first.", "err");
+  try { localStorage.setItem(KEY_STORE, k); } catch { return say("keyMsg", "This browser wouldn't save it.", "err"); }
+  $("keyIn").value = ""; say("keyMsg", "Saved on this phone.", "ok"); keyUI(); reloadHome();
+});
+$("keyClear").addEventListener("click", () => { try { localStorage.removeItem(KEY_STORE); } catch {} say("keyMsg", "Removed from this phone.", "ok"); keyUI(); reloadHome(); });
 $("pwBtn").addEventListener("click", async () => {
   const o = $("pwOld").value, n = $("pwNew").value; if (!o || n.length < 6) return say("pwMsg", "Enter your current password and a new one (6+ characters).", "err");
   try {
