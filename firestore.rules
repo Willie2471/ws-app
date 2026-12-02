@@ -7,6 +7,11 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && get(/databases/$(database)/documents/users/$(me())).data.role == 'admin';
     }
+    // Office roles: set a person's "role" to office or lead in the Firebase console (users > their document).
+    // They can post Today's Lineup changes and see job prices. Everyone else (staff) cannot.
+    function isOffice() {
+      return signedIn() && get(/databases/$(database)/documents/users/$(me())).data.role in ['admin', 'office', 'lead'];
+    }
     function conv(cid) { return get(/databases/$(database)/documents/conversations/$(cid)).data; }
     function canAccess(cid) { return conv(cid).everyone == true || me() in conv(cid).members; }
 
@@ -52,9 +57,10 @@ service cloud.firestore {
     match /counters/{id} { allow read, write: if signedIn(); }
 
     // Ticket categories etc. Only admins can change them.
+    // Also: lineupChanges (office roles may post), lineupMoney (job prices, office roles only; the script writes it).
     match /config/{id} {
-      allow read: if signedIn();
-      allow write: if isAdmin();
+      allow read: if signedIn() && (id != 'lineupMoney' || isOffice());
+      allow write: if isAdmin() || (id == 'lineupChanges' && isOffice());
     }
   }
 }

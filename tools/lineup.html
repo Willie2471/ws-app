@@ -34,6 +34,9 @@ h1{margin:0;font-size:1.35rem;color:var(--gd)}
 .form{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
 .form select,.form input[type=text]{width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:8px}
 .form label.ck{display:flex;gap:8px;align-items:center;font-size:.9rem;color:var(--mut);margin:2px 0 10px}
+.form .lb{display:block;font-size:.82rem;color:var(--mut);margin:0 0 4px}.form .lb small{font-weight:400}
+.form input[type=time]{width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:8px}
+.prom{display:inline-block;margin-left:6px;background:#E3F4E9;color:var(--gd);border-radius:8px;padding:1px 8px;font-size:.8rem;font-weight:600;white-space:nowrap}
 .row{display:flex;gap:8px}.row button{flex:1}
 .btn{background:var(--g);color:#fff;border:0;border-radius:10px;padding:11px;font-weight:600}
 .btn.ghost{background:#fff;color:var(--gd);border:1px solid var(--line)}
@@ -80,16 +83,18 @@ const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
 const dayName = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const timeET = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ });
 
-let lineup = null, changes = null, me = null, myName = "Staff", isAdmin = false, offline = false, db = null, adding = false;
-try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { lineup = c.lineup; changes = c.changes; offline = true; } } catch {}
-const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify({ lineup, changes })); } catch {} };
+let lineup = null, changes = null, money = null, me = null, myName = "Staff", isOffice = false, offline = false, db = null, adding = false;
+try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { lineup = c.lineup; changes = c.changes; money = c.money; offline = true; } } catch {}
+const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify({ lineup, changes, money: isOffice ? money : null })); } catch {} };
 
 const PIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14702F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 const TYPES = { add: ["➕", "Added"], move: ["🔁", "Schedule change"], cancel: ["🚫", "Cancelled"], note: ["📝", "Note"] };
 
-function jobsOf(l) { try { return JSON.parse(l.json || "[]"); } catch { return []; } }
+function jobsOf(l) { try { return JSON.parse(l.json || "[]").map((j, i) => ({ ...j, _i: i })); } catch { return []; } }
 function mapsUrl(a) { return "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(a); }
-function money(n) { return "$" + (Math.round(n * 100) / 100).toString(); }
+function p12(hhmm) { const [h, m] = String(hhmm || "").split(":").map(Number); if (isNaN(h)) return ""; return (h % 12 || 12) + ":" + String(m || 0).padStart(2, "0") + " " + (h < 12 ? "AM" : "PM"); }
+function amtOf(j, i) { if (!isOffice) return 0; const m = money && lineup && money.jobDate === lineup.jobDate ? (() => { try { return JSON.parse(money.json || "[]"); } catch { return []; } })() : null; return m ? (m[i] || 0) : (j.amount || 0); }
+function fmtMoney(n) { return "$" + (Math.round(n * 100) / 100).toString(); }
 
 function render() {
   const notes = [];
@@ -114,19 +119,23 @@ function render() {
   if (items.length) {
     ch += '<div class="chg"><h2>Changes to today\'s lineup</h2><ul>' + items.map((c, i) => {
       const ty = TYPES[c.type] || TYPES.note;
-      return '<li><span class="ic">' + ty[0] + '</span><span><b>' + ty[1] + ':</b> ' + esc(c.text) + '<small>' + esc(c.by || "") + (c.at ? " · " + esc(timeET(c.at)) : "") + '</small></span>' +
-        (isAdmin ? '<button class="x" data-del="' + i + '" aria-label="Remove change">✕</button>' : "") + '</li>';
+      return '<li><span class="ic">' + ty[0] + '</span><span><b>' + ty[1] + ':</b> ' + esc(c.text) + (c.promised ? '<span class="prom">🕒 Promised arrival ' + esc(p12(c.promised)) + '</span>' : "") + '<small>' + esc(c.by || "") + (c.at ? " · " + esc(timeET(c.at)) : "") + '</small></span>' +
+        (isOffice ? '<button class="x" data-del="' + i + '" aria-label="Remove change">✕</button>' : "") + '</li>';
     }).join("") + "</ul></div>";
   }
-  if (isAdmin) {
+  if (isOffice) {
     if (adding) {
       ch += '<div class="form"><select id="cType"><option value="add">➕ Added to the lineup</option><option value="move">🔁 Schedule change</option><option value="cancel">🚫 Cancelled</option><option value="note">📝 Note</option></select>' +
-        '<input id="cText" type="text" maxlength="200" placeholder="e.g. Add Smith, 120 Oak St, mow 2 PM">' +
+        '<input id="cText" type="text" maxlength="200" placeholder="e.g. Add Smith, 120 Oak St">' +
+        '<div id="cPromWrap"><label class="lb" for="cProm">Promised arrival time <small>(what we told the customer)</small></label><input id="cProm" type="time"></div>' +
         '<label class="ck"><input type="checkbox" id="cAlert" checked> Alert the crew (posts to the Field chat)</label>' +
         '<div class="row"><button class="btn ghost" id="cCancel">Cancel</button><button class="btn" id="cSave">Post change</button></div></div>';
     } else ch += '<button class="addbtn" id="cAdd">＋ Add a change</button>';
   }
+  // keep what someone is typing if new data arrives while the form is open
+  const keepForm = adding && $("cText") ? { t: $("cType").value, x: $("cText").value, p: $("cProm").value, a: $("cAlert").checked } : null;
   $("chg").innerHTML = ch;
+  if (keepForm && $("cText")) { $("cType").value = keepForm.t; $("cText").value = keepForm.x; $("cProm").value = keepForm.p; $("cAlert").checked = keepForm.a; $("cPromWrap").hidden = keepForm.t === "cancel"; }
 
   if (!jobs.length) { $("list").innerHTML = '<div class="empty"><b>No jobs on this report</b>Nothing scheduled in the dispatch report.</div>'; $("sum").textContent = ""; return; }
   const groups = new Map();
@@ -140,26 +149,31 @@ function render() {
         return '<article class="job"><div class="top"><h3>' + esc(j.client) + '</h3>' + (j.status ? '<span class="st' + (done ? " done" : "") + '">' + esc(j.status) + "</span>" : "") + "</div>" +
           (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
           '<div class="meta">' + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") +
-          (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") + (isAdmin && j.amount ? '<span class="amt">' + money(j.amount) + "</span>" : "") +
+          (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") + (amtOf(j, j._i) ? '<span class="amt">' + fmtMoney(amtOf(j, j._i)) + "</span>" : "") +
           (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div></article>";
       }).join("");
   }).join("");
-  const total = jobs.reduce((s, j) => s + (j.amount || 0), 0);
-  $("sum").textContent = jobs.length + " stop" + (jobs.length > 1 ? "s" : "") + (isAdmin && total ? " · " + money(total) : "");
+  const total = isOffice ? jobs.reduce((s, j) => s + amtOf(j, j._i), 0) : 0;
+  $("sum").textContent = jobs.length + " stop" + (jobs.length > 1 ? "s" : "") + (total ? " · " + fmtMoney(total) : "");
 }
 
 /* ----- admin: post / remove a change ----- */
 async function saveChanges(items) {
   await setDoc(doc(db, "config", "lineupChanges"), { date: lineup.jobDate, items });
 }
+document.addEventListener("change", e => { if (e.target.id === "cType") { const w = $("cPromWrap"); if (w) w.hidden = e.target.value === "cancel"; } });
 document.addEventListener("click", async e => {
   const t = e.target;
   if (t.id === "cAdd") { adding = true; render(); const i = $("cText"); i && i.focus(); }
+  else if (t.id === "cType") { /* handled on change */ }
   else if (t.id === "cCancel") { adding = false; render(); }
   else if (t.id === "cSave") {
     const text = $("cText").value.trim(); if (!text) return $("cText").focus();
+    const type = $("cType").value, prom = type === "cancel" ? "" : $("cProm").value;
+    if ((type === "add" || type === "move") && !prom) { $("cProm").focus(); return alert("Enter the promised arrival time (what we told the customer)."); }
     t.disabled = true;
-    const item = { type: $("cType").value, text, by: myName, at: new Date().toISOString() };
+    const item = { type, text, by: myName, at: new Date().toISOString() };
+    if (prom) item.promised = prom;
     const cur = changes && changes.date === lineup.jobDate ? changes.items || [] : [];
     try {
       await saveChanges(cur.concat(item));
@@ -174,7 +188,7 @@ document.addEventListener("click", async e => {
 });
 // Same writes Staff Hub makes for a chat message, so the push relay alerts everyone in the Field chat.
 async function alertCrew(item) {
-  const ty = TYPES[item.type] || TYPES.note, text = "📅 Lineup change — " + ty[1] + ": " + item.text;
+  const ty = TYPES[item.type] || TYPES.note, text = "📅 Lineup change — " + ty[1] + ": " + item.text + (item.promised ? " (promised arrival " + p12(item.promised) + ")" : "");
   const b = writeBatch(db);
   b.set(doc(collection(db, "conversations", "field", "messages")), { uid: me.uid, name: myName, text, system: false, createdAt: serverTimestamp() });
   b.update(doc(db, "conversations", "field"), { lastMessageAt: serverTimestamp(), lastMessageBy: me.uid, lastMessageText: text.slice(0, 120), ["lastRead." + me.uid]: serverTimestamp() });
@@ -188,8 +202,9 @@ try {
   onAuthStateChanged(auth, async u => {
     if (!u) return;
     me = u; myName = u.displayName || (u.email || "Staff").split("@")[0];
-    try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists()) { isAdmin = s.data().role === "admin"; if (s.data().name) myName = s.data().name; } } catch {}
+    try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists()) { isOffice = ["admin", "office", "lead"].includes(s.data().role); if (s.data().name) myName = s.data().name; } } catch {}
     onSnapshot(doc(db, "config", "lineup"), s => { lineup = s.exists() ? s.data() : null; offline = false; keep(); render(); }, () => { offline = !!lineup; render(); });
+    if (isOffice) onSnapshot(doc(db, "config", "lineupMoney"), s => { money = s.exists() ? s.data() : null; keep(); render(); }, () => {});
     onSnapshot(doc(db, "config", "lineupChanges"), s => { changes = s.exists() ? s.data() : null; keep(); render(); }, () => {});
   });
 } catch (e) { console.warn(e); }

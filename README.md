@@ -67,11 +67,13 @@ All six tools plus Brainstorm Room are moved in. Knowledge Base stays a framed l
 ## Today's Lineup (daily dispatch report)
 The Home dock's calendar button (where Google Maps was) opens **Today's Lineup**, also in the side menu. It shows the jobs from the
 Service Autopilot "Daily Dispatch Report" email, grouped by appointment window, each with client name, service address (tap to navigate), service,
-job type and budgeted hours. Job amounts show for admins only. Admins can post **changes** (added, schedule change, cancelled, note) that appear
+job type and budgeted hours. **Roles:** set a person's `role` in Firebase console (Firestore > users > their document) to `office` (Sandra) or `lead` (William);
+admins, office and lead see job prices and totals and can post **changes**; plain `staff` do not. Changes (added, schedule change, cancelled, note; added and schedule changes need the promised arrival time) that appear
 at the top for everyone and can alert the crew through the Field chat.
 How it works: `WS-Lineup.gs` (a second file in the push-relay Apps Script project) checks Gmail every 10 minutes for the newest report under
 the label NEED TO SEE/Daily Dispatch Report, reads the Excel attachment, and writes it to Firestore `config/lineup`; the app reads it live.
-Setup steps are at the top of that file. If today's report hasn't arrived, the page says it is showing an earlier day.
+Setup steps are at the top of that file. Prices are stored in a separate document (`config/lineupMoney`) that the rules only let office roles read.
+After changing roles, publish the updated `firestore.rules` (Firebase console > Firestore > Rules). If today's report hasn't arrived, the page says it is showing an earlier day.
 
 ## Navigation
 Home is the root screen (full page, no menu). Every other screen is a bare page with only a collapsible side menu:
