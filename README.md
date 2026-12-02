@@ -62,12 +62,11 @@ so nothing needs saving first; re-enter the shared key in its settings only if y
 **Done: Brainstorm Room** (`tools/brainstorm.html`, admin only; includes the Time Tracker tab; SuiteDash avatar link removed). Its board and any running timer
 are saved per address, so they start empty here: stop a running timer in the old copy first. Its "Activity Dashboard" tab now opens in-house (`tools/activity-dashboard.html`, same time data as the Time Tracker, same Apps Script sheet), so nothing links back to SuiteDash. Its Apps Script sync key is still inside the page (as it was in the old repos); consider rotating it in Code.gs.
 
-All six tools plus Brainstorm Room are moved in. Remaining clean-up: Knowledge Base, the temporary Tools page, retiring the old SuiteDash pages and old github.io copies.
+All six tools plus Brainstorm Room are moved in. Knowledge Base stays a framed link to the Trails help site. Remaining clean-up: retiring the old SuiteDash pages and old github.io copies.
 
 ## Navigation (phone-style)
 No bottom bar. Home is the root screen. The avatar (top right, every screen) opens Profile; the ← on any other screen returns Home.
-The **Tools** list is temporary: Profile → "All tools (temporary, for the move)". When every tool is moved in, delete the
-`pTools` block in `index.html`, the `toolsBtn` button and its line in `app.js`, and the `tools` entry in the `pages` list.
+The temporary Tools list has been removed; every tool is reached from Home tiles.
 
 ## 6. Home page notes
 `home.html` receives `?name=` and `?role=` from the app, so tiles and the greeting follow the real Firebase role.

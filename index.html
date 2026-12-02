@@ -48,14 +48,9 @@ label.f{display:block;font-size:.85rem;color:var(--mut);margin:12px 0 4px}
 #avatarBtn{position:absolute;z-index:5;padding:0;border:0;border-radius:50%;overflow:hidden;background:#E6EBE4;color:#14201A;display:flex;align-items:center;justify-content:center;font-weight:700;width:44px;height:44px;top:calc(10px + env(safe-area-inset-top));right:14px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
 #avatarBtn:hover,#avatarBtn:focus-visible{box-shadow:0 0 0 3px rgba(33,163,72,.35)}
 #avatarBtn img{width:100%;height:100%;object-fit:cover;display:block}
-#app[data-page=tools] #avatarBtn,#app[data-page=tool] #avatarBtn{width:36px;height:36px;top:6px;right:10px;font-size:.95rem}
+#app[data-page=tool] #avatarBtn{width:36px;height:36px;top:6px;right:10px;font-size:.95rem}
 #app[data-page=profile] #avatarBtn{display:none}
 
-/* Tools grid */
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 10px;text-align:center;color:var(--tx)}
-.tile .ic{font-size:2rem;display:block;margin-bottom:6px}
-.tile small{display:block;color:var(--mut);font-size:.72rem;margin-top:2px}
 h2{margin:4px 0 12px;font-size:1.15rem}
 
 /* Profile */
@@ -101,13 +96,6 @@ h2{margin:4px 0 12px;font-size:1.15rem}
 <div id="app" hidden data-page="home">
   <div id="view">
     <div id="pHome" class="page"><iframe id="homeFrame" title="Home" allow="clipboard-write"></iframe></div>
-    <div id="pTools" class="page" hidden>
-      <div class="tbar"><button class="back" aria-label="Back to home">←</button><span>Tools</span></div>
-      <div class="pbody">
-        <p class="hint" style="margin:0 0 12px">Temporary list for the move. This page goes away once every tool is moved in.</p>
-        <div class="grid" id="toolGrid"></div>
-      </div>
-    </div>
     <div id="pTool" class="page" hidden>
       <div class="tbar"><button class="back" aria-label="Back to home">←</button><span id="toolTitle"></span></div>
       <iframe id="toolFrame" title="Tool" allow="clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
@@ -142,7 +130,6 @@ h2{margin:4px 0 12px;font-size:1.15rem}
           <button class="btn" id="pwBtn" style="margin-top:10px">Update password</button>
           <p class="msg" id="pwMsg"></p>
         </div>
-        <button class="btn ghost" id="toolsBtn" style="margin-bottom:14px">All tools (temporary, for the move)</button>
         <button class="btn danger" id="outBtn">Sign out</button>
         <p class="hint" style="text-align:center;margin-top:14px" id="ver"></p>
       </div>

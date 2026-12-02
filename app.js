@@ -10,7 +10,7 @@ import { HOME_PAGE, TOOLS, USERNAME_EMAILS } from "./config.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -83,12 +83,12 @@ function setFrame(el, url) {
   frameSrc.set(el, url);
   try { el.contentWindow.location.replace(url); } catch { el.src = url; }
 }
-const pages = { home: "pHome", tools: "pTools", tool: "pTool", profile: "pProfile" };
+const pages = { home: "pHome", tool: "pTool", profile: "pProfile" };
 let depth = 0;                                   // how many screens deep we are from Home
 function go(route) {
   let [name, arg] = route.split("/");
   if (!pages[name]) name = "home";
-  if (name === "tool" && !openTool(arg)) name = "tools";
+  if (name === "tool" && !openTool(arg)) name = "home";
   const r = name === "tool" ? "tool/" + arg : name;
   for (const [k, id] of Object.entries(pages)) $(id).hidden = k !== name;
   $("app").dataset.page = name;
@@ -102,7 +102,6 @@ function nav(route) { history.pushState({ n: depth + 1 }, "", "#" + route); go(r
 function goHome() { if (depth > 0) history.go(-depth); else go("home"); }
 document.querySelectorAll(".back").forEach(b => b.addEventListener("click", goHome));
 $("avatarBtn").addEventListener("click", () => { if ($("app").dataset.page !== "profile") nav("profile"); });
-$("toolsBtn").addEventListener("click", () => nav("tools"));
 window.addEventListener("hashchange", () => { if (auth.currentUser) go(location.hash.slice(1) || "home"); });
 function startRoute() {                          // first screen after sign-in; deep links still have Home underneath
   const first = location.hash.slice(1) || (new URLSearchParams(location.search).get("channel") ? "tool/staff-hub" : "home");
@@ -124,17 +123,6 @@ function openTool(id) {
   if (!src || src.startsWith("PASTE")) { toast(t.name + " isn't set up yet."); return false; }
   $("toolTitle").textContent = t.name; setFrame($("toolFrame"), src); return true;
 }
-function renderTools() {
-  $("toolGrid").innerHTML = "";
-  for (const t of visibleTools()) {
-    const b = document.createElement("button"); b.className = "tile";
-    b.innerHTML = `<span class="ic"></span><strong></strong><small></small>`;
-    b.querySelector(".ic").textContent = t.icon; b.querySelector("strong").textContent = t.name;
-    b.querySelector("small").textContent = t.native ? "" : "legacy link";
-    b.addEventListener("click", () => nav("tool/" + t.id));
-    $("toolGrid").appendChild(b);
-  }
-}
 
 /* ---------- profile ---------- */
 function render() {
@@ -145,7 +133,7 @@ function render() {
   if (me.avatar) { const i = new Image(); i.src = me.avatar; i.alt = ""; av.appendChild(i); } else av.textContent = initial(me.name);
   const ab = $("avatarBtn"); ab.innerHTML = "";
   if (me.avatar) { const i = new Image(); i.src = me.avatar; i.alt = ""; ab.appendChild(i); } else ab.textContent = initial(me.name);
-  renderTools(); syncPushUI(); if (!$("pHome").hidden) ensureHome(); $("ver").textContent = "WS Staff v" + VERSION;
+  syncPushUI(); if (!$("pHome").hidden) ensureHome(); $("ver").textContent = "WS Staff v" + VERSION;
 }
 $("nameBtn").addEventListener("click", async () => {
   const n = $("nameIn").value.trim(); if (!n) return say("nameMsg", "Enter a name.", "err");
