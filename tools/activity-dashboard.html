@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WS Lawn Care — Activity Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ══════════════════════════════════════
+   BASE
+══════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  font-family: 'IBM Plex Sans', sans-serif;
+  background: transparent;
+  color: #111827;
+  overflow-x: hidden;
+}
+
+/* PAGE LAYOUT */
+.page-wrap { display: flex; flex-direction: column; align-items: center; padding: 12px 12px 32px; }
+/* ══════════════════════════════════════
+   DASHBOARD
+══════════════════════════════════════ */
+#dashboard {
+  width: 100%;
+  max-width: 1100px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ── Dashboard Header ── */
+.dash-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.dash-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #111827;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dash-title span { font-size: 20px; }
+.dash-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.dash-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border-radius: 8px; font-size: 12px;
+  font-weight: 600; cursor: pointer; transition: all 0.15s;
+  font-family: 'IBM Plex Sans', sans-serif; border: 1px solid;
+}
+.btn-print {
+  background: #fff; border-color: #d1d5db; color: #374151;
+}
+.btn-print:hover { background: #f9fafb; border-color: #9ca3af; }
+.btn-pull {
+  background: #fff; border-color: #86efac; color: #15803d;
+}
+.btn-pull:hover { background: #f0fdf4; }
+.btn-pull.syncing { border-color: #fbbf24; color: #d97706; cursor: wait; }
+.btn-pull.synced  { background: #f0fdf4; border-color: #16a34a; color: #15803d; }
+.btn-pull.error   { border-color: #fca5a5; color: #ef4444; }
+
+.sync-label { align-self: center; font-size: 11px; color: #6b7280; white-space: nowrap; }
+.sync-label.warn { color: #b45309; font-weight: 600; }
+
+/* Sync status bar */
+.sync-status-bar {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.sync-status-bar.show { display: flex; }
+.sync-status-bar.info    { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.sync-status-bar.success { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+.sync-status-bar.error   { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+/* ── Dash Filter Tabs ── */
+.dash-filter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 4px;
+  width: fit-content;
+}
+.dash-tab {
+  padding: 6px 16px; border-radius: 7px; font-size: 12px; font-weight: 600;
+  letter-spacing: 0.05em; text-transform: uppercase; color: #9ca3af;
+  cursor: pointer; transition: background 0.15s, color 0.15s; user-select: none;
+}
+.dash-tab.active { background: #15803d; color: #fff; }
+.dash-tab:hover:not(.active) { background: #f0fdf4; color: #15803d; }
+
+/* ── KPI Cards ── */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+@media (max-width: 700px) { .kpi-row { grid-template-columns: repeat(2,1fr); } }
+
+.kpi-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: box-shadow 0.15s;
+}
+.kpi-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.07); }
+.kpi-label {
+  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.1em; color: #9ca3af;
+}
+.kpi-value {
+  font-family: 'IBM Plex Mono', monospace; font-size: 28px;
+  font-weight: 600; color: #111827; line-height: 1;
+}
+.kpi-sub { font-size: 12px; color: #6b7280; }
+.kpi-card.highlight { background: #f0fdf4; border-color: #bbf7d0; }
+.kpi-card.highlight .kpi-value { color: #15803d; }
+
+/* ── Charts Row ── */
+.charts-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 14px;
+}
+@media (max-width: 700px) { .charts-row { grid-template-columns: 1fr; } }
+
+.card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 20px;
+}
+.card-title {
+  font-size: 13px; font-weight: 600; color: #374151;
+  margin-bottom: 16px; display: flex; align-items: center; gap: 6px;
+}
+.card-title .dot {
+  width: 6px; height: 6px; border-radius: 50%; background: #16a34a;
+}
+.chart-wrap { position: relative; height: 200px; }
+
+/* ── Project Breakdown (donut legend) ── */
+.donut-wrap { position: relative; height: 160px; }
+.donut-legend { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.legend-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.legend-label { font-size: 12px; color: #374151; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.legend-val { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #6b7280; }
+
+/* ── Total time by project (all time) ── */
+.card-title .card-sub { margin-left: auto; font-weight: 500; font-size: 11px; color: #6b7280; font-family: 'IBM Plex Mono', monospace; }
+.ptotal-list { display: flex; flex-direction: column; gap: 11px; }
+.ptotal-row { display: grid; grid-template-columns: minmax(120px, 210px) 1fr auto; align-items: center; gap: 14px; }
+.ptotal-name { font-size: 12.5px; font-weight: 500; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ptotal-track { height: 14px; background: #f3f4f6; border-radius: 7px; overflow: hidden; }
+.ptotal-fill { height: 100%; min-width: 3px; border-radius: 7px; }
+.ptotal-val { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 500; color: #111827; text-align: right; white-space: nowrap; min-width: 118px; }
+.ptotal-val small { margin-left: 6px; font-size: 11px; font-weight: 400; color: #9ca3af; }
+.ptotal-meta { font-size: 11px; color: #9ca3af; margin-top: 12px; }
+@media (max-width: 700px) {
+  .ptotal-row { grid-template-columns: 1fr auto; row-gap: 5px; }
+  .ptotal-track { grid-column: 1 / -1; order: 3; }
+}
+
+/* ── Delete entry ── */
+.col-act { width: 1%; white-space: nowrap; }
+.del-btn {
+  width: 26px; height: 26px; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff;
+  cursor: pointer; font-size: 12px; line-height: 1; opacity: 0.55; transition: all 0.12s;
+}
+tbody tr:hover .del-btn { opacity: 1; }
+.del-btn:hover { background: #fee2e2; border-color: #fca5a5; opacity: 1; }
+.del-confirm { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #b91c1c; white-space: nowrap; }
+.del-confirm button {
+  padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer;
+  font-family: inherit; border: 1px solid #d1d5db; background: #fff; color: #374151;
+}
+.del-confirm .del-yes { background: #dc2626; border-color: #dc2626; color: #fff; }
+.del-confirm .del-yes:hover { background: #b91c1c; }
+.del-confirm .del-no:hover { background: #f9fafb; }
+
+/* ── Session Table ── */
+.table-wrap { overflow-x: auto; }
+table {
+  width: 100%; border-collapse: collapse; font-size: 12px;
+}
+thead tr { border-bottom: 2px solid #e5e7eb; }
+th {
+  padding: 8px 12px; text-align: left; font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em; color: #9ca3af;
+  white-space: nowrap;
+}
+tbody tr {
+  border-bottom: 1px solid #f3f4f6;
+  transition: background 0.1s;
+}
+tbody tr:hover { background: #f9fafb; }
+tbody tr:last-child { border-bottom: none; }
+td { padding: 10px 12px; color: #374151; vertical-align: middle; }
+td .project-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: #f0fdf4; border: 1px solid #bbf7d0;
+  border-radius: 5px; padding: 2px 7px; font-size: 11px; color: #15803d; font-weight: 500;
+}
+td .duration-pill {
+  font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+  background: #f1f5f9; border-radius: 4px; padding: 2px 6px; color: #374151;
+}
+.no-data { text-align: center; padding: 32px; color: #9ca3af; font-size: 13px; }
+
+/* ══════════════════════════════════════
+   TOAST
+══════════════════════════════════════ */
+#toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%) translateY(60px);
+  background: #fff; border: 1px solid #86efac; color: #15803d;
+  font-size: 12px; font-family: 'IBM Plex Mono', monospace;
+  padding: 8px 16px; border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+  z-index: 99; transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  pointer-events: none;
+}
+#toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ══════════════════════════════════════
+   PRINT STYLES
+══════════════════════════════════════ */
+@page { size: letter portrait; margin: 0.5in; }
+#printReport { display: none; }
+
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { background: #fff !important; overflow: visible; }
+  .page-wrap { display: block; padding: 0; }
+  #dashboard, #toast { display: none !important; }
+  #printReport { display: block; color: #111827; font-size: 11px; line-height: 1.45; }
+
+  .pr-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 3px solid #15803d; }
+  .pr-brand h1 { font-size: 21px; color: #15803d; font-weight: 700; }
+  .pr-brand p { font-size: 11px; color: #6b7280; margin-top: 2px; }
+  .pr-period { text-align: right; }
+  .pr-period b { display: block; font-size: 14px; color: #111827; }
+  .pr-period span { font-size: 10px; color: #6b7280; }
+
+  .pr-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .pr-kpi { border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 10px; }
+  .pr-kpi.hl { background: #f0fdf4; border-color: #86efac; }
+  .pr-kpi .l { font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #6b7280; }
+  .pr-kpi .v { font-family: 'IBM Plex Mono', monospace; font-size: 18px; font-weight: 700; color: #111827; margin: 2px 0; }
+  .pr-kpi.hl .v { color: #15803d; }
+  .pr-kpi .s { font-size: 9.5px; color: #6b7280; }
+
+  .pr-sec { margin-bottom: 16px; break-inside: avoid; }
+  .pr-sec h2 {
+    font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: #15803d;
+    padding-bottom: 3px; margin-bottom: 8px; border-bottom: 1px solid #bbf7d0;
+  }
+  .pr-sec.log { break-inside: auto; }
+
+  .pr-take { background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 5px solid #15803d; border-radius: 6px; padding: 10px 14px; }
+  .pr-take ul { list-style: none; }
+  .pr-take li { display: flex; gap: 9px; padding: 3.5px 0; font-size: 11.5px; }
+  .pr-take li + li { border-top: 1px dashed #bbf7d0; }
+  .pr-take .ic { width: 16px; text-align: center; flex-shrink: 0; }
+
+  .pr-summary { font-size: 12px; margin-bottom: 9px; }
+  .pr-summary b { color: #15803d; }
+  table.pr-proj, table.pr-table { width: 100%; border-collapse: collapse; }
+  table.pr-proj th, table.pr-table th {
+    text-align: left; font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+    color: #6b7280; padding: 4px 8px; border-bottom: 1.5px solid #9ca3af; white-space: nowrap;
+  }
+  table.pr-proj td, table.pr-table td { padding: 5px 8px; border-bottom: 1px solid #e5e7eb; font-size: 11px; vertical-align: middle; }
+  table.pr-proj .num, table.pr-table .num { text-align: right; font-family: 'IBM Plex Mono', monospace; white-space: nowrap; }
+  table.pr-proj th.num, table.pr-table th.num { text-align: right; }
+  .pr-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .pr-bar { height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; min-width: 90px; }
+  .pr-bar i { display: block; height: 100%; border-radius: 4px; }
+  .pr-rank { color: #9ca3af; font-weight: 700; width: 18px; }
+
+  .pr-chart { display: flex; align-items: flex-end; gap: 5px; height: 104px; border-bottom: 1px solid #9ca3af; }
+  .pr-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+  .pr-col .val { font-size: 8.5px; color: #374151; height: 11px; line-height: 11px; }
+  .pr-col .bar { width: 100%; max-width: 38px; background: #86efac; border-radius: 3px 3px 0 0; }
+  .pr-col.max .bar { background: #15803d; }
+  .pr-labels { display: flex; gap: 5px; margin-top: 3px; }
+  .pr-labels span { flex: 1; text-align: center; font-size: 8.5px; color: #6b7280; min-width: 0; }
+
+  table.pr-table thead { display: table-header-group; }
+  table.pr-table tr { break-inside: avoid; }
+  table.pr-table tr.day-row td { background: #f3f4f6; font-weight: 700; padding: 5px 8px; border-top: 1px solid #d1d5db; color: #111827; }
+  table.pr-table tr.day-row .num { color: #15803d; }
+
+  .pr-empty { padding: 40px 0; text-align: center; color: #6b7280; font-size: 13px; }
+  .pr-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid #d1d5db; display: flex; justify-content: space-between; font-size: 9.5px; color: #6b7280; }
+}
+</style>
+</head>
+<body>
+
+<div class="page-wrap">
+
+  <!-- ══ DASHBOARD ══ -->
+  <div id="dashboard">
+
+    <!-- Dash Header -->
+    <div class="dash-header">
+      <div>
+        <div class="dash-title"><span>📊</span> Activity Dashboard</div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+        <!-- Dash Filter -->
+        <div class="dash-filter-wrap">
+          <div class="dash-tab active" onclick="setDashFilter('day',this)">Day</div>
+          <div class="dash-tab" onclick="setDashFilter('week',this)">Week</div>
+          <div class="dash-tab" onclick="setDashFilter('month',this)">Month</div>
+          <div class="dash-tab" onclick="setDashFilter('year',this)">Year</div>
+        </div>
+        <!-- Actions -->
+        <div class="dash-actions">
+          <button class="dash-btn btn-print" onclick="printDashboard()">🖨 Print PDF</button>
+          <span class="sync-label" id="lastSyncedLabel">Auto-sync on</span>
+          <button class="dash-btn btn-pull" id="pullBtn" onclick="pullFromSheets()" title="Check Google Sheets for changes right now">⟳ Sync now</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sync Status -->
+    <div class="sync-status-bar" id="syncStatusBar"></div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-row">
+      <div class="kpi-card highlight">
+        <div class="kpi-label">Total Hours</div>
+        <div class="kpi-value" id="kpiTotal">0h 0m</div>
+        <div class="kpi-sub" id="kpiPeriodLabel">Today</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Sessions</div>
+        <div class="kpi-value" id="kpiSessions">0</div>
+        <div class="kpi-sub">Time entries</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Avg Session</div>
+        <div class="kpi-value" id="kpiAvg">—</div>
+        <div class="kpi-sub">Per entry</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Top Project</div>
+        <div class="kpi-value" id="kpiTopProject" style="font-size:15px;padding-top:4px;">—</div>
+        <div class="kpi-sub" id="kpiTopHours">No data yet</div>
+      </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="charts-row">
+      <!-- Bar Chart -->
+      <div class="card">
+        <div class="card-title"><div class="dot"></div><span id="barChartTitle">Hours by Day</span></div>
+        <div class="chart-wrap">
+          <canvas id="barChart"></canvas>
+        </div>
+      </div>
+      <!-- Donut -->
+      <div class="card">
+        <div class="card-title"><div class="dot"></div>By Project</div>
+        <div class="donut-wrap">
+          <canvas id="donutChart"></canvas>
+        </div>
+        <div class="donut-legend" id="donutLegend"></div>
+      </div>
+    </div>
+
+    <!-- Total time by project (all time) -->
+    <div class="card">
+      <div class="card-title"><div class="dot"></div>Total Time by Project <span style="font-weight:400;color:#9ca3af">· all time</span><span class="card-sub" id="projectTotalsSub"></span></div>
+      <div class="ptotal-list" id="projectTotals"></div>
+      <div class="ptotal-meta" id="projectTotalsMeta"></div>
+    </div>
+
+    <!-- Session Table -->
+    <div class="card">
+      <div class="card-title"><div class="dot"></div>Session Log</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Project</th>
+              <th>Start</th>
+              <th>End</th>
+              <th>Duration</th>
+              <th class="col-act"></th>
+            </tr>
+          </thead>
+          <tbody id="sessionTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- end dashboard -->
+
+  <!-- Printed / PDF report (built by buildPrintReport(); hidden on screen) -->
+  <div id="printReport"></div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══ STATE ══
+const STORAGE_KEY = 'ws_time_tracker_v2';
+const DASH_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxOL0Ul0gHsg2p7WGoRG0UgHKHI9DNKgzqfckusk_Hy-HGzi-E9qHTMKvmLyegCE2Ujvg/exec';
+
+let state = loadState();
+let dashFilter     = 'day';   // dashboard filter
+let barChartInst   = null;
+let donutChartInst = null;
+
+function defaultState() {
+  return { projects: [], activeProjectId: null, activeStart: null };
+}
+function loadState() {
+  try { const r = localStorage.getItem(STORAGE_KEY); return r ? JSON.parse(r) : defaultState(); }
+  catch { return defaultState(); }
+}
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function uid() { return Math.random().toString(36).slice(2,10); }
+
+
+// ══ FORMAT HELPERS ══
+function formatMM(sec) {
+  const h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60), s = sec%60;
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+function formatHM(sec) { return `${Math.floor(sec/3600)}h ${pad(Math.floor((sec%3600)/60))}m`; }
+function formatHMdec(sec) { return (sec/3600).toFixed(2) + 'h'; }
+function pad(n) { return String(n).padStart(2,'0'); }
+
+function fmtDate(ts) {
+  return new Date(ts).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+function fmtTime(ts) {
+  return new Date(ts).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true});
+}
+
+
+// ══ FILTER HELPERS ══
+function sessionInFilter(sess, filter) {
+  const d = new Date(sess.start), now = new Date();
+  if (filter === 'day')   return d.toDateString() === now.toDateString();
+  if (filter === 'week')  { const w = new Date(); w.setDate(now.getDate()-7); return d >= w; }
+  if (filter === 'month') return d.getMonth()===now.getMonth() && d.getFullYear()===now.getFullYear();
+  if (filter === 'year')  return d.getFullYear()===now.getFullYear();
+  return false;
+}
+
+function sessionInDashFilter(sess)   { return sessionInFilter(sess, dashFilter); }
+
+
+
+// ══ DASHBOARD RENDER ══
+const CHART_COLORS = ['#16a34a','#2563eb','#d97706','#9333ea','#ef4444','#0891b2','#ca8a04','#be185d'];
+
+function setDashFilter(f, tab) {
+  dashFilter = f;
+  document.querySelectorAll('.dash-tab').forEach(t=>t.classList.remove('active'));
+  tab.classList.add('active');
+  renderDashboard();
+}
+
+function getAllDashSessions() {
+  const all = [];
+  state.projects.forEach(proj => {
+    proj.sessions.filter(s=>sessionInDashFilter(s)).forEach(sess => {
+      all.push({ ...sess, projectId: proj.id, projectName: proj.name, projectIcon: proj.icon });
+    });
+  });
+  return all;
+}
+
+function esc(str) {
+  return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderDashboard() {
+  const sessions = getAllDashSessions();
+  const totalSec = sessions.reduce((a,s)=>a+s.seconds, 0);
+  const labels = {day:'Today',week:'This Week',month:'This Month',year:'This Year'};
+
+  // KPIs
+  document.getElementById('kpiTotal').textContent = formatHM(totalSec);
+  document.getElementById('kpiPeriodLabel').textContent = labels[dashFilter];
+  document.getElementById('kpiSessions').textContent = sessions.length;
+  const avgSec = sessions.length ? Math.round(totalSec/sessions.length) : 0;
+  document.getElementById('kpiAvg').textContent = sessions.length ? formatHM(avgSec) : '—';
+
+  // Top project
+  let topProj = null, topSec = 0;
+  state.projects.forEach(proj => {
+    const secs = proj.sessions.filter(s=>sessionInDashFilter(s)).reduce((a,s)=>a+s.seconds,0);
+    if (secs > topSec) { topSec = secs; topProj = proj; }
+  });
+  document.getElementById('kpiTopProject').textContent = topProj ? `${topProj.icon} ${topProj.name}` : '—';
+  document.getElementById('kpiTopHours').textContent = topProj ? formatHM(topSec) : 'No data yet';
+
+  if (typeof Chart !== 'undefined') { renderBarChart(sessions); renderDonut(); }
+  else document.querySelectorAll('.chart-wrap, .donut-wrap, .donut-legend').forEach(el => { el.innerHTML = '<div class="no-data">Charts could not load. Check your internet connection and refresh.</div>'; });
+  renderProjectTotals();
+  renderTable(sessions);
+}
+
+// All-time hours per project, ranked. Plain HTML bars (no chart library needed), same colours as the donut.
+function renderProjectTotals() {
+  const list = document.getElementById('projectTotals');
+  const sub = document.getElementById('projectTotalsSub'), meta = document.getElementById('projectTotalsMeta');
+  const rows = state.projects.map((p, i) => ({
+    name: p.name, icon: p.icon, color: CHART_COLORS[i % CHART_COLORS.length],
+    secs: p.sessions.reduce((a, x) => a + x.seconds, 0), count: p.sessions.length
+  })).filter(r => r.secs > 0).sort((a, b) => b.secs - a.secs);
+
+  if (!rows.length) {
+    list.innerHTML = '<div class="no-data">No time tracked yet</div>';
+    sub.textContent = ''; meta.textContent = '';
+    return;
+  }
+  const total = rows.reduce((a, r) => a + r.secs, 0), max = rows[0].secs;
+  sub.textContent = `${rows.length} project${rows.length > 1 ? 's' : ''} · ${formatHM(total)}`;
+  list.innerHTML = rows.map(r => `
+    <div class="ptotal-row" title="${esc(r.name)} — ${r.count} session${r.count > 1 ? 's' : ''}">
+      <div class="ptotal-name">${r.icon} ${esc(r.name)}</div>
+      <div class="ptotal-track"><div class="ptotal-fill" style="width:${(r.secs / max * 100).toFixed(1)}%;background:${r.color}"></div></div>
+      <div class="ptotal-val">${formatHM(r.secs)}<small>${Math.round(r.secs / total * 100)}%</small></div>
+    </div>`).join('');
+  const first = Math.min(...state.projects.flatMap(p => p.sessions.map(x => x.start)));
+  meta.textContent = `Every session ever tracked, since ${fmtDate(first)}. The period filter above does not change this block.`;
+}
+
+// Hours grouped for the current filter: used by the on-screen chart and the printed report
+function getBuckets(sessions) {
+  let title, labels = [], data = [];
+  const hrs = sec => +((sec || 0) / 3600).toFixed(2);
+
+  if (dashFilter === 'day') {
+    title = 'Hours by Hour (Today)';
+    const byHour = {};
+    sessions.forEach(s => { const h = new Date(s.start).getHours(); byHour[h] = (byHour[h] || 0) + s.seconds; });
+    const hours = Object.keys(byHour).map(Number).sort((a, b) => a - b);
+    const mn = hours.length ? Math.min(...hours) : 6, mx = hours.length ? Math.max(...hours) : 18;
+    for (let h = mn; h <= mx; h++) { labels.push((h % 12 || 12) + (h < 12 ? 'am' : 'pm')); data.push(hrs(byHour[h])); }
+  } else if (dashFilter === 'week') {
+    title = 'Hours by Day (Last 7 Days)';
+    const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], byDay = {};
+    sessions.forEach(s => { const d = new Date(s.start).getDay(); byDay[d] = (byDay[d] || 0) + s.seconds; });
+    for (let i = 0; i < 7; i++) { labels.push(days[i]); data.push(hrs(byDay[i])); }
+  } else if (dashFilter === 'month') {
+    title = 'Hours by Week (This Month)';
+    const byWeek = {};
+    sessions.forEach(s => { const wk = Math.ceil(new Date(s.start).getDate() / 7); byWeek[wk] = (byWeek[wk] || 0) + s.seconds; });
+    for (let w = 1; w <= 5; w++) { labels.push(`Wk ${w}`); data.push(hrs(byWeek[w])); }
+  } else {
+    title = 'Hours by Month (This Year)';
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], byMonth = {};
+    sessions.forEach(s => { const m = new Date(s.start).getMonth(); byMonth[m] = (byMonth[m] || 0) + s.seconds; });
+    months.forEach((m, i) => { labels.push(m); data.push(hrs(byMonth[i])); });
+  }
+  return { title, labels, data };
+}
+
+function renderBarChart(sessions) {
+  const canvas = document.getElementById('barChart');
+  const ctx = canvas.getContext('2d');
+  if (barChartInst) { barChartInst.destroy(); barChartInst = null; }
+  const { title, labels, data } = getBuckets(sessions);
+  document.getElementById('barChartTitle').textContent = title;
+
+  barChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Hours',
+        data,
+        backgroundColor: 'rgba(22,163,74,0.75)',
+        borderColor: '#15803d',
+        borderWidth: 1,
+        borderRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y}h` } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, color: '#9ca3af' } },
+        y: {
+          beginAtZero: true,
+          ticks: { font: { size: 10 }, color: '#9ca3af', callback: v => v+'h' },
+          grid: { color: '#f3f4f6' }
+        }
+      }
+    }
+  });
+}
+
+function renderDonut() {
+  const canvas = document.getElementById('donutChart');
+  const ctx = canvas.getContext('2d');
+  if (donutChartInst) { donutChartInst.destroy(); donutChartInst=null; }
+
+  const projData = state.projects.map((proj,i) => ({
+    name: proj.name, icon: proj.icon,
+    secs: proj.sessions.filter(s=>sessionInDashFilter(s)).reduce((a,s)=>a+s.seconds,0),
+    color: CHART_COLORS[i % CHART_COLORS.length]
+  })).filter(p=>p.secs>0).sort((a,b)=>b.secs-a.secs);
+
+  const legend = document.getElementById('donutLegend');
+  legend.innerHTML = '';
+
+  if (!projData.length) {
+    canvas.style.display='none';
+    legend.innerHTML='<div style="text-align:center;color:#9ca3af;font-size:12px;padding:16px 0;">No data yet</div>';
+    return;
+  }
+  canvas.style.display='';
+
+  donutChartInst = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: projData.map(p=>p.name),
+      datasets: [{ data: projData.map(p=>+(p.secs/3600).toFixed(2)), backgroundColor: projData.map(p=>p.color), borderWidth: 2, borderColor:'#fff' }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '65%',
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed.toFixed(2)}h` } } }
+    }
+  });
+
+  const total = projData.reduce((a,p)=>a+p.secs,0);
+  projData.forEach(p => {
+    const pct = total ? Math.round(p.secs/total*100) : 0;
+    const row = document.createElement('div');
+    row.className='legend-row';
+    row.innerHTML=`<div class="legend-dot" style="background:${p.color}"></div><span class="legend-label">${p.icon} ${p.name}</span><span class="legend-val">${formatHMdec(p.secs)} (${pct}%)</span>`;
+    legend.appendChild(row);
+  });
+}
+
+function renderTable(sessions) {
+  const tbody = document.getElementById('sessionTableBody');
+  tbody.innerHTML='';
+
+  const sorted = [...sessions].sort((a,b)=>b.start-a.start);
+
+  if (!sorted.length) {
+    tbody.innerHTML=`<tr><td colspan="6" class="no-data">🌿 No sessions in this period</td></tr>`;
+    return;
+  }
+
+  sorted.forEach(sess => {
+    const tr = document.createElement('tr');
+    tr.innerHTML=`
+      <td>${fmtDate(sess.start)}</td>
+      <td><span class="project-badge">${sess.projectIcon} ${esc(sess.projectName)}</span></td>
+      <td>${fmtTime(sess.start)}</td>
+      <td>${fmtTime(sess.end)}</td>
+      <td><span class="duration-pill">${formatHM(sess.seconds)}</span></td>
+      <td class="col-act"><button class="del-btn" data-pid="${esc(sess.projectId)}" data-start="${sess.start}" title="Delete this time entry" aria-label="Delete this time entry">🗑</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+
+// ══ DELETE AN ENTRY ══
+// Deleted entries are remembered so "Pull from Sheets" does not bring them back.
+const DELETED_KEY = 'ws_deleted_sessions';
+function getDeleted() { try { return JSON.parse(localStorage.getItem(DELETED_KEY) || '[]'); } catch { return []; } }
+function addDeleted(keys) { localStorage.setItem(DELETED_KEY, JSON.stringify([...new Set([...getDeleted(), ...keys])])); }
+function isDeleted(projName, sess) {
+  const d = getDeleted();
+  return d.includes(`${projName}|${sess.start}`) || (sess.id && d.includes('id:' + sess.id));
+}
+
+function deleteSession(projId, start) {
+  state = loadState();   // work on the freshest saved data
+  const proj = state.projects.find(p => p.id === projId);
+  const idx = proj ? proj.sessions.findIndex(x => x.start === start) : -1;
+  if (idx < 0) { renderDashboard(); showToast('That entry was already removed'); return; }
+  const [gone] = proj.sessions.splice(idx, 1);
+  addDeleted([`${proj.name}|${gone.start}`].concat(gone._sheetId ? ['id:' + gone._sheetId] : []));
+  saveState();
+  renderDashboard();
+  showToast(`Deleted ${formatHM(gone.seconds)} entry from ${proj.name}`);
+  queueSheetDelete(proj, gone);   // and remove its row from the Google Sheet
+}
+
+// ── Remove the matching row from the Google Sheet too ──
+// Needs the version-2 Apps Script. Until then (or when offline) the deletion waits in a small
+// queue and goes through the next time the dashboard can reach the sheet.
+const PENDING_DEL_KEY = 'ws_pending_sheet_deletes';
+let sheetDeleteSupported = false, flushingDeletes = false;
+function getPendingDeletes() { try { return JSON.parse(localStorage.getItem(PENDING_DEL_KEY) || '[]'); } catch { return []; } }
+function setPendingDeletes(list) { localStorage.setItem(PENDING_DEL_KEY, JSON.stringify(list)); }
+
+function queueSheetDelete(proj, sess) {
+  const ids = [`${proj.id}-${sess.start}`]; if (sess._sheetId) ids.push(sess._sheetId);
+  const list = getPendingDeletes();
+  list.push({ key: `${proj.name}|${sess.start}`, project: proj.name, start: sess.start, ids });
+  setPendingDeletes(list);
+  flushSheetDeletes();
+}
+
+async function sheetSupportsDelete() {
+  if (sheetDeleteSupported) return true;
+  const res = await fetch(DASH_SHEETS_URL);          // health check; newer script reports version >= 2
+  const j = await res.json();
+  sheetDeleteSupported = !!(j && j.version >= 2);
+  return sheetDeleteSupported;
+}
+
+async function flushSheetDeletes() {
+  const list = getPendingDeletes();
+  if (!list.length || flushingDeletes || DASH_SHEETS_URL === 'YOUR_APPS_SCRIPT_URL_HERE') return;
+  flushingDeletes = true;
+  try {
+    if (!(await sheetSupportsDelete())) {
+      setSyncStatus('info', `⏳ ${list.length} deleted entr${list.length > 1 ? 'ies are' : 'y is'} still on your Google Sheet. Deploy the updated Apps Script (new version) and ${list.length > 1 ? 'they' : 'it'} will be removed automatically.`);
+      return;
+    }
+    const res = await fetch(DASH_SHEETS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'delete', items: list }) });
+    const j = await res.json();
+    if (!j.success) throw new Error(j.error || 'Delete failed');
+    const sent = new Set(list.map(x => x.key));
+    setPendingDeletes(getPendingDeletes().filter(x => !sent.has(x.key)));
+    setSyncStatus('success', j.deleted ? `✓ Also removed ${j.deleted} row${j.deleted > 1 ? 's' : ''} from Google Sheets` : '✓ Nothing left to remove on Google Sheets');
+  } catch (err) {
+    console.error('Sheet delete error:', err);
+    setSyncStatus('error', '⚠ Could not reach Google Sheets to remove the deleted entry. It will retry next time.');
+  } finally {
+    flushingDeletes = false;
+  }
+}
+
+function onTableClick(e) {
+  const del = e.target.closest('.del-btn'), yes = e.target.closest('.del-yes'), no = e.target.closest('.del-no');
+  if (del) {
+    del.closest('td').innerHTML = `<span class="del-confirm">Delete? <button class="del-yes" data-pid="${del.dataset.pid}" data-start="${del.dataset.start}">Yes</button><button class="del-no">No</button></span>`;
+  } else if (yes) {
+    deleteSession(yes.dataset.pid, Number(yes.dataset.start));
+  } else if (no) {
+    renderDashboard();
+  }
+}
+
+
+// ══ PULL — Sheets → Dashboard ══
+let pulling = false, lastPullAt = 0;
+const AUTO_PULL_MS = 2 * 60 * 1000;   // how often the dashboard checks the sheet by itself
+
+// opts.silent = automatic run: no button animation or toasts, and nothing is saved/redrawn unless the sheet changed something
+async function pullFromSheets(opts) {
+  const silent = !!(opts && opts.silent);
+  if (DASH_SHEETS_URL==='YOUR_APPS_SCRIPT_URL_HERE') { if (!silent) showToast('⚠️ Paste your Apps Script URL first'); return; }
+  if (pulling) return;
+  pulling = true;
+  const btn=document.getElementById('pullBtn');
+  if (!silent) { btn.classList.add('syncing'); btn.textContent='⟳ Syncing…'; }
+
+  try {
+    await flushSheetDeletes();   // clear out any waiting deletions first
+    if (!silent) setSyncStatus('info','⟳ Fetching latest data from Google Sheets…');
+
+    const res = await fetch(DASH_SHEETS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'pull' })
+    });
+    const json = await res.json();
+    if (!json.success) throw new Error(json.error||'Pull failed');
+
+    const sheetSessions = json.sessions || [];
+    let added=0, updated=0;
+
+    if (sheetSessions.length) {
+      // Re-read saved data right now — the tracker may have changed it while we waited on the network
+      state = loadState();
+      sheetSessions.forEach(sess => {
+        const projName = sess.project;
+        if (isDeleted(projName, sess)) return;   // you deleted this one on purpose
+        // Find or create the project locally
+        let proj = state.projects.find(p => p.name === projName);
+        if (!proj) {
+          const icons=['📁','🔧','✂️','🚜','🌾','💼','📝','🔑','🌳','⚡','🏡','📞','💧','🌿'];
+          proj = { id: uid(), name: projName, icon: icons[Math.floor(Math.random()*icons.length)], sessions: [] };
+          state.projects.push(proj);
+        }
+        // Already have it? Match by start time
+        const existingIdx = proj.sessions.findIndex(x => x.start === sess.start);
+        const newSession = { start: sess.start, end: sess.end, seconds: sess.seconds, _sheetId: sess.id };
+        if (existingIdx >= 0) {
+          const existing = proj.sessions[existingIdx];
+          if (existing.seconds !== sess.seconds || existing.end !== sess.end) {   // edited in the sheet
+            proj.sessions[existingIdx] = { ...existing, ...newSession };
+            updated++;
+          }
+        } else {
+          proj.sessions.push(newSession);
+          added++;
+        }
+      });
+      if (added || updated) { saveState(); renderDashboard(); }
+    }
+
+    lastPullAt = Date.now();
+    setLastSynced(); paintSyncLabel();
+
+    if (silent) {
+      if (added || updated) setSyncStatus('success', `✓ Synced from Google Sheets — ${added} new, ${updated} updated`);
+    } else {
+      btn.classList.remove('syncing'); btn.classList.add('synced'); btn.textContent='✓ Synced!';
+      if (!sheetSessions.length) { setSyncStatus('info','ℹ️ No sessions found in Google Sheets yet.'); showToast('No sessions in Sheets yet'); }
+      else { const msg=`✓ Sync complete — ${added} new, ${updated} updated from Google Sheets`; showToast(msg); setSyncStatus('success', msg); }
+      setTimeout(()=>{ btn.classList.remove('synced'); btn.textContent='⟳ Sync now'; },3000);
+    }
+  } catch(err) {
+    console.error('Pull error:', err);
+    paintSyncLabel(true);
+    if (!silent) {
+      btn.classList.remove('syncing'); btn.classList.add('error'); btn.textContent='✕ Failed';
+      setSyncStatus('error','✕ Sync failed — check your connection and try again');
+      showToast('Sync failed');
+      setTimeout(()=>{ btn.classList.remove('error'); btn.textContent='⟳ Sync now'; },3000);
+    }
+  } finally {
+    pulling = false;
+  }
+}
+
+// "Auto-sync on · last synced 5:42 PM"
+function paintSyncLabel(failed) {
+  const el = document.getElementById('lastSyncedLabel');
+  if (!el) return;
+  const ls = getLastSynced();
+  el.classList.toggle('warn', !!failed);
+  el.textContent = failed ? 'Auto-sync paused — can’t reach Sheets' + (ls ? ` · last synced ${ls}` : '')
+                          : 'Auto-sync on' + (ls ? ` · last synced ${ls}` : '');
+}
+
+
+// ══ SYNC STATUS ══
+function setSyncStatus(type, msg) {
+  const bar = document.getElementById('syncStatusBar');
+  bar.className = 'sync-status-bar show ' + type;
+  bar.textContent = msg;
+  if (type === 'success') setTimeout(()=>{ bar.classList.remove('show'); }, 6000);
+}
+
+function setLastSynced() {
+  const now = new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true});
+  localStorage.setItem('ws_last_synced', now);
+}
+
+function getLastSynced() {
+  return localStorage.getItem('ws_last_synced') || null;
+}
+
+
+// ══ PRINT ══
+// The PDF is its own layout (not the screen dashboard squeezed onto paper): summary numbers,
+// key takeaways, where the time went, a trend chart, then the day-by-day log.
+
+// The date range the current filter covers, plus the matching earlier range for comparisons
+function periodInfo() {
+  const now = new Date(), f = (d, o) => d.toLocaleDateString('en-US', o);
+  if (dashFilter === 'day')
+    return { label: f(now, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }), name: 'Today', prev: null };
+  if (dashFilter === 'week') {
+    const w = new Date(now); w.setDate(w.getDate() - 7);
+    const w2 = new Date(w);  w2.setDate(w2.getDate() - 7);
+    return { label: `${f(w, { month: 'short', day: 'numeric' })} – ${f(now, { month: 'short', day: 'numeric', year: 'numeric' })}`,
+             name: 'Last 7 days', prev: [w2.getTime(), w.getTime()], prevName: 'the 7 days before' };
+  }
+  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  if (dashFilter === 'month')
+    return { label: f(now, { month: 'long', year: 'numeric' }), name: 'This month',
+             prev: [new Date(y, m - 1, 1).getTime(), Math.min(new Date(y, m - 1, d + 1).getTime(), new Date(y, m, 1).getTime())],
+             prevName: 'the same days last month' };
+  return { label: String(y), name: 'This year',
+           prev: [new Date(y - 1, 0, 1).getTime(), new Date(y - 1, m, d + 1).getTime()], prevName: 'the same stretch of last year' };
+}
+
+function secondsBetween(a, b) {
+  let t = 0;
+  state.projects.forEach(p => p.sessions.forEach(x => { if (x.start >= a && x.start < b) t += x.seconds; }));
+  return t;
+}
+
+function buildPrintReport() {
+  state = loadState();
+  const sessions = getAllDashSessions(), info = periodInfo();
+  const total = sessions.reduce((a, x) => a + x.seconds, 0);
+  const el = document.getElementById('printReport');
+  const now = new Date();
+  const generated = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + ' at ' +
+                    now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+  const head = `
+    <div class="pr-head">
+      <div class="pr-brand"><h1>🌿 WS Lawn Care — Time Report</h1><p>Where your time went and what stands out</p></div>
+      <div class="pr-period"><b>${esc(info.label)}</b><span>${info.name} · Generated ${generated}</span></div>
+    </div>`;
+  const foot = `<div class="pr-foot"><span>WS Lawn Care Services, LLC · Titusville, FL</span><span>Time Tracker report</span></div>`;
+  if (!sessions.length) { el.innerHTML = head + '<div class="pr-empty">No time was tracked in this period.</div>' + foot; return; }
+
+  // ── numbers ──
+  const byProj = {}, byDay = {}, byHour = {};
+  sessions.forEach(x => {
+    const o = byProj[x.projectId] || (byProj[x.projectId] = { id: x.projectId, name: x.projectName, icon: x.projectIcon, secs: 0, count: 0 });
+    o.secs += x.seconds; o.count++;
+    const dk = new Date(x.start).toDateString();
+    const dd = byDay[dk] || (byDay[dk] = { ts: x.start, secs: 0 });
+    dd.secs += x.seconds;
+    const h = new Date(x.start).getHours(); byHour[h] = (byHour[h] || 0) + x.seconds;
+  });
+  const projData = Object.values(byProj).sort((a, b) => b.secs - a.secs);
+  projData.forEach(p => {
+    const i = state.projects.findIndex(q => q.id === p.id);
+    p.color = CHART_COLORS[(i < 0 ? 0 : i) % CHART_COLORS.length];
+    p.pct = Math.round(p.secs / total * 100);
+  });
+  const activeDays = Object.keys(byDay).length;
+  const avgSession = Math.round(total / sessions.length);
+  const longest = sessions.reduce((a, x) => x.seconds > a.seconds ? x : a, sessions[0]);
+  const dayLabel = ts => new Date(ts).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const top = projData[0];
+
+  // ── key takeaways ──
+  const tk = [];
+  tk.push(['⏱', `<b>${formatHM(total)}</b> tracked across <b>${sessions.length}</b> session${sessions.length > 1 ? 's' : ''} on <b>${activeDays}</b> day${activeDays > 1 ? 's' : ''}.`]);
+  tk.push(['🏆', `Most time went to <b>${top.icon} ${esc(top.name)}</b> — ${formatHM(top.secs)}, <b>${top.pct}%</b> of everything tracked.`]);
+  if (projData.length >= 3) {
+    const n = projData.length >= 4 ? 3 : 2;
+    const share = Math.round(projData.slice(0, n).reduce((a, p) => a + p.secs, 0) / total * 100);
+    tk.push(['🎯', `Your top ${n} projects made up <b>${share}%</b> of your time.`]);
+  }
+  if (dashFilter === 'day') {
+    const ph = Object.keys(byHour).map(Number).sort((a, b) => byHour[b] - byHour[a])[0];
+    tk.push(['⏰', `Most active hour: <b>${ph % 12 || 12} ${ph < 12 ? 'AM' : 'PM'}</b> (${formatHM(byHour[ph])}).`]);
+  } else {
+    const bd = Object.values(byDay).sort((a, b) => b.secs - a.secs)[0];
+    tk.push(['📅', `Busiest day: <b>${dayLabel(bd.ts)}</b> — ${formatHM(bd.secs)}.`]);
+  }
+  tk.push(['📏', `Longest single session: <b>${formatHM(longest.seconds)}</b> on ${esc(longest.projectName)} (${dayLabel(longest.start)}). Average session: <b>${formatHM(avgSession)}</b>` +
+                 (activeDays > 1 ? `; average per active day: <b>${formatHM(Math.round(total / activeDays))}</b>.` : '.')]);
+  if (info.prev) {
+    const pt = secondsBetween(info.prev[0], info.prev[1]);
+    if (pt > 0) {
+      const diff = total - pt, pct = Math.round(Math.abs(diff) / pt * 100);
+      tk.push([diff >= 0 ? '📈' : '📉', diff === 0 ? `Same as ${info.prevName} (${formatHM(pt)}).`
+        : `<b>${diff > 0 ? 'Up' : 'Down'} ${formatHM(Math.abs(diff))} (${diff > 0 ? '+' : '−'}${pct}%)</b> compared with ${info.prevName} (${formatHM(pt)}).`]);
+    }
+  }
+  const spent = state.projects.filter(p => p.allocatedSeconds && projLoggedAll(p) >= p.allocatedSeconds);
+  if (spent.length) tk.push(['⏳', `Time block fully used on: <b>${spent.map(p => esc(p.name)).join(', ')}</b>.`]);
+
+  // ── where time went ──
+  const names = projData.slice(0, 3).map(p => `<b>${p.icon} ${esc(p.name)}</b> (${p.pct}%)`);
+  const rest = projData.slice(3);
+  let story = `Most of your time went to <b>${top.icon} ${esc(top.name)}</b> — ${formatHM(top.secs)}, ${top.pct}% of the total.`;
+  if (names.length > 1) story += ` Next came ${names.slice(1).join(' and ')}.`;
+  if (rest.length) story += ` The other ${rest.length} project${rest.length > 1 ? 's' : ''} shared ${Math.round(rest.reduce((a, p) => a + p.secs, 0) / total * 100)}%.`;
+  if (projData.length > 1) story += top.pct >= 60 ? ' This was a tightly focused period.' : (top.pct < 40 && projData.length >= 4 ? ' Your time was spread across many projects.' : '');
+
+  const projRows = projData.map((p, i) => `
+    <tr>
+      <td class="pr-rank">${i + 1}</td>
+      <td><span class="pr-swatch" style="background:${p.color}"></span>${p.icon} ${esc(p.name)}</td>
+      <td class="num">${formatHM(p.secs)}</td>
+      <td style="width:32%"><div class="pr-bar"><i style="width:${Math.max(2, p.secs / total * 100)}%;background:${p.color}"></i></div></td>
+      <td class="num">${p.pct}%</td>
+      <td class="num">${p.count}</td>
+      <td class="num">${formatHM(Math.round(p.secs / p.count))}</td>
+    </tr>`).join('');
+
+  // ── trend chart (plain HTML bars so it always prints crisp) ──
+  const bk = getBuckets(sessions), mx = Math.max(...bk.data, 0.01);
+  const chart = bk.data.map(v => `
+    <div class="pr-col${v === mx ? ' max' : ''}"><span class="val">${v ? v + 'h' : ''}</span><div class="bar" style="height:${v ? Math.max(2, Math.round(v / mx * 78)) : 0}px"></div></div>`).join('');
+  const labels = bk.labels.map(l => `<span>${l}</span>`).join('');
+
+  // ── day-by-day log ──
+  const days = {};
+  [...sessions].sort((a, b) => a.start - b.start).forEach(x => { (days[new Date(x.start).toDateString()] = days[new Date(x.start).toDateString()] || []).push(x); });
+  const logRows = Object.keys(days).sort((a, b) => new Date(b) - new Date(a)).map(k => {
+    const list = days[k], sub = list.reduce((a, x) => a + x.seconds, 0);
+    return `<tr class="day-row"><td colspan="3">${new Date(list[0].start).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</td><td class="num">${formatHM(sub)}</td></tr>` +
+      list.map(x => `<tr><td>${x.projectIcon} ${esc(x.projectName)}</td><td>${fmtTime(x.start)}</td><td>${fmtTime(x.end)}</td><td class="num">${formatHM(x.seconds)}</td></tr>`).join('');
+  }).join('');
+
+  el.innerHTML = head + `
+    <div class="pr-kpis">
+      <div class="pr-kpi hl"><div class="l">Total time</div><div class="v">${formatHM(total)}</div><div class="s">${info.name}</div></div>
+      <div class="pr-kpi"><div class="l">Sessions</div><div class="v">${sessions.length}</div><div class="s">on ${activeDays} day${activeDays > 1 ? 's' : ''}</div></div>
+      <div class="pr-kpi"><div class="l">Avg session</div><div class="v">${formatHM(avgSession)}</div><div class="s">per entry</div></div>
+      <div class="pr-kpi"><div class="l">Top project</div><div class="v" style="font-size:13px;padding:3px 0">${top.icon} ${esc(top.name)}</div><div class="s">${formatHM(top.secs)} · ${top.pct}%</div></div>
+    </div>
+    <div class="pr-sec"><h2>Key takeaways</h2><div class="pr-take"><ul>${tk.map(t => `<li><span class="ic">${t[0]}</span><span>${t[1]}</span></li>`).join('')}</ul></div></div>
+    <div class="pr-sec"><h2>Where your time went</h2>
+      <p class="pr-summary">${story}</p>
+      <table class="pr-proj"><thead><tr><th></th><th>Project</th><th class="num">Time</th><th>Share</th><th class="num">%</th><th class="num">Sessions</th><th class="num">Avg</th></tr></thead><tbody>${projRows}</tbody></table>
+    </div>
+    <div class="pr-sec"><h2>${bk.title}</h2><div class="pr-chart">${chart}</div><div class="pr-labels">${labels}</div></div>
+    <div class="pr-sec log"><h2>Session log by day</h2>
+      <table class="pr-table"><thead><tr><th>Project</th><th>Start</th><th>End</th><th class="num">Duration</th></tr></thead><tbody>${logRows}</tbody></table>
+    </div>` + foot;
+}
+
+function projLoggedAll(p) { return p.sessions.reduce((a, x) => a + x.seconds, 0); }
+
+function printDashboard() { buildPrintReport(); window.print(); }
+
+
+// ══ TOAST ══
+function showToast(msg) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2400);
+}
+
+
+// ══ BOOT ══
+
+function notifyDashHeight() {
+  const h = document.getElementById('dashboard').getBoundingClientRect().height;
+  window.parent.postMessage({ type: 'ws-dashboard-resize', height: Math.ceil(h) + 48 }, '*');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('sessionTableBody').addEventListener('click', onTableClick);
+  window.addEventListener('beforeprint', buildPrintReport);   // also covers Ctrl+P
+  // The tracker page (or another tab) saves new sessions — refresh live
+  window.addEventListener('storage', e => {
+    if (e.key !== STORAGE_KEY) return;
+    state = loadState();
+    renderDashboard();
+  });
+
+  // Tell the parent page how tall the dashboard is so the iframe fits it
+  if (window.ResizeObserver) new ResizeObserver(notifyDashHeight).observe(document.getElementById('dashboard'));
+
+  setInterval(renderDashboard, 30000);
+  renderDashboard();
+  setTimeout(notifyDashHeight, 200);
+  paintSyncLabel();
+
+  // ── Auto pull: on open, every couple of minutes, and whenever you return to this tab ──
+  pullFromSheets({ silent: true });
+  setInterval(() => { if (!document.hidden) pullFromSheets({ silent: true }); }, AUTO_PULL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - lastPullAt > 60000) pullFromSheets({ silent: true });
+  });
+});
+
+</script>
+</body>
+</html>

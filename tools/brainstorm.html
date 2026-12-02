@@ -694,7 +694,7 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
     <button class="tab" type="button" role="tab" id="tabMap" aria-selected="false" aria-label="Mind map"><span class="tl">Mind map</span><span class="ts" aria-hidden="true">Mind map</span></button>
     <button class="tab" type="button" role="tab" id="tabKb" aria-selected="false" aria-label="5 Components of Growth"><span class="tl">5 Components of Growth</span><span class="ts" aria-hidden="true">Growth</span><span class="tabcount" id="kbCount" hidden></span></button>
     <button class="tab" type="button" role="tab" id="tabTime" aria-selected="false" aria-label="Time Tracker"><span class="tl">Time Tracker</span><span class="ts" aria-hidden="true">Time</span><span class="ttdot" id="ttDot" hidden title="A timer is running"></span></button>
-    <a class="tab tablink" id="tabDash" href="https://wsemployeeservices.wslawncareservicesllc.com/portal/dashboard/view/163249" target="_blank" rel="noopener" title="Opens in a new tab" aria-label="Activity Dashboard (opens in a new tab)"><span class="tl">Activity Dashboard</span><span class="ts" aria-hidden="true">Activity</span> <span aria-hidden="true">↗</span></a>
+    <button class="tab" type="button" role="tab" id="tabDash" aria-selected="false" aria-label="Activity Dashboard"><span class="tl">Activity Dashboard</span><span class="ts" aria-hidden="true">Activity</span></button>
   </nav>
 
   <div class="filters">
@@ -756,6 +756,7 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
     </div>
   </section>
   <section class="tt" id="tt" hidden aria-label="Time Tracker"><iframe id="ttFrame" title="WS Time Tracker"></iframe></section>
+  <section class="tt" id="dashSec" hidden aria-label="Activity Dashboard"><iframe id="dashFrame" title="Activity Dashboard"></iframe></section>
   </div>
 </div>
 
@@ -5062,6 +5063,7 @@ PC9odG1sPgo=
   /* ---------- Time Tracker tab ----------
      The tracker runs in its own frame, so its styles and code stay apart from the board. The room hands it every
      note and task to list as a project, and the tracker reports back time worked on a note. */
+  var dashFrame = $('#dashFrame'), dashSec = $('#dashSec'), tabDash = $('#tabDash');
   var ttFrame = $('#ttFrame'), ttSec = $('#tt'), tabTime = $('#tabTime'), ttDot = $('#ttDot'), ttReady = false, ttT = 0;
   function fmtDur(sec) {
     var m = Math.round(sec / 60);
@@ -5134,20 +5136,23 @@ PC9odG1sPgo=
   setTimeout(ttDotUi, 400);
 
   function applyView() {
-    var k = view === 'kb', m = view === 'map', t = view === 'time';
-    appRoot.classList.toggle('intt', t);
+    var k = view === 'kb', m = view === 'map', t = view === 'time', d = view === 'dash';
+    appRoot.classList.toggle('intt', t || d);
     appRoot.classList.toggle('inkb', k);
     appRoot.classList.toggle('inmap', m);
     appRoot.classList.toggle('inboard', view === 'board');
-    board.hidden = k || t;
-    zoomBar.hidden = t;
+    board.hidden = k || t || d;
+    zoomBar.hidden = t || d;
     kb.hidden = !k;
     ttSec.hidden = !t;
+    dashSec.hidden = !d;
+    if (d && !dashFrame.getAttribute('src')) dashFrame.setAttribute('src', 'activity-dashboard.html');
     if (k) applyKZoom(); else zoomUi();
     tabBoard.setAttribute('aria-selected', view === 'board' ? 'true' : 'false');
     tabMap.setAttribute('aria-selected', m ? 'true' : 'false');
     tabKb.setAttribute('aria-selected', k ? 'true' : 'false');
     tabTime.setAttribute('aria-selected', t ? 'true' : 'false');
+    tabDash.setAttribute('aria-selected', d ? 'true' : 'false');
     quickText.placeholder = k ? 'Type a task and press Enter (it lands in the inbox)' : 'Type a thought and press Enter';
     mpUi();
     emptyUi();
@@ -5170,6 +5175,7 @@ PC9odG1sPgo=
   tabMap.addEventListener('click', function () { setView('map'); });
   tabKb.addEventListener('click', function () { setView('kb'); });
   tabTime.addEventListener('click', function () { setView('time'); });
+  tabDash.addEventListener('click', function () { setView('dash'); });
 
   /* ---------- fit the board to the space the page really has ----------
      Inside a portal the page often starts well below the top of the window, so a full-window
@@ -5195,7 +5201,7 @@ PC9odG1sPgo=
   syncUndoUi();
   applyView();
   if (state.notes.length || state.nodes.length) focusOnce();
-  try { var tv = localStorage.getItem(TAB_KEY); if (tv === 'kb' || tv === 'map' || tv === 'time') setTimeout(function () { setView(tv); }, 0); } catch (e) { /* ignore */ }
+  try { var tv = localStorage.getItem(TAB_KEY); if (tv === 'kb' || tv === 'map' || tv === 'time' || tv === 'dash') setTimeout(function () { setView(tv); }, 0); } catch (e) { /* ignore */ }
   buildSwatches();
   buildChips();
   buildPriChips();

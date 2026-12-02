@@ -60,8 +60,7 @@ so nothing needs saving first; re-enter the shared key in its settings only if y
 **Done: Mowing Estimator** (`tools/mowing.html`, unchanged copy). It styles itself from the Tailwind CDN, so it needs signal on first load (as before).
 
 **Done: Brainstorm Room** (`tools/brainstorm.html`, admin only; includes the Time Tracker tab; SuiteDash avatar link removed). Its board and any running timer
-are saved per address, so they start empty here: stop a running timer in the old copy first. The "Activity Dashboard" tab still opens its SuiteDash page in a new tab;
-remove that tab (`#tabDash`) when SuiteDash is retired. Its Apps Script sync key is still inside the page (as it was in the old repos); consider rotating it in Code.gs.
+are saved per address, so they start empty here: stop a running timer in the old copy first. Its "Activity Dashboard" tab now opens in-house (`tools/activity-dashboard.html`, same time data as the Time Tracker, same Apps Script sheet), so nothing links back to SuiteDash. Its Apps Script sync key is still inside the page (as it was in the old repos); consider rotating it in Code.gs.
 
 All six tools plus Brainstorm Room are moved in. Remaining clean-up: Knowledge Base, the temporary Tools page, retiring the old SuiteDash pages and old github.io copies.
 
