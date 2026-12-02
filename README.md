@@ -64,9 +64,13 @@ are saved per address, so they start empty here: stop a running timer in the old
 
 All six tools plus Brainstorm Room are moved in. Knowledge Base stays a framed link to the Trails help site. Remaining clean-up: retiring the old SuiteDash pages and old github.io copies.
 
-## Navigation (phone-style)
-No bottom bar. Home is the root screen. The avatar (top right, every screen) opens Profile; the ← on any other screen returns Home.
-The temporary Tools list has been removed; every tool is reached from Home tiles.
+## Navigation
+Home is the root screen (full page, no menu). Every other screen is a bare page with only a collapsible side menu:
+- Desktop: a left menu that collapses to an icon rail (« / »; remembered per browser).
+- Phone: tap the green tab on the left edge to slide the menu in; tap outside or « to close.
+- The avatar opens Profile on Home, and goes back to Home on every other screen (as in the old SuiteDash). The menu's
+  name row also goes Home, and Profile is the last menu item. Switching tools from the menu keeps Home one step back.
+- To add a tool: add it to `TOOLS` in `config.js` and an icon in `ICONS` in `app.js`.
 
 ## 6. Home page notes
 `home.html` receives `?name=` and `?role=` from the app, so tiles and the greeting follow the real Firebase role.

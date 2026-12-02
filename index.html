@@ -34,22 +34,63 @@ label.f{display:block;font-size:.85rem;color:var(--mut);margin:12px 0 4px}
 .tag{text-align:center;color:var(--mut);font-size:.8rem;margin-top:18px}
 
 /* App shell: fills the whole window on phone and desktop alike. */
-#app{height:100%;position:relative;background:var(--bg);overflow:hidden}
-#view{position:absolute;inset:0;overflow:hidden}
+#app{height:100%;position:relative;background:var(--bg);overflow:hidden;display:flex}
+#view{position:relative;flex:1;min-width:0;overflow:hidden}
 .page{position:absolute;inset:0;overflow:auto}
 .pbody{padding:16px;max-width:680px;margin:0 auto}
+@media (max-width:819.98px){#pProfile .pbody{padding-top:60px}}
+@media (min-width:820px){#pProfile .pbody{padding-top:28px}}
 #homeFrame,#toolFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
-.tbar{position:sticky;top:0;z-index:2;height:48px;display:flex;align-items:center;gap:6px;padding:0 64px 0 6px;background:var(--g);color:#fff;font-weight:600}
-.tbar button{background:none;border:0;color:#fff;font-size:1.3rem;line-height:1;padding:10px 12px;border-radius:8px}
-.tbar button:active{background:rgba(255,255,255,.18)}
-#pTool .tbar{position:absolute;left:0;right:0;top:0}
-#toolFrame{top:48px;height:calc(100% - 48px)}
-/* Avatar: top right on every screen, opens Profile */
-#avatarBtn{position:absolute;z-index:5;padding:0;border:0;border-radius:50%;overflow:hidden;background:#E6EBE4;color:#14201A;display:flex;align-items:center;justify-content:center;font-weight:700;width:44px;height:44px;top:calc(10px + env(safe-area-inset-top));right:14px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+/* Avatar: Home screen = opens Profile; every other screen = back to Home (like the old SuiteDash avatar) */
+#avatarBtn{position:absolute;z-index:6;padding:0;border:0;border-radius:50%;overflow:hidden;background:#E6EBE4;color:#14201A;display:flex;align-items:center;justify-content:center;font-weight:700;width:36px;height:36px;top:calc(8px + env(safe-area-inset-top));right:10px;font-size:.95rem;box-shadow:0 1px 5px rgba(0,0,0,.25)}
 #avatarBtn:hover,#avatarBtn:focus-visible{box-shadow:0 0 0 3px rgba(33,163,72,.35)}
 #avatarBtn img{width:100%;height:100%;object-fit:cover;display:block}
-#app[data-page=tool] #avatarBtn{width:36px;height:36px;top:6px;right:10px;font-size:.95rem}
-#app[data-page=profile] #avatarBtn{display:none}
+#app[data-page=home] #avatarBtn{width:44px;height:44px;top:calc(10px + env(safe-area-inset-top));right:14px;font-size:1rem;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+
+/* Side menu (collapsible). Not shown on Home. */
+#nav{display:none;flex-direction:column;width:250px;flex:none;background:#fff;border-right:1px solid var(--line);z-index:40;overflow-y:auto;overflow-x:hidden}
+#app:not([data-page=home]) #nav{display:flex}
+.nhead{display:flex;align-items:center;gap:8px;padding:14px 12px 8px}
+.nhead img{width:46px;height:46px;border-radius:12px;flex:none}
+.ntog{margin-left:auto;background:none;border:0;color:var(--g);width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0}
+.ntog:hover{background:#eef3ef}
+.nuser,.nitem{display:flex;align-items:center;gap:12px;width:calc(100% - 20px);margin:0 10px 6px;padding:10px 12px;border:0;border-radius:10px;background:#f1f3f2;color:var(--tx);text-align:left;font-size:.95rem;font-weight:500}
+.nuser{background:#e4e8e5;margin-bottom:12px}
+.nitem:hover,.nuser:hover{background:#e7ece8}
+.nitem.on{background:#cfe6d5;color:#14201A;font-weight:600}
+.nitem svg,.nuser svg{flex:none}
+.nav-av{width:34px;height:34px;border-radius:50%;background:var(--g);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;flex:none}
+.nav-av img{width:100%;height:100%;object-fit:cover}
+.ntxt{min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.ntxt b{font-size:.85rem;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ntxt small{color:var(--mut);font-size:.72rem;font-weight:400}
+.nlbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nsp{flex:1}
+#nav .nitem:last-child{margin-bottom:14px}
+/* collapsed icon rail (desktop) */
+body.navmini #nav{width:68px}
+body.navmini .ntxt,body.navmini .nlbl{display:none}
+body.navmini .nhead{flex-direction:column;padding:12px 11px 6px}
+body.navmini .ntog{margin:0}
+body.navmini .nuser,body.navmini .nitem{justify-content:center;padding:10px 0;gap:0;width:calc(100% - 16px);margin-left:8px;margin-right:8px}
+#navBack,#menuTab{display:none}
+@media (max-width:819.98px){
+  /* phone: bare page; the menu slides over it from the left */
+  #nav{position:fixed;left:0;top:0;bottom:0;width:min(82vw,300px);transform:translateX(-102%);transition:transform .22s ease;box-shadow:none;padding-top:env(safe-area-inset-top)}
+  #app:not([data-page=home]) #nav{display:flex}
+  #nav.open{transform:none;box-shadow:6px 0 28px rgba(0,0,0,.28)}
+  body.navmini #nav{width:min(82vw,300px)}
+  body.navmini .ntxt,body.navmini .nlbl{display:block}
+  body.navmini .ntxt{display:flex}
+  body.navmini .nhead{flex-direction:row;padding:14px 12px 8px}
+  body.navmini .nuser,body.navmini .nitem{justify-content:flex-start;gap:12px;padding:10px 12px;width:calc(100% - 20px);margin-left:10px;margin-right:10px}
+  #navBack.show{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:35}
+  #app:not([data-page=home]) #menuTab{display:flex;position:fixed;left:0;top:42%;z-index:6;width:18px;height:64px;padding:0;border:0;border-radius:0 12px 12px 0;background:rgba(33,163,72,.88);color:#fff;align-items:center;justify-content:center;box-shadow:1px 1px 5px rgba(0,0,0,.25)}
+  #nav.open ~ #menuTab{display:none!important}
+}
+@media (min-width:820px){
+  #app:not([data-page=home]) #avatarBtn{display:none}
+}
 
 h2{margin:4px 0 12px;font-size:1.15rem}
 
@@ -94,14 +135,18 @@ h2{margin:4px 0 12px;font-size:1.15rem}
 
 <!-- APP -->
 <div id="app" hidden data-page="home">
+  <aside id="nav" aria-label="Menu">
+    <div class="nhead"><img src="icons/icon-192.png" alt="WS Lawn Care"><button class="ntog" id="navToggle" type="button" aria-label="Collapse menu" title="Collapse menu"></button></div>
+    <button class="nuser" id="navHome" type="button" title="Back to Home"><span class="nav-av" id="navAv"></span><span class="ntxt"><b id="navName"></b><small>Back to Home</small></span></button>
+    <div id="navList" style="display:contents"></div>
+  </aside>
+  <div id="navBack"></div>
   <div id="view">
     <div id="pHome" class="page"><iframe id="homeFrame" title="Home" allow="clipboard-write"></iframe></div>
     <div id="pTool" class="page" hidden>
-      <div class="tbar"><button class="back" aria-label="Back to home">←</button><span id="toolTitle"></span></div>
       <iframe id="toolFrame" title="Tool" allow="clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
     </div>
     <div id="pProfile" class="page" hidden>
-      <div class="tbar"><button class="back" aria-label="Back to home">←</button><span>Profile</span></div>
       <div class="pbody">
         <div class="card">
           <div class="who">
@@ -144,6 +189,7 @@ h2{margin:4px 0 12px;font-size:1.15rem}
     </div>
   </div>
   <button id="avatarBtn" type="button" aria-label="Open my profile"></button>
+  <button id="menuTab" type="button" aria-label="Open menu"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
 </div>
 <div id="toast" role="status"></div>
 

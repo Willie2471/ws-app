@@ -10,7 +10,7 @@ import { HOME_PAGE, TOOLS, USERNAME_EMAILS } from "./config.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -77,6 +77,7 @@ onAuthStateChanged(auth, async user => {
 });
 
 /* ---------- router (phone-style: Home is the root; back always returns Home) ---------- */
+const phoneMQ = window.matchMedia("(max-width:819.98px)");
 const frameSrc = new WeakMap();
 function setFrame(el, url) {
   if (frameSrc.get(el) === url) return;
@@ -92,16 +93,18 @@ function go(route) {
   const r = name === "tool" ? "tool/" + arg : name;
   for (const [k, id] of Object.entries(pages)) $(id).hidden = k !== name;
   $("app").dataset.page = name;
-  document.querySelector('meta[name="theme-color"]').content = name === "home" ? "#F3F6F1" : "#21A348";   // phone status bar: blends into Home, green over the green bar
   if (name === "home") { depth = 0; ensureHome(); }
   else { let n = history.state && history.state.n; if (n == null) n = depth + 1; depth = n; }
   if (name !== "tool") setFrame($("toolFrame"), "about:blank");
+  markNav(r); closeNav();
   history.replaceState({ n: depth }, "", "#" + r);
 }
 function nav(route) { history.pushState({ n: depth + 1 }, "", "#" + route); go(route); }
 function goHome() { if (depth > 0) history.go(-depth); else go("home"); }
-document.querySelectorAll(".back").forEach(b => b.addEventListener("click", goHome));
-$("avatarBtn").addEventListener("click", () => { if ($("app").dataset.page !== "profile") nav("profile"); });
+// Avatar: on Home it opens Profile; on every other screen it goes back to Home (as the old SuiteDash avatar did).
+$("avatarBtn").addEventListener("click", () => { if ($("app").dataset.page === "home") nav("profile"); else goHome(); });
+// Switching between screens from the side menu replaces the current one, so Back / the avatar always return Home in one step.
+function navTo(route) { if ($("app").dataset.page === "home") return nav(route); history.replaceState({ n: depth }, "", "#" + route); go(route); }
 window.addEventListener("hashchange", () => { if (auth.currentUser) go(location.hash.slice(1) || "home"); });
 function startRoute() {                          // first screen after sign-in; deep links still have Home underneath
   const first = location.hash.slice(1) || (new URLSearchParams(location.search).get("channel") ? "tool/staff-hub" : "home");
@@ -121,8 +124,59 @@ function openTool(id) {
   let src = t.native || t.url;
   if (t.id === "staff-hub" && t.native) { const ch = new URLSearchParams(location.search).get("channel"); if (ch) src += "?channel=" + encodeURIComponent(ch); }
   if (!src || src.startsWith("PASTE")) { toast(t.name + " isn't set up yet."); return false; }
-  $("toolTitle").textContent = t.name; setFrame($("toolFrame"), src); return true;
+  // On phones the avatar floats over the top-right corner; tools that know the "noavatar" flag leave room for it.
+  if (phoneMQ.matches && t.native) src += (src.includes("?") ? "&" : "?") + "noavatar=1";
+  setFrame($("toolFrame"), src); return true;
 }
+
+/* ---------- side menu (collapsible rail on desktop, slide-over drawer on phone) ---------- */
+const svg = d => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+const ICONS = {
+  estimator: "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10zM2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12",
+  mowing: "M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
+  "staff-hub": "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  maintenance: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z",
+  "quick-add": "M13 2L3 14h9l-1 8 10-12h-9z",
+  survey: "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 2h6v4H9zM8 12h8M8 16h5",
+  help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
+  brainstorm: "M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.6 1 1.3 1 2.3h6c0-1 .4-1.7 1-2.3A7 7 0 0 0 12 2z",
+  profile: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
+};
+const CHEV_L = "M11 17l-5-5 5-5M18 17l-5-5 5-5", CHEV_R = "M13 17l5-5-5-5M6 17l5-5-5-5";
+const NAV_MINI = "ws_nav_mini";
+function buildNav() {
+  if (!me) return;
+  const items = visibleTools().map(t => ({ route: "tool/" + t.id, label: t.name, icon: ICONS[t.id] || ICONS.help }));
+  items.push({ route: "profile", label: "Profile", icon: ICONS.profile });
+  $("navList").innerHTML = items.map(i => `<button class="nitem" type="button" data-route="${i.route}" title="${i.label}">${svg(i.icon)}<span class="nlbl">${i.label}</span></button>`).join("");
+  const first = (me.name || "").trim().split(" ")[0] || "Staff";
+  $("navName").textContent = (me.role === "admin" ? "Admin " : "") + first;
+  const av = $("navAv"); av.innerHTML = "";
+  if (me.avatar) { const i = new Image(); i.src = me.avatar; i.alt = ""; av.appendChild(i); } else av.textContent = initial(me.name);
+  markNav(location.hash.slice(1));
+  setToggleIcon();
+}
+function markNav(route) { document.querySelectorAll("#navList .nitem").forEach(b => b.classList.toggle("on", b.dataset.route === route)); }
+function setToggleIcon() {
+  const mini = document.body.classList.contains("navmini") && !phoneMQ.matches;
+  $("navToggle").innerHTML = svg(mini ? CHEV_R : CHEV_L);
+  $("navToggle").setAttribute("aria-label", mini ? "Expand menu" : "Collapse menu");
+}
+function openNav() { $("nav").classList.add("open"); $("navBack").classList.add("show"); }
+function closeNav() { $("nav").classList.remove("open"); $("navBack").classList.remove("show"); }
+try { if (localStorage.getItem(NAV_MINI) === "1") document.body.classList.add("navmini"); } catch {}
+$("navToggle").addEventListener("click", () => {
+  if (phoneMQ.matches) return closeNav();
+  const mini = document.body.classList.toggle("navmini");
+  try { localStorage.setItem(NAV_MINI, mini ? "1" : "0"); } catch {}
+  setToggleIcon();
+});
+$("menuTab").addEventListener("click", openNav);
+$("navBack").addEventListener("click", closeNav);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeNav(); });
+$("navHome").addEventListener("click", goHome);
+$("navList").addEventListener("click", e => { const b = e.target.closest(".nitem"); if (b) { closeNav(); navTo(b.dataset.route); } });
+phoneMQ.addEventListener("change", () => { closeNav(); setToggleIcon(); });
 
 /* ---------- profile ---------- */
 function render() {
@@ -133,7 +187,7 @@ function render() {
   if (me.avatar) { const i = new Image(); i.src = me.avatar; i.alt = ""; av.appendChild(i); } else av.textContent = initial(me.name);
   const ab = $("avatarBtn"); ab.innerHTML = "";
   if (me.avatar) { const i = new Image(); i.src = me.avatar; i.alt = ""; ab.appendChild(i); } else ab.textContent = initial(me.name);
-  keyUI(); syncPushUI(); if (!$("pHome").hidden) ensureHome(); $("ver").textContent = "WS Staff v" + VERSION;
+  buildNav(); keyUI(); syncPushUI(); if (!$("pHome").hidden) ensureHome(); $("ver").textContent = "WS Staff v" + VERSION;
 }
 $("nameBtn").addEventListener("click", async () => {
   const n = $("nameIn").value.trim(); if (!n) return say("nameMsg", "Enter a name.", "err");
