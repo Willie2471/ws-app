@@ -151,7 +151,7 @@
     { name:'Call',  d:I.phone, href:'tel:3212090668' },
     { name:'Text',  d:I.msg,   href:SD+'staff-hub', inhouse:1 },
     { name:'Quick Add', d:'M13 2L3 14h9l-1 8 10-12h-9z', href:SD+'quick-add', inhouse:1 },
-    { name:'Maps',  d:I.pin,   href:'https://www.google.com/maps' }
+    { name:'Lineup', d:'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h8M8 18h5', href:'#' }
   ];
 
   function svg(d) {
@@ -441,6 +441,53 @@
 })();
 </script>
 <!-- ===== end Quick Add inline sheet ===== -->
+
+<!-- ===== Today's Lineup inline sheet ===== -->
+<div class="qa-back" id="luBack" role="dialog" aria-modal="true" aria-labelledby="luTitle">
+  <div class="qa-sheet">
+    <div class="qa-head"><h2 id="luTitle">Today's Lineup</h2><button class="qa-close" id="luClose" type="button">Close</button></div>
+    <div id="luHold" style="flex:none"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var btn = document.querySelector('#dock a[aria-label="Lineup"]');
+  var back = document.getElementById('luBack'), hold = document.getElementById('luHold');
+  if (!btn || !back || !hold) return;
+  var frame = null, pushed = false;
+  function mount() {
+    if (frame) return;
+    frame = document.createElement('iframe');
+    frame.title = "Today's Lineup";
+    frame.src = 'tools/lineup.html?sheet=1';
+    hold.appendChild(frame);
+  }
+  // The lineup is a long list that scrolls inside the sheet, so the sheet fills the space up to the top gap.
+  function fit() {
+    if (!frame) return;
+    var head = back.querySelector('.qa-head');
+    frame.style.height = Math.max(300, back.clientHeight - 100 - (head ? head.offsetHeight : 0)) + 'px';
+  }
+  window.addEventListener('resize', fit);
+  function open() {
+    if (back.classList.contains('show')) return;
+    mount(); back.classList.add('show'); fit();
+    try { history.pushState({ lu: 1 }, ''); pushed = true; } catch (e) { pushed = false; }
+  }
+  function hide() { back.classList.remove('show'); }
+  function close() {
+    if (!back.classList.contains('show')) return;
+    if (pushed) { pushed = false; try { history.back(); return; } catch (e) {} }
+    hide();
+  }
+  btn.addEventListener('click', function (e) { e.preventDefault(); open(); });
+  document.getElementById('luClose').addEventListener('click', close);
+  window.addEventListener('popstate', function () { pushed = false; hide(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+</script>
+<!-- ===== end Today's Lineup inline sheet ===== -->
+
 
 <!-- ===== Field chat inline sheet ===== -->
 <style>
