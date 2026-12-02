@@ -25,5 +25,5 @@ export const TOOLS = [
   { id: "survey",      name: "WS Field Survey",     icon: "📋", url: "https://willie2471.github.io/Survey/", native: "tools/survey.html", adminOnly: false },
   // Not part of the six, but linked from the start page today:
   { id: "help",        name: "Knowledge Base",      icon: "❓", url: "https://help.wslawncareservicesllc.com/", native: null, adminOnly: false },
-  { id: "brainstorm",  name: "Brainstorm Room",     icon: "💡", url: "PASTE_URL", native: null, adminOnly: true }
+  { id: "brainstorm",  name: "Brainstorm Room",     icon: "💡", url: "PASTE_URL", native: "tools/brainstorm.html", adminOnly: true }
 ];
