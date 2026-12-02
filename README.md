@@ -94,3 +94,9 @@ Maintenance-overdue and time-tracking badges still call their existing Apps Scri
 - Both have "I have read and acknowledged". It is saved per person in `acks/{uid}_{key}`; acknowledged announcements disappear for that person. Admin sees "Read by ..." in the announcements list.
 - To retire an announcement for everyone, delete the note or change its label. Editing the text re-posts it to everyone.
 - Needs: publish the updated `firestore.rules` and paste the updated `WS-Push-Relay.gs` into the relay script (no new setup step).
+
+## Mandatory training
+- **Assign:** admin menu > Training. Pick the guide, paste its Knowledge Base link, tick the staff, and choose whether they must finish before using the app.
+- **Staff see:** a red "Training required" banner on Home (above the safety tip). "Must finish first" assignments replace the whole app with the training until it is done.
+- **Completion:** passing the quiz in the Knowledge Base (the quiz script in Trails posts a message to the app) checks it off. Trainings with no quiz show an "I finished" button instead.
+- **Setup:** publish `firestore.rules` (collections `training`, `trainingDone`) and paste the updated quiz script into Trails custom code.

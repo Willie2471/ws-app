@@ -412,6 +412,12 @@
   .ann-btn.new { border-color: #E5352B; color: #B3261E; animation: wsPulseRed 2s ease-in-out infinite; }
   .ann-btn .n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #E5352B; color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
   @media (prefers-reduced-motion: reduce) { .ann-btn.new { animation: none; } }
+  .trn { margin: 0 0 14px; background: #FDECEB; border: 1.5px solid #E5352B; border-radius: 16px; padding: 12px 14px; display: none; }
+  .trn.show { display: block; }
+  .trn h3 { margin: 0 0 6px; font-size: 14px; color: #B3261E; }
+  .trn a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 2px; color: var(--ink); font-weight: 600; font-size: 15px; text-decoration: none; border-top: 1px solid rgba(229,53,43,.25); }
+  .trn a:first-of-type { border-top: 0; }
+  .trn a span { color: #B3261E; font-size: 13px; font-weight: 700; flex: none; }
   .tip { margin: 0 0 22px; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: none; }
   .tip.show { display: block; }
   .tip-h { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; background: transparent; font: 600 14px/1.2 inherit; font-family: inherit; color: var(--dark-green); cursor: pointer; text-align: left; }
@@ -1493,6 +1499,23 @@
       tipEl.querySelector('.t').textContent = done ? 'Safety tip of the day ✓' : 'Safety tip of the day';
     }
 
+
+    // ---- mandatory training banner (assigned in the Training page; completed by passing the quiz in the Knowledge Base) ----
+    var trnEl = document.createElement('section'); trnEl.className = 'trn'; trnEl.id = 'trnBanner';
+    trnEl.innerHTML = '<h3>\uD83C\uDF93 Training required</h3><div></div>';
+    tipEl.parentNode.insertBefore(trnEl, tipEl);
+    var tAssign = [], tDone = {};
+    function paintTrn() {
+      var box = trnEl.querySelector('div'), p = tAssign.filter(function (a) { return !tDone[me + '_' + a.id]; });
+      box.textContent = '';
+      p.forEach(function (a) {
+        var l = document.createElement('a'); l.href = '/#training/' + a.id; l.target = '_top';
+        var t = document.createElement('div'); t.textContent = a.title; var go = document.createElement('span'); go.textContent = 'Start \u203A';
+        l.appendChild(t); l.appendChild(go); box.appendChild(l);
+      });
+      trnEl.classList.toggle('show', p.length > 0);
+    }
+
     // ---- announcements button (next to the clock) ----
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'ann-btn'; btn.id = 'annBtn';
@@ -1546,6 +1569,12 @@
       }, function () {}));
       unsubs.push(F.onSnapshot(F.doc(db, 'config', 'announcements'), function (s) {
         anns = s.exists() ? parse(s) : []; paintAnn();
+      }, function () {}));
+      unsubs.push(F.onSnapshot(F.query(F.collection(db, 'training'), F.where('uids', 'array-contains', me)), function (snap) {
+        tAssign = snap.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }); paintTrn();
+      }, function () {}));
+      unsubs.push(F.onSnapshot(F.query(F.collection(db, 'trainingDone'), F.where('uid', '==', me)), function (snap) {
+        tDone = {}; snap.forEach(function (d) { tDone[d.id] = 1; }); paintTrn();
       }, function () {}));
       if (isAdmin) unsubs.push(F.onSnapshot(F.query(F.collection(db, 'acks'), F.where('kind', '==', 'ann')), function (snap) {
         roll = {}; snap.forEach(function (d) { var x = d.data(); (roll[x.key] = roll[x.key] || []).push(x.name || 'Someone'); });

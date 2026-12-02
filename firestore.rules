@@ -60,6 +60,18 @@ service cloud.firestore {
       allow create, update: if signedIn() && request.resource.data.uid == me() && id == me() + '_' + request.resource.data.key;
     }
 
+    // Mandatory training. Admin assigns (training); each person records their own completion (trainingDone, id = uid_assignmentId).
+    match /training/{id} {
+      allow read: if signedIn() && (isAdmin() || me() in resource.data.uids);
+      allow write: if isAdmin();
+    }
+    match /trainingDone/{id} {
+      allow read: if signedIn() && (isAdmin() || resource.data.uid == me());
+      allow create: if signedIn() && request.resource.data.uid == me() && id == me() + '_' + request.resource.data.assignId
+        && me() in get(/databases/$(database)/documents/training/$(request.resource.data.assignId)).data.uids;
+      allow delete: if isAdmin();
+    }
+
     match /counters/{id} { allow read, write: if signedIn(); }
 
     // Ticket categories etc. Only admins can change them.

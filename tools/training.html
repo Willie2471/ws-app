@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Training Assignments</title>
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<script>try{var q=new URLSearchParams(location.search);if(q.has('noavatar'))document.documentElement.classList.add('av');}catch(e){}</script>
+<style>
+:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--red:#B42318}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 40px}
+[hidden]{display:none!important}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px}
+.hd{padding:18px 0 6px}.av .hd{padding-right:52px}
+h1{margin:0;font-size:1.35rem;color:var(--gd)}
+.sub{margin:4px 0 0;color:var(--mut);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+h2{margin:0 0 10px;font-size:1.05rem;color:var(--gd)}
+label{display:block;font-weight:600;font-size:.9rem;margin:10px 0 4px}
+input[type=text],input[type=url],select{width:100%;padding:11px 12px;border:1.5px solid #cfd9d3;border-radius:10px;font:inherit;background:#fff}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--g);flex:none}
+.hint{font-size:.82rem;color:var(--mut);margin:3px 0 0;font-weight:400}
+button.go{margin-top:14px;width:100%;padding:13px;border:0;border-radius:12px;background:var(--gd);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button.go:disabled{opacity:.5}
+.err{color:var(--red);font-size:.9rem;margin-top:8px}
+.as{border-top:1px solid var(--line);padding:12px 0}
+.as:first-of-type{border-top:0}
+.as b{display:block}
+.pill{display:inline-block;font-size:.75rem;font-weight:700;border-radius:999px;padding:2px 9px;margin:2px 4px 0 0}
+.done{background:#E6F6EA;color:var(--gd)}.todo{background:#FDECEB;color:var(--red)}.blk{background:#FEF3C7;color:#92400E}
+.del{border:0;background:none;color:var(--red);font:inherit;font-weight:600;cursor:pointer;padding:6px 0}
+.empty{color:var(--mut);text-align:center;padding:14px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>Training assignments</h1><p class="sub">Pick a guide, pick the people. They see a banner on Home until they pass the quiz.</p></div>
+  <div id="deny" class="card" hidden>This page is for the admin only.</div>
+  <div id="main" hidden>
+    <div class="card">
+      <h2>New assignment</h2>
+      <label for="g">Guide</label>
+      <select id="g"></select>
+      <label for="t">Title shown to staff</label>
+      <input id="t" type="text" maxlength="80" autocomplete="off">
+      <label for="u">Guide link (from the Knowledge Base)</label>
+      <input id="u" type="url" placeholder="https://help.wslawncareservicesllc.com/..." autocomplete="off">
+      <p class="hint">Open the guide in the Knowledge Base, copy the address, and paste it here.</p>
+      <label>Assign to</label>
+      <div id="who"></div>
+      <label class="chk"><input type="checkbox" id="b"> Must finish before using the app</label>
+      <p class="hint">Off = a banner on Home. On = they only see the training until it is passed.</p>
+      <button class="go" id="add" type="button">Assign training</button>
+      <div class="err" id="err" role="alert"></div>
+    </div>
+    <div class="card"><h2>Assigned</h2><div id="list"><div class="empty">Loading…</div></div></div>
+  </div>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, getDocs, addDoc, deleteDoc, onSnapshot, collection, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+// Guides that have a quiz in the Knowledge Base. The key must match the quiz script in Trails.
+const GUIDES = [
+  { key: "managing-invoices", title: "Managing Invoices" },
+  { key: "mowing-estimate", title: "Mowing Estimate Creation" },
+  { key: "field survey app", title: "Using the WS Field Survey App" },
+  { key: "staff hub", title: "Getting Started with the WS Staff Hub" },
+  { key: "navigating-maintenance-dashboard", title: "Navigating the Maintenance Dashboard" },
+  { key: "", title: "Other (no quiz — staff tap “I finished”)" }
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let db, users = [], assigns = [], done = {};
+$("g").innerHTML = GUIDES.map((g, i) => `<option value="${i}">${esc(g.title)}</option>`).join("");
+const pick = () => { const g = GUIDES[+$("g").value]; $("t").value = g.key ? g.title : ""; };
+$("g").addEventListener("change", pick); pick();
+
+function paint() {
+  const names = Object.fromEntries(users.map(u => [u.id, u.name]));
+  $("list").innerHTML = assigns.length ? assigns.map(a => {
+    const pills = (a.uids || []).map(id => `<span class="pill ${done[id + "_" + a.id] ? "done" : "todo"}">${esc(names[id] || "Someone")} ${done[id + "_" + a.id] ? "✓" : "• pending"}</span>`).join("");
+    return `<div class="as"><b>${esc(a.title)}</b>${a.block ? '<span class="pill blk">Must finish first</span>' : ""}<div>${pills}</div><button class="del" data-id="${a.id}" type="button">Remove</button></div>`;
+  }).join("") : '<div class="empty">Nothing assigned yet.</div>';
+}
+$("list").addEventListener("click", async e => {
+  const b = e.target.closest(".del"); if (!b) return;
+  if (!confirm("Remove this assignment for everyone?")) return;
+  try { await deleteDoc(doc(db, "training", b.dataset.id)); } catch { $("err").textContent = "Could not remove it."; }
+});
+$("add").addEventListener("click", async () => {
+  const g = GUIDES[+$("g").value], title = $("t").value.trim(), url = $("u").value.trim();
+  const uids = [...document.querySelectorAll("#who input:checked")].map(i => i.value);
+  $("err").textContent = "";
+  if (!title) return $("err").textContent = "Give it a title.";
+  if (!/^https:\/\/help\.wslawncareservicesllc\.com\//.test(url)) return $("err").textContent = "Paste the guide link from help.wslawncareservicesllc.com.";
+  if (!uids.length) return $("err").textContent = "Pick at least one person.";
+  $("add").disabled = true;
+  try {
+    await addDoc(collection(db, "training"), { title, url, guideKey: g.key, uids, block: $("b").checked, createdAt: serverTimestamp(), createdBy: me });
+    $("u").value = ""; $("b").checked = false; document.querySelectorAll("#who input").forEach(i => i.checked = false);
+  } catch { $("err").textContent = "Could not save. Check that the Firestore rules are published."; }
+  $("add").disabled = false;
+});
+let me = "";
+const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app); db = getFirestore(app);
+onAuthStateChanged(auth, async u => {
+  if (!u) return;
+  me = u.uid;
+  const mine = await getDoc(doc(db, "users", u.uid));
+  if (!mine.exists() || mine.data().role !== "admin") { $("deny").hidden = false; return; }
+  $("main").hidden = false;
+  const snap = await getDocs(collection(db, "users"));
+  users = snap.docs.map(d => ({ id: d.id, name: d.data().name || d.data().email || "Staff", role: d.data().role })).filter(x => x.id !== u.uid);
+  $("who").innerHTML = users.map(x => `<label class="chk"><input type="checkbox" value="${x.id}"> ${esc(x.name)}</label>`).join("") || '<div class="hint">No staff accounts yet.</div>';
+  onSnapshot(collection(db, "training"), s => { assigns = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)); paint(); });
+  onSnapshot(collection(db, "trainingDone"), s => { done = {}; s.forEach(d => done[d.id] = 1); paint(); });
+});
+</script>
+<script src="../firebase-config.js"></script>
+</body>
+</html>

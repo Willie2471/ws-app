@@ -108,6 +108,9 @@ h2{margin:4px 0 12px;font-size:1.15rem}
 .sw span:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
 .sw input:checked+span{background:var(--g)}.sw input:checked+span:before{transform:translateX(22px)}
 .hint{color:var(--mut);font-size:.82rem;margin:4px 0 0}
+#trainBar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid #DCE5DD;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 -4px 14px rgba(0,0,0,.12)}
+#trainBar span{font-size:.9rem;font-weight:600;color:#14201A}
+#trainBar button{flex:none;padding:11px 16px;border:0;border-radius:10px;background:#14702F;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:.9rem;opacity:0;pointer-events:none;transition:.25s;z-index:9}
 #toast.show{opacity:1}
 </style>
@@ -141,6 +144,7 @@ h2{margin:4px 0 12px;font-size:1.15rem}
     <div id="navList" style="display:contents"></div>
   </aside>
   <div id="navBack"></div>
+  <div id="trainBar" hidden><span>Done watching this training?</span><button id="trainFin" type="button">I finished</button></div>
   <div id="view">
     <div id="pHome" class="page"><iframe id="homeFrame" title="Home" allow="clipboard-write"></iframe></div>
     <div id="pTool" class="page" hidden>

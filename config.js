@@ -26,5 +26,6 @@ export const TOOLS = [
   { id: "lineup",      name: "Today's Lineup",     icon: "📅", url: "", native: "tools/lineup.html", adminOnly: false },
   // Not part of the six, but linked from the start page today:
   { id: "help",        name: "Knowledge Base",      icon: "❓", url: "https://help.wslawncareservicesllc.com/", native: null, adminOnly: false },
+  { id: "training",    name: "Training",            icon: "🎓", url: "", native: "tools/training.html", adminOnly: true },
   { id: "brainstorm",  name: "Brainstorm Room",     icon: "💡", url: "PASTE_URL", native: "tools/brainstorm.html", adminOnly: true }
 ];

@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
   updateProfile, updatePassword, reauthenticateWithCredential, EmailAuthProvider }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, arrayUnion, arrayRemove, serverTimestamp }
+import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, arrayUnion, arrayRemove, serverTimestamp, collection, query, where }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
@@ -19,6 +19,7 @@ const db = getFirestore(app);
 let me = null;          // { uid, name, role, avatar, ... } from Firestore users/{uid}
 let unsubMe = null;
 let swReg = null;
+let trainAssign = [], trainDone = {}, trainUnsubs = [];   // mandatory training (assigned by the admin)
 
 /* ---------- helpers ---------- */
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); setTimeout(() => e.classList.remove("show"), 2600); }
@@ -61,6 +62,7 @@ $("forgotBtn").addEventListener("click", async () => {
 /* ---------- auth state ---------- */
 onAuthStateChanged(auth, async user => {
   if (unsubMe) { unsubMe(); unsubMe = null; }
+  trainUnsubs.forEach(u => u()); trainUnsubs = []; trainAssign = []; trainDone = {};
   if (!user) { me = null; $("app").hidden = true; $("login").hidden = false; setFrame($("homeFrame"), "about:blank"); return; }
   const ref = doc(db, "users", user.uid);
   // First sign-in: create the profile doc as STAFF. Rules block self-assigned roles;
@@ -71,6 +73,7 @@ onAuthStateChanged(auth, async user => {
   } catch (e) { console.warn(e); }
   unsubMe = onSnapshot(ref, snap => { me = { uid: user.uid, ...(snap.data() || { role: "staff", name: user.displayName || "" }) }; render(); },
     err => { toast("Can't load your profile: " + nice(err)); });
+  watchTraining(user.uid);
   $("login").hidden = true; $("app").hidden = false;
   registerSW().then(syncPushUI);
   startRoute();
@@ -84,18 +87,23 @@ function setFrame(el, url) {
   frameSrc.set(el, url);
   try { el.contentWindow.location.replace(url); } catch { el.src = url; }
 }
-const pages = { home: "pHome", tool: "pTool", profile: "pProfile" };
+const pages = { home: "pHome", tool: "pTool", profile: "pProfile" };   // "training/<id>" reuses the tool page
 let depth = 0;                                   // how many screens deep we are from Home
 function go(route) {
   let [name, arg] = route.split("/");
-  if (!pages[name]) name = "home";
+  const lock = lockedTraining();                 // someone has a "must finish first" training: nothing else opens until it is passed
+  if (lock && !(name === "training" && arg === lock.id) && name !== "profile") { name = "training"; arg = lock.id; }
+  if (name === "training" && !openTraining(arg)) name = "home";
+  if (!pages[name] && name !== "training") name = "home";
   if (name === "tool" && !openTool(arg)) name = "home";
-  const r = name === "tool" ? "tool/" + arg : name;
-  for (const [k, id] of Object.entries(pages)) $(id).hidden = k !== name;
-  $("app").dataset.page = name;
+  const r = name === "tool" ? "tool/" + arg : name === "training" ? "training/" + arg : name;
+  const pageKey = name === "training" ? "tool" : name;
+  for (const [k, id] of Object.entries(pages)) $(id).hidden = k !== pageKey;
+  $("app").dataset.page = pageKey;
+  updateTrainBar(name === "training" ? arg : "");
   if (name === "home") { depth = 0; ensureHome(); }
   else { let n = history.state && history.state.n; if (n == null) n = depth + 1; depth = n; }
-  if (name !== "tool") setFrame($("toolFrame"), "about:blank");
+  if (pageKey !== "tool") setFrame($("toolFrame"), "about:blank");
   markNav(r); closeNav();
   history.replaceState({ n: depth }, "", "#" + r);
 }
@@ -117,6 +125,52 @@ function ensureHome() {
   const q = new URLSearchParams({ noavatar: "1", name: (me.name || "").split(" ")[0], role: me.role === "admin" ? "admin" : "staff" });
   setFrame($("homeFrame"), HOME_PAGE + "?" + q);
 }
+
+/* ---------- mandatory training ---------- */
+const pendingTraining = () => me ? trainAssign.filter(a => !trainDone[me.uid + "_" + a.id]) : [];
+const lockedTraining = () => (!isAdmin() && pendingTraining().find(a => a.block)) || null;
+function watchTraining(uid) {
+  trainUnsubs.forEach(u => u()); trainUnsubs = [];
+  trainUnsubs.push(onSnapshot(query(collection(db, "training"), where("uids", "array-contains", uid)), snap => {
+    trainAssign = snap.docs.map(d => ({ id: d.id, ...d.data() })); trainChanged();
+  }, () => {}));
+  trainUnsubs.push(onSnapshot(query(collection(db, "trainingDone"), where("uid", "==", uid)), snap => {
+    trainDone = {}; snap.forEach(d => { trainDone[d.id] = 1; }); trainChanged();
+  }, () => {}));
+}
+function trainChanged() {
+  if (!me || $("app").hidden) return;
+  const h = location.hash.slice(1);
+  if (h.startsWith("training/")) { const a = trainAssign.find(x => x.id === h.slice(9)); if (!a || trainDone[me.uid + "_" + a.id]) { toast("Training complete ✓"); const nx = lockedTraining(); if (nx) go("training/" + nx.id); else goHome(); return; } }
+  if (lockedTraining()) go(h || "home");          // a new "must finish first" training appeared
+}
+function openTraining(id) {
+  const a = trainAssign.find(x => x.id === id);
+  if (!a || (me && trainDone[me.uid + "_" + a.id])) return false;
+  if (!/^https:\/\/help\.wslawncareservicesllc\.com\//.test(a.url || "")) return false;
+  setFrame($("toolFrame"), a.url); return true;
+}
+async function finishTraining(a, pct) {
+  if (!me || !a || trainDone[me.uid + "_" + a.id]) return;
+  try {
+    await setDoc(doc(db, "trainingDone", me.uid + "_" + a.id), { uid: me.uid, name: me.name || "", assignId: a.id, title: a.title, guideKey: a.guideKey || "", pct: pct || 0, at: serverTimestamp() });
+  } catch (e) { toast("Could not save your training. Check your signal and try again."); }
+}
+// "I finished" button, only for trainings that have no quiz
+function updateTrainBar(id) {
+  const a = id && trainAssign.find(x => x.id === id), bar = $("trainBar");
+  bar.hidden = !(a && !a.guideKey);
+  if (!bar.hidden) bar.dataset.id = id;
+}
+$("trainFin").addEventListener("click", () => finishTraining(trainAssign.find(x => x.id === $("trainBar").dataset.id)));
+// The quiz in the Knowledge Base tells the app when someone passes.
+window.addEventListener("message", e => {
+  if (e.origin !== "https://help.wslawncareservicesllc.com") return;
+  const m = e.data; if (!m || m.type !== "ws-quiz" || !m.passed || !me) return;
+  trainAssign.filter(a => a.guideKey && a.guideKey === m.key && !trainDone[me.uid + "_" + a.id]).forEach(a => finishTraining(a, m.pct));
+});
+// Home asks the app for pending-training details through the Firestore listeners it runs itself; nothing to do here.
+
 function visibleTools() { return TOOLS.filter(t => !t.adminOnly || isAdmin()); }
 function openTool(id) {
   const t = visibleTools().find(x => x.id === id);
