@@ -111,6 +111,13 @@ h2{margin:4px 0 12px;font-size:1.15rem}
 #trainBar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid #DCE5DD;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 -4px 14px rgba(0,0,0,.12)}
 #trainBar span{font-size:.9rem;font-weight:600;color:#14201A}
 #trainBar button{flex:none;padding:11px 16px;border:0;border-radius:10px;background:#14702F;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+#trainIntro{position:fixed;inset:0;z-index:60;background:#F3F6F1;display:flex;align-items:center;justify-content:center;padding:20px}
+#trainIntro .box{max-width:440px;width:100%;background:#fff;border:1px solid #DCE5DD;border-radius:20px;padding:26px 22px;box-shadow:0 8px 30px rgba(0,0,0,.1);text-align:center}
+#trainIntro .tag{display:inline-block;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#B3261E;background:#FDECEB;border-radius:999px;padding:4px 12px}
+#trainIntro h2{margin:14px 0 8px;font-size:1.3rem;color:#14702F}
+#trainIntro p{margin:0 0 10px;line-height:1.5;color:#14201A}
+#trainIntro .ttl{font-weight:700}
+#trainIntro button{margin-top:10px;width:100%;padding:14px;border:0;border-radius:12px;background:#14702F;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:.9rem;opacity:0;pointer-events:none;transition:.25s;z-index:9}
 #toast.show{opacity:1}
 </style>
@@ -144,6 +151,7 @@ h2{margin:4px 0 12px;font-size:1.15rem}
     <div id="navList" style="display:contents"></div>
   </aside>
   <div id="navBack"></div>
+  <div id="trainIntro" hidden><div class="box"><span class="tag">Required training</span><h2 id="tiHi"></h2><p>Before you get started, your manager has assigned a required training for you to complete.</p><p class="ttl" id="tiTitle"></p><p>Please take a few minutes to watch the video and pass the short quiz. Once it is complete, you will have full access to the app.</p><button id="tiGo" type="button">Start training</button></div></div>
   <div id="trainBar" hidden><span>Done watching this training?</span><button id="trainFin" type="button">I finished</button></div>
   <div id="view">
     <div id="pHome" class="page"><iframe id="homeFrame" title="Home" allow="clipboard-write"></iframe></div>

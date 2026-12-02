@@ -101,6 +101,7 @@ function go(route) {
   for (const [k, id] of Object.entries(pages)) $(id).hidden = k !== pageKey;
   $("app").dataset.page = pageKey;
   updateTrainBar(name === "training" ? arg : "");
+  showIntro(name === "training" ? arg : "");
   if (name === "home") { depth = 0; ensureHome(); }
   else { let n = history.state && history.state.n; if (n == null) n = depth + 1; depth = n; }
   if (pageKey !== "tool") setFrame($("toolFrame"), "about:blank");
@@ -178,6 +179,22 @@ window.addEventListener("message", e => {
   trainAssign.filter(a => a.guideKey && a.guideKey === m.key && !trainDone[me.uid + "_" + a.id]).forEach(a => finishTraining(a, m.pct));
 });
 // Home asks the app for pending-training details through the Firestore listeners it runs itself; nothing to do here.
+
+
+// Welcome screen shown once per session before a "must finish first" training
+function showIntro(id) {
+  const a = id && trainAssign.find(x => x.id === id), box = $("trainIntro");
+  let seen = false; try { seen = !!sessionStorage.getItem("ws_intro_" + id); } catch {}
+  box.hidden = !(a && a.block && !seen);
+  if (!box.hidden) {
+    $("tiHi").textContent = "Hi " + ((me && me.name || "").split(" ")[0] || "there") + ",";
+    $("tiTitle").textContent = a.title;
+  }
+}
+$("tiGo").addEventListener("click", () => {
+  const h = location.hash.slice(1); if (h.startsWith("training/")) { try { sessionStorage.setItem("ws_intro_" + h.slice(9), "1"); } catch {} }
+  $("trainIntro").hidden = true;
+});
 
 function visibleTools() { return TOOLS.filter(t => !t.adminOnly || isAdmin()); }
 function openTool(id) {
