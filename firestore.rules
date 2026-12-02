@@ -34,10 +34,12 @@ service cloud.firestore {
         (request.resource.data.everyone == false ? me() in request.resource.data.members : isAdmin());
       allow update: if signedIn() &&
         (resource.data.everyone == true || me() in resource.data.members);
+      allow delete: if isAdmin();                       // admin: delete a group / channel
 
       match /messages/{mid} {
         allow read: if signedIn() && canAccess(cid);
         allow create: if signedIn() && canAccess(cid) && request.resource.data.uid == me();
+        allow delete: if isAdmin();                     // admin: delete a message or clear a chat
       }
     }
 
@@ -51,6 +53,7 @@ service cloud.firestore {
       match /comments/{cmid} {
         allow read: if signedIn();
         allow create: if signedIn() && request.resource.data.uid == me();
+        allow delete: if isAdmin();                     // admin: delete a ticket with its replies
       }
     }
 
