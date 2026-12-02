@@ -62,7 +62,7 @@ button.go:disabled{opacity:.5}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, addDoc, deleteDoc, onSnapshot, collection, serverTimestamp }
+import { getFirestore, doc, getDoc, getDocs, addDoc, deleteDoc, setDoc, onSnapshot, collection, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 // Guides that have a quiz in the Knowledge Base. The key must match the quiz script in Trails.
 const GUIDES = [
@@ -77,7 +77,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let db, users = [], assigns = [], done = {};
 $("g").innerHTML = GUIDES.map((g, i) => `<option value="${i}">${esc(g.title)}</option>`).join("");
-const pick = () => { const g = GUIDES[+$("g").value]; $("t").value = g.key ? g.title : ""; };
+let links = {};   // guide link remembered per guide (saved in Firestore config/trainingLinks the first time you assign it)
+const pick = () => { const g = GUIDES[+$("g").value]; $("t").value = g.key ? g.title : ""; $("u").value = links[g.key] || ""; };
 $("g").addEventListener("change", pick); pick();
 
 function paint() {
@@ -102,7 +103,8 @@ $("add").addEventListener("click", async () => {
   $("add").disabled = true;
   try {
     await addDoc(collection(db, "training"), { title, url, guideKey: g.key, uids, block: $("b").checked, createdAt: serverTimestamp(), createdBy: me });
-    $("u").value = ""; $("b").checked = false; document.querySelectorAll("#who input").forEach(i => i.checked = false);
+    if (g.key) { links[g.key] = url; setDoc(doc(db, "config", "trainingLinks"), { [g.key]: url }, { merge: true }).catch(() => {}); }
+    $("b").checked = false; document.querySelectorAll("#who input").forEach(i => i.checked = false);
   } catch { $("err").textContent = "Could not save. Check that the Firestore rules are published."; }
   $("add").disabled = false;
 });
@@ -117,6 +119,7 @@ onAuthStateChanged(auth, async u => {
   const snap = await getDocs(collection(db, "users"));
   users = snap.docs.map(d => ({ id: d.id, name: d.data().name || d.data().email || "Staff", role: d.data().role })).filter(x => x.id !== u.uid);
   $("who").innerHTML = users.map(x => `<label class="chk"><input type="checkbox" value="${x.id}"> ${esc(x.name)}</label>`).join("") || '<div class="hint">No staff accounts yet.</div>';
+  onSnapshot(doc(db, "config", "trainingLinks"), s => { links = s.exists() ? s.data() : {}; if (!$("u").value) $("u").value = links[GUIDES[+$("g").value].key] || ""; });
   onSnapshot(collection(db, "training"), s => { assigns = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)); paint(); });
   onSnapshot(collection(db, "trainingDone"), s => { done = {}; s.forEach(d => done[d.id] = 1); paint(); });
 });
