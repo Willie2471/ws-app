@@ -123,11 +123,11 @@
     { name:'Quick Add', img:MOWER, d:I.tool, href:SD+'quick-add', inhouse:1 },
     { name:'WS Field Survey', img:MOWER, d:I.clip, href:SD+'survey', inhouse:1 },
     { name:'WS Knowledge Base', img:MOWER, d:I.file, href:SD+'help', inhouse:1 },
-    { name:'Autopilot', img:SA, d:I.check, href:'https://my.serviceautopilot.com/' },
+    { name:'Autopilot', img:SA, d:I.check, href:'https://my.serviceautopilot.com/', pkg:'com.serviceautopilot.ServiceAutopilot' },
     { name:'Everychat', img:EC, d:I.msg, href:'https://my.everychat.com/inbox?channel=sms' },
     { name:'Dialpad', img:DP, d:I.phone, href:'https://www.dialpad.com/' },
-    { name:'Amazon', img:AZ, d:I.cart, href:'https://www.amazon.com/?ref_=abn_logo' },
-    { name:'PictureThis', img:PT, d:I.tool, href:'https://www.picturethisai.com/' },
+    { name:'Amazon', img:AZ, d:I.cart, href:'https://www.amazon.com/?ref_=abn_logo', pkg:'com.amazon.mShop.android.shopping' },
+    { name:'PictureThis', img:PT, d:I.tool, href:'https://www.picturethisai.com/', pkg:'cn.danatech.xingseus' },
     { name:'Lotscope', img:LS, d:I.pin, href:'https://lotscope.co/app' }
   ];
   var APPS_ADMIN = [
@@ -139,11 +139,11 @@
     { name:'WS Field Survey', img:MOWER, d:I.clip, href:SD+'survey', inhouse:1 },
     { name:'WS Knowledge Base', img:MOWER, d:I.file, href:SD+'help', inhouse:1 },
     { name:'WS Brainstorm Room', img:MOWER, d:I.users, href:SD+'brainstorm', inhouse:1 },
-    { name:'Autopilot', img:SA, d:I.check, href:'https://my.serviceautopilot.com/' },
+    { name:'Autopilot', img:SA, d:I.check, href:'https://my.serviceautopilot.com/', pkg:'com.serviceautopilot.ServiceAutopilot' },
     { name:'Everychat', img:EC, d:I.msg, href:'https://my.everychat.com/inbox?channel=sms' },
     { name:'Dialpad', img:DP, d:I.phone, href:'https://www.dialpad.com/' },
-    { name:'Amazon', img:AZ, d:I.cart, href:'https://www.amazon.com/?ref_=abn_logo' },
-    { name:'PictureThis', img:PT, d:I.tool, href:'https://www.picturethisai.com/' },
+    { name:'Amazon', img:AZ, d:I.cart, href:'https://www.amazon.com/?ref_=abn_logo', pkg:'com.amazon.mShop.android.shopping' },
+    { name:'PictureThis', img:PT, d:I.tool, href:'https://www.picturethisai.com/', pkg:'cn.danatech.xingseus' },
     { name:'Lotscope', img:LS, d:I.pin, href:'https://lotscope.co/app' }
   ];
   var APPS = ROLE === 'admin' ? APPS_ADMIN : APPS_STAFF;
@@ -169,6 +169,23 @@
   }
   document.getElementById('apps').innerHTML = APPS.filter(function (a) { return a.inhouse; }).map(tile).join('');
   document.getElementById('apps-out').innerHTML = APPS.filter(function (a) { return !a.inhouse; }).map(tile).join('');
+
+  // Android: outside-app tiles try the installed app first (Android intent). If the app isn't installed the link just opens the website as before.
+  // Add  pkg:'the.app.package'  to an app above to force a specific app; without it Android opens whichever app claims that web address.
+  (function () {
+    var ua = navigator.userAgent || '';
+    if (!/Android/i.test(ua) || /CrOS/i.test(ua)) return;
+    var byName = {}; APPS.forEach(function (a) { byName[a.name] = a; });
+    document.getElementById('apps-out').addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('a.app') : null, a = t && byName[t.getAttribute('data-app')];
+      if (!a || !/^https:\/\//.test(a.href)) return;
+      var m = a.href.match(/^https:\/\/([^\/]+)(\/[^#]*)?/); if (!m) return;
+      var intent = 'intent://' + m[1] + (m[2] || '/') + '#Intent;scheme=https;' + (a.pkg ? 'package=' + a.pkg + ';' : '') + 'S.browser_fallback_url=' + encodeURIComponent(a.href) + ';end';
+      e.preventDefault();
+      var w = null; try { w = window.open(intent, '_blank'); } catch (x) {}
+      if (!w) window.location.href = intent;
+    });
+  })();
   document.getElementById('dock').innerHTML = DOCK.map(function (a) {
     return '<a ' + link(a) + ' aria-label="' + a.name + '">' + svg(a.d) + '</a>';
   }).join('');
