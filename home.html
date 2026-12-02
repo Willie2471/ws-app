@@ -387,7 +387,40 @@
   .qa-close { height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D5DED4; background: #fff; font-family: inherit; font-size: 14px; font-weight: 600; color: #14201A; cursor: pointer; }
   .qa-sheet iframe { flex: none; width: 100%; height: 480px; border: 0; background: #F4F7F4; display: block; }
   .pn-back, .ask-back, .fl-back, .qa-back, .tx-back { z-index: 100000; }
+  /* Announcements button (next to the clock) + safety tip card */
+  .time { position: relative; }
+  .ann-btn { position: absolute; right: 0; top: 14px; display: none; align-items: center; gap: 6px; height: 36px; padding: 0 13px; border-radius: 999px; border: 1px solid #D5DED4; background: #fff; color: #14702F; font: 700 13px/1 inherit; font-family: inherit; box-shadow: 0 1px 4px rgba(0,0,0,.12); cursor: pointer; }
+  .ann-btn.show { display: inline-flex; }
+  .ann-btn svg { width: 17px; height: 17px; }
+  .ann-btn.new { border-color: #E5352B; color: #B3261E; animation: wsPulseRed 2s ease-in-out infinite; }
+  .ann-btn .n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #E5352B; color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+  @media (prefers-reduced-motion: reduce) { .ann-btn.new { animation: none; } }
+  .tip { margin: 0 0 22px; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: none; }
+  .tip.show { display: block; }
+  .tip-h { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; background: transparent; font: 600 14px/1.2 inherit; font-family: inherit; color: var(--dark-green); cursor: pointer; text-align: left; }
+  .tip-h svg { width: 22px; height: 22px; flex: none; }
+  .tip-h .t { flex: 1; }
+  .tip-h .dot { width: 10px; height: 10px; border-radius: 50%; background: #F2A900; }
+  .tip-h .chev { width: 16px; height: 16px; transition: transform .15s; }
+  .tip.open .chev { transform: rotate(180deg); }
+  .tip.done .dot { background: var(--green); }
+  .tip-b { display: none; padding: 0 14px 14px; }
+  .tip.open .tip-b { display: block; }
+  .tip-b p, .ann-i p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; color: var(--ink); white-space: pre-wrap; }
+  .ack { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; min-height: 44px; }
+  .ack input { width: 24px; height: 24px; accent-color: #21A348; flex: none; }
+  .ann-list { overflow: auto; padding: 12px 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .ann-i { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 4px; }
+  .ann-i small { display: block; margin: -2px 0 10px; color: #3C4A41; font-size: 12px; }
+  .ann-empty { text-align: center; color: #3C4A41; padding: 26px 0; font-size: 15px; }
+  @media (min-width: 820px) { .tip { max-width: 560px; } }
 </style>
+<div class="qa-back" id="annBack" role="dialog" aria-modal="true" aria-labelledby="annTitle">
+  <div class="qa-sheet">
+    <div class="qa-head"><h2 id="annTitle">Manager announcements</h2><button class="qa-close" id="annClose" type="button">Close</button></div>
+    <div class="ann-list" id="annList"></div>
+  </div>
+</div>
 <div class="qa-back" id="qaBack" role="dialog" aria-modal="true" aria-labelledby="qaTitle">
   <div class="qa-sheet">
     <div class="qa-head"><h2 id="qaTitle">Quick Add</h2><button class="qa-close" id="qaClose" type="button">Close</button></div>
@@ -712,12 +745,12 @@
   .tt-toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); width: calc(100% - 28px); max-width: 400px; z-index: 60; background: #14201A; color: #fff; border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.35; box-shadow: 0 8px 24px rgba(0,0,0,.35); display: none; cursor: pointer; }
   .tt-toast.show { display: block; }
   .tt-toast.long { background: #B3261E; }
-  .tt-mute { position: absolute; right: 24px; top: 98px; z-index: 5; height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid #D5DED4; background: #fff; color: #14702F; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.12); display: none; cursor: pointer; }
-  @media (max-height: 760px) { .tt-mute { top: 78px; } }
+  .tt-mute { position: absolute; right: 24px; top: 146px; z-index: 5; height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid #D5DED4; background: #fff; color: #14702F; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.12); display: none; cursor: pointer; }
+  @media (max-height: 760px) { .tt-mute { top: 126px; } }
   .tt-mute.show { display: block; }
-  .tt-clock { position: absolute; right: 24px; top: 132px; z-index: 5; height: 28px; padding: 0 11px; border-radius: 999px; border: 0; background: #E5352B; color: #fff; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.2); display: none; cursor: pointer; }
+  .tt-clock { position: absolute; right: 24px; top: 180px; z-index: 5; height: 28px; padding: 0 11px; border-radius: 999px; border: 0; background: #E5352B; color: #fff; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.2); display: none; cursor: pointer; }
   .tt-clock.show { display: block; }
-  @media (max-height: 760px) { .tt-clock { top: 112px; } }
+  @media (max-height: 760px) { .tt-clock { top: 160px; } }
 </style>
 <div class="tt-toast" id="ttToast" role="alert" aria-live="assertive"></div>
 <button class="tt-mute" id="ttMute" type="button"></button>
@@ -1357,6 +1390,141 @@
     });
     window.addEventListener('pagehide', function () { stop(); unlisten(); });
   } catch (e) { /* badges and chat are optional - never break the start page */ }
+})();
+</script>
+
+<!-- Safety tip of the day + manager announcements, each with an "I have read and acknowledged" check-off (saved per person in Firestore: acks/{uid}_{key}). Fails silently. -->
+<script type="module">
+(async function () {
+  try {
+    var cfg = window.FIREBASE_CONFIG;
+    if (!cfg || !cfg.apiKey || String(cfg.apiKey).indexOf('PASTE') === 0) return;
+    var V = 'https://www.gstatic.com/firebasejs/10.14.1/';
+    var A = await import(V + 'firebase-app.js'), AU = await import(V + 'firebase-auth.js'), F = await import(V + 'firebase-firestore.js');
+    var app = A.getApps && A.getApps().length ? A.getApp() : A.initializeApp(cfg);
+    var auth = AU.getAuth(app), db = F.getFirestore(app);
+    var $ = function (id) { return document.getElementById(id); };
+    var isAdmin = new URLSearchParams(location.search).get('role') === 'admin';
+
+    // ---- tips: one per day, same for everyone, rotating through the list ----
+    var TIPS = [
+      'Pre-Op Walk: Check for loose bolts, damaged belts, and tire pressure before loading the trailer.',
+      'Debris Sweep: Walk the site first. Pick up rocks, wire, and trash that could become projectiles.',
+      'Safety Interlocks: Test the operator-presence switches (seat/handle). If the engine doesn’t kill when you let go, red-tag the machine.',
+      'Stay Hydrated: Drink water all shift. Don’t wait until you’re thirsty.',
+      'Fluid Check: Check oil, fuel, and hydraulic levels on every machine before it leaves the shop.',
+      'The 8oz Rule: Drink one cup (8 oz) of water every 20 minutes while working in the heat.',
+      'Electrolyte Balance: On shifts longer than 2 hours, replace every 4th cup of water with a sports drink to replace the salt lost through sweat.',
+      'Buddy System: Watch your partner for the “Umbles”: stumbling, mumbling, or grumbling. These are early signs of heat exhaustion.',
+      'Acclimatization: If you’re new or back from a week off, work at 50% intensity on day one. It takes 7–14 days to adapt to high heat.',
+      'Snag Hazards: Avoid loose clothing or jewelry. Keep shirts tucked in so nothing gets pulled into rotating shafts or belts.',
+      'Fuel Check: Never refuel a hot engine. Let equipment cool for 5 minutes so fuel vapors don’t ignite on the muffler.',
+      'No Pinhole Checks: Never use your hands to check for hydraulic leaks. High-pressure fluid can penetrate skin; use a piece of cardboard.',
+      'Eye Protection: Safety glasses are mandatory. Debris can be thrown from mower decks at over 200 mph.',
+      'Hearing Health: If you have to shout to be heard from 3 feet away, the noise is damaging. Wear NRR-rated earplugs or muffs.',
+      'Footwear: Wear steel-toed, non-slip boots. Sneakers or sandals offer no protection against blade contact or heavy equipment.',
+      'The 50-Foot Rule: Keep a 50-foot buffer between running equipment and bystanders. If someone walks in, shut down.',
+      'Slope Strategy: Push mower — walk across slopes so you don’t slip into the blades. Riding mower — drive up and down to prevent rollovers.',
+      'New Surroundings: Look around at every stop. Things may have changed at the property since our last visit.',
+      'Chemicals: Wear gloves and eye protection when handling or mixing, and read the label every time.',
+      'Trimmer & Blower Debris: Watch for people, pets, cars, and windows. Thrown debris can travel up to 200 feet.',
+      'Trailer Check: Safety chains crossed, hitch pinned, lights working, and load strapped down before you pull out.',
+      'Lightning: If you hear thunder, stop and get inside or into a vehicle. Wait 30 minutes after the last rumble.',
+      'Heat Warning Signs: Dizziness, nausea, headache, or stopping sweating means stop, get in the shade, and tell someone right away.',
+      'Blade Safety: Shut the engine off and disconnect the spark plug wire before clearing a clog or touching a blade.',
+      'Lifting: Bend your knees, keep the load close, and ask for help with heavy items like bags, pavers, and equipment.',
+      'Stay Visible: Park where drivers can see you, and keep your head up around traffic at curbs and driveways.',
+      'Know Your Spot: Look for sprinkler heads, drains, wires, and hidden objects before mowing or trimming a new area.',
+      'Sun Protection: Wear sunscreen, a hat, and a long-sleeve work shirt. Reapply sunscreen every 2 hours.',
+      'Insects & Snakes: Watch where you put hands and feet near mulch beds, brush piles, and tall grass. Check for fire ant mounds.',
+      'Loading Ramps: Use ramps rated for the weight, load at a slow steady speed, and never stand behind a machine on a ramp.'
+    ];
+    var etDate = function () { return new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })); };
+    var d0 = etDate(), ymd = d0.getFullYear() + '-' + ('0' + (d0.getMonth() + 1)).slice(-2) + '-' + ('0' + d0.getDate()).slice(-2);
+    var dayNo = Math.floor(Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) / 86400000);
+    var TIP = TIPS[dayNo % TIPS.length], TIPKEY = 'tip-' + ymd;
+
+    var me = '', myName = '', acked = {}, anns = [], unsubs = [];
+    var lsGet = function () { try { return JSON.parse(localStorage.getItem('ws_acks') || '{}'); } catch (e) { return {}; } };
+    var lsSet = function (k) { try { var o = lsGet(); o[k] = Date.now(); var ks = Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 80), n = {}; ks.forEach(function (x) { n[x] = o[x]; }); localStorage.setItem('ws_acks', JSON.stringify(n)); } catch (e) {} };
+    var isAck = function (k) { return !!acked[k] || !!lsGet()[k]; };
+
+    // ---- tip card (under the buttons) ----
+    var tipEl = document.createElement('section');
+    tipEl.className = 'tip'; tipEl.id = 'tipCard';
+    tipEl.innerHTML = '<button class="tip-h" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="#14702F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l9 4v6c0 5-3.8 8.6-9 10-5.2-1.4-9-5-9-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="t">Safety tip of the day</span><i class="dot"></i><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#3C4A41" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="tip-b"><p></p><label class="ack"><input type="checkbox"> I have read and acknowledged</label></div>';
+    var dock = $('dock'); dock.parentNode.insertBefore(tipEl, dock.nextSibling);
+    var tipH = tipEl.querySelector('.tip-h'), tipCb = tipEl.querySelector('input');
+    tipEl.querySelector('p').textContent = TIP;
+    tipH.addEventListener('click', function () { var o = tipEl.classList.toggle('open'); tipH.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+    function paintTip() {
+      var done = isAck(TIPKEY);
+      tipEl.classList.add('show'); tipEl.classList.toggle('done', done);
+      tipCb.checked = done; tipCb.disabled = done;
+      tipEl.querySelector('.t').textContent = done ? 'Safety tip of the day ✓' : 'Safety tip of the day';
+    }
+
+    // ---- announcements button (next to the clock) ----
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'ann-btn'; btn.id = 'annBtn';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1zM16 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>Announcements</span><b class="n"></b>';
+    document.querySelector('.time').appendChild(btn);
+    function open() { return anns.filter(function (a) { return !isAck(a.key); }); }
+    function paintAnn() {
+      var o = open();
+      btn.classList.toggle('show', o.length > 0); btn.classList.toggle('new', o.length > 0);
+      btn.querySelector('.n').textContent = o.length;
+      btn.setAttribute('aria-label', o.length + ' manager announcement' + (o.length === 1 ? '' : 's') + ' to read');
+      if ($('annBack').classList.contains('show')) paintList();
+    }
+    var roll = {};     // admin: who has acknowledged each announcement
+    function paintList() {
+      var box = $('annList'), o = open(); box.textContent = '';
+      if (!o.length) { var e = document.createElement('div'); e.className = 'ann-empty'; e.textContent = 'You’re all caught up.'; box.appendChild(e); return; }
+      o.forEach(function (a) {
+        var w = document.createElement('div'); w.className = 'ann-i';
+        var p = document.createElement('p'); p.textContent = a.text; w.appendChild(p);
+        if (isAdmin) { var s = document.createElement('small'); var r = roll[a.key] || []; s.textContent = r.length ? 'Read by ' + r.join(', ') : 'Not read by anyone yet'; w.appendChild(s); }
+        var l = document.createElement('label'); l.className = 'ack';
+        var c = document.createElement('input'); c.type = 'checkbox';
+        l.appendChild(c); l.appendChild(document.createTextNode(' I have read and acknowledged'));
+        c.addEventListener('change', function () { if (c.checked) ack(a.key, 'ann'); });
+        w.appendChild(l); box.appendChild(w);
+      });
+    }
+    btn.addEventListener('click', function () { $('annBack').classList.add('show'); paintList(); });
+    $('annClose').addEventListener('click', function () { $('annBack').classList.remove('show'); });
+    $('annBack').addEventListener('click', function (e) { if (e.target === $('annBack')) $('annBack').classList.remove('show'); });
+    tipCb.addEventListener('change', function () { if (tipCb.checked) ack(TIPKEY, 'tip'); });
+
+    function ack(key, kind) {
+      acked[key] = 1; lsSet(key);                       // gone from this phone right away, even if the save is slow
+      paintTip(); paintAnn();
+      if (!me) return;
+      F.setDoc(F.doc(db, 'acks', me + '_' + key), { uid: me, name: myName, key: key, kind: kind, at: F.serverTimestamp() }).catch(function () {});
+    }
+
+    function parse(s) { try { var j = JSON.parse(s.data().json || '[]'); return Array.isArray(j) ? j : []; } catch (e) { return []; } }
+    function stop() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; }
+    paintTip();
+    AU.onAuthStateChanged(auth, function (user) {
+      stop();
+      if (!user) { me = ''; return; }
+      me = user.uid; myName = user.displayName || (user.email || 'Staff').split('@')[0];
+      F.getDoc(F.doc(db, 'users', me)).then(function (s) { if (s.exists() && s.data().name) myName = s.data().name; }).catch(function () {});
+      unsubs.push(F.onSnapshot(F.query(F.collection(db, 'acks'), F.where('uid', '==', me)), function (snap) {
+        acked = {}; snap.forEach(function (d) { acked[d.data().key] = 1; }); paintTip(); paintAnn();
+      }, function () {}));
+      unsubs.push(F.onSnapshot(F.doc(db, 'config', 'announcements'), function (s) {
+        anns = s.exists() ? parse(s) : []; paintAnn();
+      }, function () {}));
+      if (isAdmin) unsubs.push(F.onSnapshot(F.query(F.collection(db, 'acks'), F.where('kind', '==', 'ann')), function (snap) {
+        roll = {}; snap.forEach(function (d) { var x = d.data(); (roll[x.key] = roll[x.key] || []).push(x.name || 'Someone'); });
+        if ($('annBack').classList.contains('show')) paintList();
+      }, function () {}));
+    });
+    window.addEventListener('pagehide', stop);
+  } catch (e) { /* tips and announcements are optional - never break the start page */ }
 })();
 </script>
 </body>

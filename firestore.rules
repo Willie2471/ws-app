@@ -54,6 +54,12 @@ service cloud.firestore {
       }
     }
 
+    // "I have read and acknowledged" check-offs for the safety tip and manager announcements. One doc per person per item.
+    match /acks/{id} {
+      allow read: if signedIn() && (resource.data.uid == me() || isAdmin());
+      allow create, update: if signedIn() && request.resource.data.uid == me() && id == me() + '_' + request.resource.data.key;
+    }
+
     match /counters/{id} { allow read, write: if signedIn(); }
 
     // Ticket categories etc. Only admins can change them.

@@ -87,3 +87,10 @@ Home is the root screen (full page, no menu). Every other screen is a bare page 
 `home.html` receives `?name=` and `?role=` from the app, so tiles and the greeting follow the real Firebase role.
 Its Staff Hub unread badges and Text quick-chat use the same Firebase sign-in as the app (same address now).
 Maintenance-overdue and time-tracking badges still call their existing Apps Script URLs.
+
+## Safety tip of the day + manager announcements (Home)
+- **Safety tip**: one tip a day (same for everyone, rotates through the list in `home.html`), shown under the buttons. It has a quiet amber dot (no pulsing) until acknowledged.
+- **Announcements**: any Brainstorm note carrying the "announcements" label. The push relay copies them into Firestore `config/announcements` every minute. A single "Announcements" button next to the clock pulses red while something is unread. This is the only pulsing item on Home.
+- Both have "I have read and acknowledged". It is saved per person in `acks/{uid}_{key}`; acknowledged announcements disappear for that person. Admin sees "Read by ..." in the announcements list.
+- To retire an announcement for everyone, delete the note or change its label. Editing the text re-posts it to everyone.
+- Needs: publish the updated `firestore.rules` and paste the updated `WS-Push-Relay.gs` into the relay script (no new setup step).
