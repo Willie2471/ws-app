@@ -7,9 +7,9 @@ export const HOME_PAGE = "home.html";
 // Optional: let people type a short username instead of their email on the login screen.
 // Fill in each person's real sign-in email (the one in Firebase Authentication > Users).
 export const USERNAME_EMAILS = {
-  willie:  "PASTE_WILLIES_EMAIL",
-  william: "PASTE_WILLIAMS_EMAIL",
-  sandra:  "PASTE_SANDRAS_EMAIL"
+  willie:  "will@wslawncareservicesllc.com",
+  william: "william@wslawncareservicesllc.com",
+  sandra:  "sandra@wslawncareservicesllc.com"
 };
 
 // The tools. `url` is where each one lives today. When you move a tool into this repo,

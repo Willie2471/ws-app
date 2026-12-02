@@ -52,7 +52,7 @@ retired duplicate of Quick Add and was not moved.
 
 **Done: WS Field Survey** (`tools/survey.html` + `tools/watermark.png`). Its saved-on-this-phone jobs and shared key start empty at the new address:
 save open jobs to Drive in the old app first, then use "Open from Drive" here; re-enter the shared key in ⚙ Settings only if your script uses one.
-It still opens the estimator at its old address (⚙ Settings → estimator URL) until the Landscape Estimator is moved.
+Its estimator address now defaults to the in-app Landscape Estimator.
 
 **Done: Landscape Estimator** (`tools/estimator.html`; SuiteDash avatar/back link removed). It keeps only settings on the phone (Apps Script URL, shared key, PM emails),
 so nothing needs saving first; re-enter the shared key in its settings only if your script uses one. Its Change Order and Pamphlet links still open their own pages.
