@@ -963,7 +963,7 @@
     else if (i.unit === 'months') dd.setMonth(dd.getMonth() + i.freq);
     else if (i.unit === 'years') dd.setFullYear(dd.getFullYear() + i.freq);
     var diff = Math.round((dd - now) / 864e5);
-    return diff < 0 ? 'overdue' : (diff <= 30 ? 'due' : 'ok');
+    return diff < 0 ? 'overdue' : (diff <= 15 ? 'due' : 'ok');
   }
   // the portal's "Overdue Service" card counts every overdue task (interval), not every machine, so count the same way
   function eqOverdue(e) { return (e.intervals || []).filter(function (i) { return iStat(e, i) === 'overdue'; }).length; }

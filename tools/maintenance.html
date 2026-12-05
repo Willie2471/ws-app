@@ -423,7 +423,7 @@ input,select,textarea{font-size:16px!important}
       <div class="kpi-grid">
         <div class="kpi kpi-g kpi-link" role="button" tabindex="0" onclick="goEquipment()" title="View all equipment"><div class="kpi-label">Total Equipment</div><div class="kpi-val" id="k-total">0</div><div class="kpi-sub">pieces tracked - tap to view</div></div>
         <div class="kpi kpi-r kpi-link" role="button" tabindex="0" onclick="goOverdue()" title="View all overdue items"><div class="kpi-label">Overdue Service</div><div class="kpi-val" id="k-ov">0</div><div class="kpi-sub">overdue tasks - tap to view</div></div>
-        <div class="kpi kpi-a kpi-link" role="button" tabindex="0" onclick="goDue()" title="View items due soon"><div class="kpi-label">Due This Month</div><div class="kpi-val" id="k-du">0</div><div class="kpi-sub">coming up soon - tap to view</div></div>
+        <div class="kpi kpi-a kpi-link" role="button" tabindex="0" onclick="goDue()" title="View items due soon"><div class="kpi-label">Due Soon</div><div class="kpi-val" id="k-du">0</div><div class="kpi-sub">coming up soon - tap to view</div></div>
         <div class="kpi kpi-b kpi-link" role="button" tabindex="0" onclick="goOpen()" title="View all open work orders"><div class="kpi-label">Open Work Orders</div><div class="kpi-val" id="k-wo">0</div><div class="kpi-sub">equipment with open work - tap to view</div></div>
       </div>
       <div class="dash-grid">
@@ -1149,7 +1149,7 @@ function iStat(e,i){
   else if(i.unit==='years')dd.setFullYear(dd.getFullYear()+i.freq);
   var diff=Math.round((dd-now)/864e5);
   if(diff<0)return{s:'overdue',lbl:Math.abs(diff)+'d overdue',dd:dd};
-  if(diff<=30)return{s:'due',lbl:'Due in '+diff+'d',dd:dd};
+  if(diff<=15)return{s:'due',lbl:'Due in '+diff+'d',dd:dd};
   return{s:'ok',lbl:'Due '+dd.toLocaleDateString('en-US',{month:'short',day:'numeric'}),dd:dd};}
 
 function eStatus(e){if(!e.intervals||!e.intervals.length)return 'ok';var ss=e.intervals.map(function(i){return iStat(e,i).s;});if(ss.indexOf('overdue')>=0)return 'overdue';if(ss.indexOf('due')>=0)return 'due';return 'ok';}
