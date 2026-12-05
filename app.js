@@ -225,7 +225,9 @@ const ICONS = {
   profile: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
 };
 const CHEV_L = "M11 17l-5-5 5-5M18 17l-5-5 5-5", CHEV_R = "M13 17l5-5-5-5M6 17l5-5-5-5";
-const NAV_MINI = "ws_nav_mini";
+// Desktop: the menu rests as an icon rail and opens while the mouse is over it. The toggle button keeps it open.
+const NAV_PIN = "ws_nav_pinned";
+let navTimer = 0;
 function buildNav() {
   if (!me) return;
   const items = visibleTools().map(t => ({ route: "tool/" + t.id, label: t.name, icon: ICONS[t.id] || ICONS.help }));
@@ -240,25 +242,43 @@ function buildNav() {
 }
 function markNav(route) { document.querySelectorAll("#navList .nitem").forEach(b => b.classList.toggle("on", b.dataset.route === route)); }
 function setToggleIcon() {
-  const mini = document.body.classList.contains("navmini") && !phoneMQ.matches;
-  $("navToggle").innerHTML = svg(mini ? CHEV_R : CHEV_L);
-  $("navToggle").setAttribute("aria-label", mini ? "Expand menu" : "Collapse menu");
+  const b = document.body.classList, open = phoneMQ.matches || !(b.contains("navmini") || b.contains("navpeek"));
+  const label = open ? "Collapse menu" : "Keep menu open";
+  $("navToggle").innerHTML = svg(open ? CHEV_L : CHEV_R);
+  $("navToggle").setAttribute("aria-label", label);
+  $("navToggle").title = label;
 }
 function openNav() { $("nav").classList.add("open"); $("navBack").classList.add("show"); }
 function closeNav() { $("nav").classList.remove("open"); $("navBack").classList.remove("show"); }
-try { if (localStorage.getItem(NAV_MINI) === "1") document.body.classList.add("navmini"); } catch {}
+function navPinned() { const b = document.body.classList; return !b.contains("navmini") && !b.contains("navpeek"); }
+function setNav(state) { // "pinned" | "mini" | "peek"
+  clearTimeout(navTimer);
+  document.body.classList.toggle("navmini", state === "mini");
+  document.body.classList.toggle("navpeek", state === "peek");
+  setToggleIcon();
+}
+function peekNav(open, delay) {
+  clearTimeout(navTimer);
+  if (phoneMQ.matches || navPinned()) return;
+  navTimer = setTimeout(() => setNav(open ? "peek" : "mini"), delay);
+}
+let pinned = false;
+try { pinned = localStorage.getItem(NAV_PIN) === "1"; } catch {}
+if (!pinned) document.body.classList.add("navmini");
+$("nav").addEventListener("pointerenter", e => { if (e.pointerType === "mouse") peekNav(true, 100); });
+$("nav").addEventListener("pointerleave", e => { if (e.pointerType === "mouse") peekNav(false, 250); });
 $("navToggle").addEventListener("click", () => {
   if (phoneMQ.matches) return closeNav();
-  const mini = document.body.classList.toggle("navmini");
-  try { localStorage.setItem(NAV_MINI, mini ? "1" : "0"); } catch {}
-  setToggleIcon();
+  const pin = !navPinned();
+  try { localStorage.setItem(NAV_PIN, pin ? "1" : "0"); } catch {}
+  setNav(pin ? "pinned" : "mini");
 });
 $("menuTab").addEventListener("click", openNav);
 $("navBack").addEventListener("click", closeNav);
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeNav(); });
-$("navHome").addEventListener("click", goHome);
+$("navHome").addEventListener("click", () => { if (!navPinned()) setNav("mini"); goHome(); });
 $("navList").addEventListener("click", e => { const b = e.target.closest(".nitem"); if (b) { closeNav(); navTo(b.dataset.route); } });
-phoneMQ.addEventListener("change", () => { closeNav(); setToggleIcon(); });
+phoneMQ.addEventListener("change", () => { closeNav(); if (!navPinned()) setNav("mini"); else setToggleIcon(); });
 
 /* ---------- profile ---------- */
 function render() {

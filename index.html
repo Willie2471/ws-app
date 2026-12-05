@@ -74,6 +74,12 @@ body.navmini .nhead{flex-direction:column;padding:12px 11px 6px}
 body.navmini .ntog{margin:0}
 body.navmini .nuser,body.navmini .nitem{justify-content:center;padding:10px 0;gap:0;width:calc(100% - 16px);margin-left:8px;margin-right:8px}
 #navBack,#menuTab{display:none}
+@media (min-width:820px){
+  #app:not([data-page=home]) #nav{position:relative;transition:width .15s ease,margin-right .15s ease}
+  /* opened by hover: lies over the page so the tool underneath does not shift, and the buttons stay at the same height */
+  body.navpeek #nav{margin-right:-182px;box-shadow:6px 0 24px rgba(0,0,0,.2)}
+  body.navpeek .nhead{min-height:110px;align-items:flex-start}
+}
 @media (max-width:819.98px){
   /* phone: bare page; the menu slides over it from the left */
   #nav{position:fixed;left:0;top:0;bottom:0;width:min(82vw,300px);transform:translateX(-102%);transition:transform .22s ease;box-shadow:none;padding-top:env(safe-area-inset-top)}
