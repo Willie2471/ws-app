@@ -204,8 +204,9 @@ let wantDone = !WANT_CHANNEL;
 function deepLink() {
   if (wantDone) return;
   const c = S.convs[WANT_CHANNEL];
-  if (!c || c.archived) return;
+  if (!c || c.archived || (c.hidden && !S.users[uid()])) return;
   wantDone = true;
+  if (feedHidden(c)) return openTickets();   // a tapped ticket alert
   openChat(WANT_CHANNEL);
   setTimeout(() => { const t = document.getElementById("txt"); if (t) t.focus(); }, 200);
 }
@@ -358,7 +359,7 @@ function teardown() {
   S.msgUnsub && S.msgUnsub(); S.cmtUnsub && S.cmtUnsub();
   S.msgUnsub = S.cmtUnsub = null;
   (S.tUnsub || []).forEach(f => f()); S.tUnsub = []; S.tMode = null;
-  Object.assign(S, { users: {}, convs: {}, tickets: [], view: null, activeConv: null, activeTicket: null, seen: {}, seeded: false, tkHit: null, tkReady: false, tkSeen: 0 });
+  Object.assign(S, { users: {}, convs: {}, tickets: [], view: null, activeConv: null, activeTicket: null, seen: {}, seeded: false, tkHit: null, tkReady: false, tkSeen: 0, feedFixed: false });
   S.tkRun = (S.tkRun || 0) + 1;
 }
 
@@ -413,6 +414,7 @@ function startApp() {
     S.users = {}; snap.forEach(d => S.users[d.id] = { id: d.id, ...d.data() });
     if (!S.seeded && isAdmin()) { S.seeded = true; seedDefaults(); }
     startTickets();
+    shareTicketFeed(); deepLink();
     renderSidebar(); refreshHeader();
     if (S.view === "chat") renderMessages();
   }, console.error));
@@ -431,7 +433,9 @@ function startApp() {
         const c = data(ch.doc); S.convs[c.id] = c;
         if (c.archived && S.activeConv === c.id) { goHome(); return; }
         maybeNotify(c, ready[i]);
+        if (feedHidden(c) && S.activeConv === c.id) goHome();
         if (S.activeConv === c.id) markRead(c.id);
+        if (c.id === "tickets") { shareTicketFeed(); seeTickets(); }
       });
       ready[i] = true;
       renderSidebar(); updateTitle(); refreshHeader();
@@ -512,14 +516,28 @@ function renderShell() {
     else if (e.target.closest("#signout")) doSignOut();
   });
   renderEmptyMain();
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && S.activeConv) markRead(S.activeConv); updateTitle(); renderSidebar(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && S.activeConv) markRead(S.activeConv); if (!document.hidden) seeTickets(); updateTitle(); renderSidebar(); });
 }
 
 function renderEmptyMain() {
   $("#main").innerHTML = `<div class="empty">Pick a channel, a teammate or a ticket on the left.</div>`;
 }
 
+// The ticket feed can be hidden from staff: it stays shared (so their replies post and they get alerts) but isn't listed for them.
+const feedHidden = c => !!c && c.id === "tickets" && !!c.hidden && !isAdmin();
+const onTickets = () => S.view === "tickets" || S.view === "ticket";
+// for those who don't see the feed, looking at Support tickets is what marks it read
+function seeTickets() { if (onTickets() && feedHidden(S.convs.tickets)) markRead("tickets"); }
+// one-time switch for a feed still set the old way (admins only), which blocked staff replies and badges
+function shareTicketFeed() {
+  const c = S.convs.tickets;
+  if (S.feedFixed || !c || c.everyone || !S.users[uid()] || !isAdmin()) return;
+  S.feedFixed = true;
+  updateDoc(doc(db, "conversations", "tickets"), { everyone: true, members: [], hidden: true }).catch(e => { S.feedFixed = false; console.error(e); });
+}
+
 function convTitle(c) {
+  if (feedHidden(c)) return "Support tickets";
   if (c.type === "dm") return userName(c.members.find(m => m !== uid()));
   return c.type === "channel" ? "# " + c.name : c.name;
 }
@@ -539,7 +557,7 @@ async function checkTickets(c) {
   if (run !== S.tkRun || me !== uid()) return;
   const fresh = hit && !first && hit.at > (S.tkSeen || 0);
   S.tkHit = hit; S.tkReady = true; S.tkSeen = Math.max(S.tkSeen || 0, hit ? hit.at : 0);
-  if (fresh && !c.archived && !(S.activeConv === c.id && !document.hidden)) { beep(); showNote(convTitle(c), hit.text, c.id); }
+  if (fresh && !c.archived && !((S.activeConv === c.id || (feedHidden(c) && onTickets())) && !document.hidden)) { beep(); showNote(convTitle(c), hit.text, c.id); }
   renderSidebar(); updateTitle();
 }
 const openTicketCount = () => S.tickets.filter(t => t.status !== "closed" && t.status !== "resolved").length;
@@ -556,18 +574,19 @@ function renderSidebar() {
       <span class="name">${esc(convTitle(c))}</span>${isUnread(c) ? '<span class="dot"></span>' : ""}</button>`;
   const order = id => { const i = CHANNELS.findIndex(c => c.id === id); return i < 0 ? 99 : i; };
   const byRecent = (a, b) => ms(b.lastMessageAt) - ms(a.lastMessageAt);
-  const channels = all.filter(c => c.type === "channel" && !c.archived)
+  const channels = all.filter(c => c.type === "channel" && !c.archived && !feedHidden(c))
     .sort((a, b) => order(a.id) - order(b.id) || ms(a.createdAt) - ms(b.createdAt));
   const groups = all.filter(c => c.type === "group").sort(byRecent);
   const dms = all.filter(c => c.type === "dm").sort(byRecent);
   const open = openTicketCount();
+  const tNew = feedHidden(S.convs.tickets) && isUnread(S.convs.tickets);
 
   sb.innerHTML = `
   <div class="sb-head"><img src="../icons/icon-192.png" alt=""><div><b>WS Staff Hub</b><small>You Grow It, We Mow It!®</small></div></div>
   <div class="sb-scroll">
     <div class="sec" style="padding-top:10px">Support</div>
-    <button class="row ${S.view === "tickets" || S.view === "ticket" ? "active" : ""}" data-nav="tickets">
-      <span class="name">🎫 Support tickets</span>${open ? `<span class="badge gray">${open} open</span>` : ""}</button>
+    <button class="row ${onTickets() ? "active" : ""} ${tNew ? "unread" : ""}" data-nav="tickets">
+      <span class="name">🎫 Support tickets</span>${tNew ? '<span class="dot"></span>' : ""}${open ? `<span class="badge gray">${open} open</span>` : ""}</button>
     <div class="sec">Channels ${isAdmin() ? '<button class="plus" id="manageCh" title="Manage channels">⚙</button>' : ""}</div>${channels.map(row).join("") || '<div class="meta" style="padding:6px 10px">Waiting for an admin to set up channels…</div>'}
     <div class="sec">Groups <button class="plus" id="newGroup" title="New group">＋</button></div>${groups.map(row).join("")}
     <div class="sec">Direct messages <button class="plus" id="newDm" title="New message">＋</button></div>${dms.map(row).join("")}
@@ -630,7 +649,7 @@ function manageChannelsModal() {
       <div class="f"><label>Description</label><input class="cd" value="${esc(c.desc || "")}" maxlength="80"></div>
       ${c.id === "tickets"
         ? `<div class="meta">The ticket feed can be renamed but not hidden.</div>
-        <label style="display:flex;gap:8px;align-items:center;margin:8px 0 0"><input type="checkbox" class="ao" ${c.everyone ? "" : "checked"} style="width:auto"> Admins only (hide from staff)</label>`
+        <label style="display:flex;gap:8px;align-items:center;margin:8px 0 0"><input type="checkbox" class="ao" ${c.hidden || !c.everyone ? "checked" : ""} style="width:auto"> Hide from staff (they still get alerts for their tickets)</label>`
         : `<label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" class="ch" ${c.archived ? "checked" : ""} style="width:auto"> Hide this channel</label>`}
     </div>`;
   modal("Manage channels", `${chans.map(rowHtml).join("")}
@@ -649,10 +668,10 @@ function manageChannelsModal() {
           const name = clean($(".cn", row).value) || c.name, desc = $(".cd", row).value.trim();
           const archived = id === "tickets" ? false : !!$(".ch", row)?.checked;
           const ao = id === "tickets" && $(".ao", row) ? $(".ao", row).checked : null;
-          const aoChanged = ao !== null && ao === !!c.everyone;
+          const aoChanged = ao !== null && (ao !== !!c.hidden || !c.everyone);
           if (name !== c.name || desc !== (c.desc || "") || archived !== !!c.archived || aoChanged) {
             const patch = { name, desc, archived };
-            if (aoChanged) { patch.everyone = !ao; patch.members = ao ? Object.values(S.users).filter(u => u.role === "admin").map(u => u.id) : []; }
+            if (aoChanged) { patch.hidden = ao; patch.everyone = true; patch.members = []; }
             b.update(doc(db, "conversations", id), patch); n++;
           }
         });
@@ -793,6 +812,7 @@ function refreshHeader() {
   t.textContent = convTitle(c);
   const cb = $("#clearCh"); if (cb) cb.hidden = !isAdmin();
   const gb = $("#grpSet"); if (gb) gb.hidden = c.type !== "group";
+  const cf = $("#composer"); if (cf) cf.style.display = c.id === "tickets" && c.hidden ? "none" : "";
   s.textContent = c.type === "channel" ? (c.desc || "Everyone") :
     c.type === "group" ? c.members.map(userName).join(", ") : "Direct message";
 }
@@ -831,7 +851,7 @@ function postTo(convId, text, system, img) {
   b.update(doc(db, "conversations", convId), {
     lastMessageAt: serverTimestamp(), lastMessageBy: uid(), lastMessageText: text ? text.slice(0, 120) : "📷 Photo", ["lastRead." + uid()]: serverTimestamp()
   });
-  return b.commit();
+  return b.commit().catch(e => { if (convId === "tickets") toast("Saved, but the alert didn't go out. Tell Willie."); throw e; });
 }
 
 /* ---------- admin: delete messages / clear a chat ---------- */
@@ -887,7 +907,7 @@ function openTickets() {
   $("#back").onclick = goHome;
   $("#newT").onclick = newTicketModal;
   if ($("#cats")) $("#cats").onclick = categoriesModal;
-  renderTicketList(); renderSidebar();
+  renderTicketList(); renderSidebar(); seeTickets();
 }
 
 const ticketOwners = t => [...new Set([...(t.assignees || []), t.assignedTo].filter(Boolean))];
@@ -1029,7 +1049,7 @@ function openTicket(id) {
     el.innerHTML = snap.docs.map(data).map(c => `<div class="msg ${c.uid === uid() ? "mine" : ""}" style="max-width:100%;margin:6px 0">
       <div class="who">${esc(userName(c.uid) || c.name)} · ${ago(ms(c.createdAt))}</div><div class="bubble">${c.img ? photoImg(c.img) : ""}${c.text ? linkify(c.text) : ""}</div></div>`).join("") || '<div class="meta">No updates yet.</div>';
   });
-  renderSidebar();
+  renderSidebar(); seeTickets();
 }
 
 function renderTicketHead() {
