@@ -11,42 +11,27 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="WS Maintenance">
 <title>WS Lawn Care - Equipment Maintenance Portal</title>
-<script>
-/* Phone menu position: embedded in another page (e.g. Wix) -> menu on top, where it can always be reached.
-   Opened directly -> menu on the bottom. Add ?nav=top or ?nav=bottom to the address to force either. */
-(function(){var q=(location.search||'').match(/[?&]nav=(top|bottom)/),emb;
-try{emb=window.self!==window.top;}catch(e){emb=true;}
-if(q?q[1]==='top':emb)document.documentElement.classList.add('navtop');})();
-</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,-apple-system,sans-serif;background:#f4f7f4;color:#1a2e1a;font-size:14px;height:100vh;overflow:hidden}
 :root{--gd:#2d6a2f;--gm:#3d8b40;--gl:#e8f5e9;--gb:#c8e6c9;--am:#e65100;--al:#fff3e0;--rd:#c62828;--rl:#ffebee;--bl:#1565c0;--gr:#546e7a;--grl:#eceff1;--wh:#fff;--br:#dde5dd;--ra:8px;--rlg:12px;--sh:0 1px 4px rgba(0,0,0,.08)}
 .app{display:flex;height:100vh;overflow:hidden}
-.sidebar{width:230px;background:var(--gd);color:#fff;display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto}
-.sidebar-logo{padding:20px 18px 14px;border-bottom:1px solid rgba(255,255,255,.15)}
-.s-brand{font-size:15px;font-weight:700;line-height:1.3}
-.s-tagline{font-size:10px;opacity:.65;margin-top:2px}
-.nav-label{font-size:10px;opacity:.45;text-transform:uppercase;letter-spacing:1px;padding:10px 18px 4px;font-weight:600}
-.nav-item{display:flex;align-items:center;gap:10px;padding:9px 18px;cursor:pointer;font-size:13px;opacity:.78;transition:all .15s;border-left:3px solid transparent}
-.nav-item:hover{background:rgba(255,255,255,.1);opacity:1}
-.nav-item.active{background:rgba(255,255,255,.14);opacity:1;border-left-color:rgba(255,255,255,.7)}
-.sidebar-bottom{margin-top:auto;padding:14px 18px;font-size:10px;opacity:.45;border-top:1px solid rgba(255,255,255,.1);line-height:1.7}
-.sidebar{transition:width .2s ease}
-.sidebar-logo{position:relative}
-.sb-toggle{position:absolute;top:10px;right:10px;width:26px;height:26px;border:none;border-radius:6px;background:rgba(255,255,255,.14);color:#fff;font-size:17px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
-.sb-toggle:hover{background:rgba(255,255,255,.28)}
-.sidebar.collapsed{width:60px}
-.sidebar.collapsed .sidebar-logo{padding:44px 0 8px;border-bottom:1px solid rgba(255,255,255,.15)}
-.sidebar.collapsed .sb-toggle{right:17px}
-.sidebar.collapsed .s-brand,.sidebar.collapsed .s-tagline,.sidebar.collapsed .nav-label,.sidebar.collapsed .sidebar-bottom{display:none}
-.sidebar.collapsed .nav-item{padding:11px 0;justify-content:center;gap:0}
-.sidebar.collapsed .nav-item span:not(.ni){display:none}
-.sidebar.collapsed .nav-item .ni{font-size:17px}
 .main{flex:1;overflow-y:auto;display:flex;flex-direction:column;min-width:0}
-.topbar{background:var(--wh);border-bottom:1px solid var(--br);padding:12px 22px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;box-shadow:var(--sh)}
-.topbar-title{font-size:17px;font-weight:700;color:var(--gd)}
-.topbar-sub{font-size:11px;color:var(--gr);margin-top:1px}
+.hdr{position:sticky;top:0;z-index:50;background:var(--wh);box-shadow:var(--sh);flex-shrink:0}
+.topbar{padding:10px 22px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.topbar>div:first-child{min-width:0;flex:1}
+.topbar-title{font-size:17px;font-weight:700;color:var(--gd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar-sub{font-size:11px;color:var(--gr);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.navbar{display:flex;gap:2px;padding:0 14px;border-bottom:1px solid var(--br)}
+.nav-item{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border:0;border-bottom:3px solid transparent;background:none;font-family:inherit;font-size:13px;font-weight:600;color:var(--gr);cursor:pointer;white-space:nowrap}
+.nav-item:hover{background:var(--gl);color:var(--gd)}
+.nav-item.active{color:var(--gd);border-bottom-color:var(--gd)}
+.nav-item .badge{display:none}
+.nav-item .badge.show{display:inline-block}
+.nl-short{display:none}
+@media(max-width:700px){.nl-long{display:none}.nl-short{display:inline}}
+.page-foot{padding:18px 12px 4px;text-align:center;font-size:11px;color:var(--gr);line-height:1.6}
 .content{padding:20px;flex:1}
 .page{display:none}.page.active{display:block}
 .btn{border:none;border-radius:var(--ra);padding:7px 14px;font-size:13px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
@@ -192,7 +177,7 @@ body{font-family:system-ui,-apple-system,sans-serif;background:#f4f7f4;color:#1a
 
 /* ---- REPAIR REQUESTS ---- */
 .rep-layout{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:14px;align-items:start}
-.rep-form{position:sticky;top:70px}
+.rep-form{position:sticky;top:120px}
 .rep-urg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .rep-urg button{border:2px solid var(--br);background:var(--wh);border-radius:var(--ra);padding:9px 6px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;color:var(--gr);transition:all .15s}
 .rep-urg .ub-low.on{background:var(--gl);border-color:var(--gm);color:var(--gd)}
@@ -214,11 +199,7 @@ body{font-family:system-ui,-apple-system,sans-serif;background:#f4f7f4;color:#1a
 .rep-actions{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}
 .rb-low{background:var(--gl);color:var(--gd)}.rb-med{background:#e3f2fd;color:var(--bl)}.rb-high{background:var(--al);color:var(--am)}.rb-crit{background:var(--rl);color:var(--rd)}
 .rs-open{background:var(--grl);color:var(--gr)}.rs-prog{background:#fff8e1;color:#8d6e00}.rs-done{background:var(--gl);color:var(--gd)}
-#nav-rep-badge{display:none}
-#nav-rep-badge.show{display:inline-block;margin-left:auto}
-.sidebar.collapsed #nav-rep-badge{display:none}
 @media(max-width:900px){.rep-layout{grid-template-columns:1fr}.rep-form{position:static}.rep-form input,.rep-form select,.rep-form textarea{font-size:16px}}
-@media(max-width:700px){#nav-rep-badge.show{display:none}}
 
 /* ---- GROUPED WORK ORDERS ---- */
 .wo-group{background:var(--wh);border:1px solid var(--br);border-radius:var(--rlg);margin-bottom:16px;box-shadow:var(--sh);overflow:hidden}
@@ -240,24 +221,26 @@ body{font-family:system-ui,-apple-system,sans-serif;background:#f4f7f4;color:#1a
 .empty-state .es-icon{font-size:38px;margin-bottom:9px}
 .empty-state .es-title{font-size:14px;font-weight:600;margin-bottom:5px;color:#444}
 .es-sub{font-size:12px;margin-bottom:14px}
-.toast{position:fixed;bottom:20px;right:20px;background:var(--gd);color:#fff;padding:10px 16px;border-radius:var(--ra);font-size:13px;font-weight:500;z-index:999;opacity:0;transition:opacity .3s;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--gd);color:#fff;padding:10px 16px;border-radius:var(--ra);font-size:13px;font-weight:500;z-index:999;pointer-events:none;opacity:0;transition:opacity .3s;box-shadow:0 4px 16px rgba(0,0,0,.2)}
 .toast.show{opacity:1}
-@media print{.sidebar,.topbar,.tabbar,.more-sheet,.more-back,.no-print,.modal-overlay,.toast{display:none!important}body,html{height:auto;overflow:visible}.app,.main{display:block;height:auto;overflow:visible}.content{padding:0}.page{display:block!important}.page:not(#page-workorders){display:none!important}#page-workorders{display:block!important}.wo-item{page-break-inside:avoid}}
-@media(max-width:700px){.sb-toggle{display:none}}
-@media(max-width:700px){.kpi-grid{grid-template-columns:1fr 1fr}.dash-grid{grid-template-columns:1fr}.eq-grid{grid-template-columns:1fr}.sidebar{width:56px}.s-brand,.s-tagline,.nav-label,.sidebar-bottom{display:none}.nav-item span:not(.ni){display:none}.fgrid{grid-template-columns:1fr}.fgrid .full{grid-column:1}}
-/* ---- PHONE / APP LAYOUT (<=700px): bottom tab bar, compact header, sheet-style modals ---- */
-.tabbar,.more-sheet,.more-back{display:none}
+@media print{.hdr,.page-foot,.no-print,.modal-overlay,.toast{display:none!important}body,html{height:auto;overflow:visible}.app,.main{display:block;height:auto;overflow:visible}.content{padding:0}.page{display:block!important}.page:not(#page-workorders){display:none!important}#page-workorders{display:block!important}.wo-item{page-break-inside:avoid}}
+@media(max-width:700px){.kpi-grid{grid-template-columns:1fr 1fr}.dash-grid{grid-template-columns:1fr}.eq-grid{grid-template-columns:1fr}.fgrid{grid-template-columns:1fr}.fgrid .full{grid-column:1}}
+/* ---- PHONE / APP LAYOUT (<=700px): compact header with menu tabs, sheet-style modals ---- */
+@media(max-width:900px){.topbar-sub{display:none}.nav-item .ni{display:none}.nav-item{padding:10px}.tb-txt{display:none}}
 @media(max-width:700px){
 html,body{height:auto}
 body{height:auto;min-height:100vh;overflow:visible;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 .app{height:auto;overflow:visible;display:block}
-.sidebar{display:none}
-.main{height:auto;min-height:100vh;overflow:visible;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
-.topbar{padding:calc(9px + env(safe-area-inset-top)) 14px 9px;gap:8px;background:var(--gd);border-bottom:0;flex-wrap:nowrap}
-.topbar>div:first-child{min-width:0;flex:1}
-.topbar-title{font-size:18px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.topbar-sub,.tb-desk{display:none!important}
-.topbar>div:last-child{flex-wrap:nowrap!important;gap:6px!important;flex-shrink:0}
+.main{height:auto;min-height:100vh;overflow:visible;padding-bottom:env(safe-area-inset-bottom)}
+.topbar{padding:calc(8px + env(safe-area-inset-top)) 10px 8px;gap:8px;background:var(--gd)}
+.topbar-title{font-size:17px;color:#fff}
+.tb-actions{gap:6px}
+.tb-txt{display:none}
+.topbar .btn{background:rgba(255,255,255,.2);color:#fff;border:0;min-height:38px;min-width:38px;padding:4px 8px;justify-content:center;font-size:15px}
+.navbar{padding:0;gap:0}
+.nav-item{flex:1;min-width:0;flex-direction:column;gap:2px;min-height:54px;padding:6px 1px 4px;font-size:10.5px;position:relative}
+.nav-item .ni{display:block;font-size:19px;line-height:1}
+.nav-item .badge{position:absolute;top:3px;left:calc(50% + 7px);padding:0 5px;font-size:10px;line-height:16px}
 #api-status{font-size:0!important;width:32px;height:32px;padding:0!important;border-radius:50%!important;display:inline-flex;align-items:center;justify-content:center}
 #api-status::before{content:'\25CF';font-size:16px;line-height:1;color:#78909c}
 #api-status[data-s="ok"]::before{color:#2d6a2f}
@@ -289,43 +272,12 @@ input,select,textarea{font-size:16px!important}
 .rep-urg button{min-height:48px;font-size:14px}
 .rep-form input,.rep-form select{min-height:46px}
 .cal-month{min-width:0}.cal-cell{min-height:54px;padding:3px 2px}.cal-ev{font-size:8px}
-.toast{left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));text-align:center}
+.toast{left:14px;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));text-align:center}
 .modal-overlay{padding:0!important;align-items:flex-end!important}
 .modal{max-width:none;border-radius:18px 18px 0 0;max-height:94vh;max-height:94dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .modal-hdr{position:sticky;top:0;z-index:2;background:var(--wh);padding:12px 14px}
 .modal-footer{position:sticky;bottom:0;z-index:2;background:var(--wh);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .modal-body{padding:14px}
-.tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:120;background:var(--wh);border-top:1px solid var(--br);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 10px rgba(0,0,0,.08)}
-.tb-item{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;padding:7px 2px 6px;border:0;background:none;font-family:inherit;font-size:10px;font-weight:600;color:var(--gr);cursor:pointer;position:relative}
-.tb-ico{font-size:21px;line-height:1;opacity:.7;filter:grayscale(.5)}
-.tb-item.on{color:var(--gd)}
-.tb-item.on .tb-ico{opacity:1;filter:none}
-.tb-item.on::before{content:'';position:absolute;top:0;left:24%;right:24%;height:3px;border-radius:0 0 3px 3px;background:var(--gd)}
-.tb-badge{display:none;position:absolute;top:4px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--rd);color:#fff;font-size:10px;font-weight:700;line-height:17px;text-align:center}
-.tb-badge.show{display:block}
-.more-back{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:130}
-.more-back.open{display:block}
-.more-sheet{display:block;position:fixed;left:0;right:0;bottom:0;z-index:140;background:var(--wh);border-radius:18px 18px 0 0;padding:8px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(0,0,0,.2);transform:translateY(105%);visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s}
-.more-sheet.open{transform:none;visibility:visible;transition:transform .22s ease,visibility 0s}
-.more-grip{width:40px;height:4px;border-radius:2px;background:var(--br);margin:4px auto 12px}
-.more-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.more-btn{display:flex;align-items:center;gap:10px;min-height:58px;padding:12px;border:1px solid var(--br);border-radius:12px;background:var(--wh);font:inherit;font-size:14px;font-weight:600;color:var(--gd);text-align:left;cursor:pointer}
-.more-btn:active{background:var(--gl)}
-.more-btn .ni{font-size:22px}
-.more-foot{margin-top:12px;text-align:center;font-size:11px;color:var(--gr);line-height:1.6}
-:root{--tbh:56px}
-html.navtop body{padding-top:var(--tbh)}
-html.navtop .tabbar{top:0;bottom:auto;padding-bottom:0;border-top:0;border-bottom:1px solid var(--br);box-shadow:0 2px 8px rgba(0,0,0,.08)}
-html.navtop .tb-item{min-height:var(--tbh)}
-html.navtop .tb-item.on::before{top:auto;bottom:0;border-radius:3px 3px 0 0}
-html.navtop .topbar{top:var(--tbh)}
-html.navtop .main{padding-bottom:18px}
-html.navtop .more-sheet{top:var(--tbh);bottom:auto;border-radius:0 0 18px 18px;padding:14px;transform:translateY(-110%);box-shadow:0 8px 24px rgba(0,0,0,.2)}
-html.navtop .more-sheet.open{transform:none}
-html.navtop .more-grip{display:none}
-html.navtop .modal-overlay{align-items:flex-start!important}
-html.navtop .modal{border-radius:0 0 18px 18px;max-height:100vh}
-html.navtop .toast{bottom:auto;top:calc(var(--tbh) + 70px)}
 }
 /* ---- SUPPLIES & REORDERS ---- */
 .sup-layout{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:16px;align-items:start}
@@ -371,10 +323,6 @@ html.navtop .toast{bottom:auto;top:calc(var(--tbh) + 70px)}
 .sup-st .sup-info{min-width:0}
 .sup-empty{background:var(--wh);border:1px dashed var(--br);border-radius:var(--rlg);padding:28px 16px;text-align:center;color:var(--gr);font-size:13px}
 @media(max-width:900px){.sup-layout{grid-template-columns:minmax(0,1fr)}.sup-main{order:-1}#page-supplies .fg input,#page-supplies .fg select,#page-supplies .fg textarea,.sup-email input{font-size:16px}}
-#nav-sup-badge{display:none}
-#nav-sup-badge.show{display:inline-block;margin-left:auto}
-.sidebar.collapsed #nav-sup-badge{display:none}
-@media(max-width:700px){#nav-sup-badge.show{display:none}}
 @media print{.main{height:auto!important;overflow:visible!important;padding:0!important}.app{height:auto!important}}
 
 .rep-photos{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
@@ -436,57 +384,28 @@ html.navtop .toast{bottom:auto;top:calc(var(--tbh) + 70px)}
 .em-hint{font-size:11px;color:var(--gr);margin-top:5px}
 @media(max-width:600px){.sum-tiles{grid-template-columns:1fr 1fr}}
 @media (min-width:701px){.av .topbar{padding-right:84px!important}}
-@media (max-width:700px){html.av .tabbar{padding-right:56px}}
 </style>
 </head>
 <body>
-<nav class="tabbar no-print" id="tabbar" aria-label="Main">
-  <button class="tb-item on" data-tb="dashboard" data-fn="navDashboard"><span class="tb-ico">&#128202;</span><span>Home</span></button>
-  <button class="tb-item" data-tb="equipment" data-fn="navEquipment"><span class="tb-ico">&#128668;</span><span>Equipment</span></button>
-  <button class="tb-item" data-tb="repairs" data-fn="navRepairs"><span class="tb-ico">&#129520;</span><span>Repairs</span><span class="tb-badge" id="tb-rep-badge">0</span></button>
-  <button class="tb-item" data-tb="more" data-fn="openMore"><span class="tb-ico">&#8943;</span><span>More</span></button>
-</nav>
-<div class="more-back no-print" id="more-back"></div>
-<div class="more-sheet no-print" id="more-sheet" role="dialog" aria-label="More">
-  <div class="more-grip"></div>
-  <div class="more-grid">
-    <button class="more-btn" data-fn="navWorkorders"><span class="ni">&#128295;</span><span>Work Orders</span></button>
-    <button class="more-btn" data-fn="navSupplies"><span class="ni">&#128722;</span><span>Supplies</span></button>
-    <button class="more-btn" data-fn="openAddEquip"><span class="ni">&#10133;</span><span>Add Equipment</span></button>
-    <button class="more-btn" data-fn="forceSync"><span class="ni">&#8635;</span><span>Sync Now</span></button>
-    <button class="more-btn" data-fn="openApiSetup"><span class="ni">&#9729;&#65039;</span><span>Cloud Settings</span></button>
-  </div>
-  <div class="more-foot">WS Lawn Care Services, LLC &#183; Titusville, FL<br>321-209-0668</div>
-</div>
 <div class="app">
-<div class="sidebar">
-  <div class="sidebar-logo">
-    <button class="sb-toggle" id="sb-toggle" onclick="toggleSidebar()" title="Collapse menu">&#171;</button>
-    <div class="s-brand">&#127807; WS Lawn Care</div>
-    <div class="s-tagline">Equipment Maintenance Portal</div>
-  </div>
-  <div style="padding:8px 0">
-    <div class="nav-label">Main</div>
-    <div class="nav-item active" data-nav="dashboard" onclick="navDashboard()" title="Dashboard"><span class="ni">&#128202;</span> <span>Dashboard</span></div>
-    <div class="nav-item" data-nav="equipment" onclick="navEquipment()" title="Equipment"><span class="ni">&#128668;</span> <span>Equipment</span></div>
-    <div class="nav-item" data-nav="workorders" onclick="navWorkorders()" title="Work Orders"><span class="ni">&#128295;</span> <span>Work Orders</span></div>
-    <div class="nav-item" data-nav="repairs" onclick="navRepairs()" title="Repair Requests"><span class="ni">&#129520;</span> <span>Repair Requests</span><span class="badge b-overdue" id="nav-rep-badge">0</span></div>
-    <div class="nav-item" data-nav="supplies" onclick="navSupplies()" title="Supplies & Reorders"><span class="ni">&#128722;</span> <span>Supplies</span><span class="badge b-overdue" id="nav-sup-badge">0</span></div>
-    <div class="nav-label" style="margin-top:8px">Quick Actions</div>
-    <div class="nav-item" onclick="openAddEquip()" title="Add Equipment"><span class="ni">&#10133;</span> <span>Add Equipment</span></div>
-  </div>
-  <div class="sidebar-bottom">WS Lawn Care Services, LLC<br>Titusville, FL - Brevard County<br>321-209-0668<br>"Jesus First Before Profits"</div>
-</div>
-
 <div class="main">
+  <div class="hdr no-print">
   <div class="topbar">
     <div><div class="topbar-title" id="ptitle">Dashboard</div><div class="topbar-sub">WS Lawn Care Services - Equipment Maintenance Portal &nbsp;&#183;&nbsp; Google Sheets Sync Active</div></div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap" class="no-print">
+    <div class="tb-actions">
       <span id="api-status" style="font-size:11px;padding:3px 9px;border-radius:12px;font-weight:500;background:#eceff1;color:#546e7a">&#9679; Loading...</span>
-      <button class="btn btn-secondary btn-sm" onclick="forceSync()" title="Refresh from Google Sheets">&#8635; Sync</button>
-      <button class="btn btn-secondary btn-sm tb-desk" onclick="navWorkorders()">&#128295; Work Orders</button>
-      <button class="btn btn-primary btn-sm tb-desk" onclick="openAddEquip()">&#10133; Add Equipment</button>
+      <button class="btn btn-secondary btn-sm" onclick="forceSync()" title="Refresh from Google Sheets" aria-label="Sync">&#8635;<span class="tb-txt"> Sync</span></button>
+      <button class="btn btn-primary btn-sm" onclick="openAddEquip()" title="Add Equipment" aria-label="Add Equipment">&#65291;<span class="tb-txt"> Add Equipment</span></button>
+      <button class="btn btn-secondary btn-sm" onclick="openApiSetup()" title="Cloud / Google Sheets Settings" aria-label="Cloud Settings">&#9729;&#65039;<span class="tb-txt"> Cloud Settings</span></button>
     </div>
+  </div>
+    <nav class="navbar" aria-label="Maintenance sections">
+      <button type="button" class="nav-item active" data-nav="dashboard" onclick="navDashboard()"><span class="ni">&#128202;</span><span>Dashboard</span></button>
+      <button type="button" class="nav-item" data-nav="equipment" onclick="navEquipment()"><span class="ni">&#128668;</span><span>Equipment</span></button>
+      <button type="button" class="nav-item" data-nav="workorders" onclick="navWorkorders()"><span class="ni">&#128295;</span><span>Work Orders</span></button>
+      <button type="button" class="nav-item" data-nav="repairs" onclick="navRepairs()"><span class="ni">&#129520;</span><span>Repair<span class="nl-long"> Requests</span><span class="nl-short">s</span></span><span class="badge b-overdue" id="nav-rep-badge">0</span></button>
+      <button type="button" class="nav-item" data-nav="supplies" onclick="navSupplies()"><span class="ni">&#128722;</span><span>Supplies</span><span class="badge b-overdue" id="nav-sup-badge">0</span></button>
+    </nav>
   </div>
 
   <div class="content">
@@ -749,6 +668,7 @@ html.navtop .toast{bottom:auto;top:calc(var(--tbh) + 70px)}
       </div>
     </div>
 
+    <div class="page-foot no-print">WS Lawn Care Services, LLC &#183; Titusville, FL &#183; 321-209-0668<br>"Jesus First Before Profits"</div>
   </div>
 </div>
 </div>
@@ -1206,7 +1126,7 @@ function nav(id,el){
   document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
   document.getElementById('page-'+id).classList.add('active');
   document.querySelectorAll('.nav-item').forEach(function(n){n.classList.remove('active');});
-  /* Highlight by name, not by position, so extra sidebar items (Cloud Settings) cannot shift it */
+  /* Highlight by name, not by position, not by position */
   var navTarget=document.querySelector('.nav-item[data-nav="'+(id==='detail'?'equipment':id)+'"]');
   if(navTarget)navTarget.classList.add('active');
   if(window.tbSync)tbSync(id);
@@ -1490,20 +1410,6 @@ renderDash();
 var wfBtn=document.getElementById('wf-all');if(wfBtn){wfBtn.style.background='var(--gl)';wfBtn.style.color='var(--gd)';}
 renderWO();
 var woDate=document.getElementById('wo-date');if(woDate)woDate.value=td();
-addCloudNavItem();
-
-/* ---- COLLAPSIBLE SIDEBAR ---- */
-var SB_KEY='ws_sidebar_collapsed';
-function setSidebar(c){
-  var sb=document.querySelector('.sidebar');if(!sb)return;
-  if(c)sb.classList.add('collapsed');else sb.classList.remove('collapsed');
-  var b=document.getElementById('sb-toggle');
-  if(b){b.innerHTML=c?'&#187;':'&#171;';b.title=c?'Expand menu':'Collapse menu';}
-  try{localStorage.setItem(SB_KEY,c?'1':'0');}catch(e){}
-}
-function toggleSidebar(){var sb=document.querySelector('.sidebar');setSidebar(!(sb&&sb.classList.contains('collapsed')));}
-try{setSidebar(localStorage.getItem(SB_KEY)==='1');}catch(e){}
-window.toggleSidebar = toggleSidebar;
 
 /* ---- NAV WRAPPER FUNCTIONS (Wix-safe - no args in onclick) ---- */
 function navDashboard(){var n=document.querySelectorAll('.nav-item');nav('dashboard',n[0]);}
@@ -1649,19 +1555,6 @@ function testApiConnection() {
     });
 }
 
-/* Add "Cloud Settings" to the sidebar */
-function addCloudNavItem() {
-  var navSection = document.querySelector('.sidebar > div');
-  if (!navSection) return;
-  var div = document.createElement('div');
-  div.className = 'nav-item';
-  div.title = 'Cloud / Google Sheets Settings';
-  div.onclick = openApiSetup;
-  div.innerHTML = '<span class="ni">&#9729;&#65039;</span> <span>Cloud Settings</span>';
-  navSection.appendChild(div);
-}
-
-
 /* ── FORCE SYNC FUNCTIONS ───────────────────────────────────── */
 function rerenderActive() {
   var active = document.querySelector('.page.active');
@@ -1796,7 +1689,6 @@ function repBadge(){
   var n=repAll().filter(function(r){return r.status!=='done';}).length;
   var b=document.getElementById('nav-rep-badge');if(!b)return;
   b.textContent=n;if(n>0)b.classList.add('show');else b.classList.remove('show');
-  var tbb=document.getElementById('tb-rep-badge');if(tbb){tbb.textContent=n;if(n>0)tbb.classList.add('show');else tbb.classList.remove('show');}
 }
 
 /* push queued saves/deletes to the sheet, one at a time */
@@ -2507,32 +2399,10 @@ function navSupplies(){nav('supplies',null);}
 window.navSupplies=navSupplies;
 initSupplies();
 
-/* ================= PHONE APP SHELL =================
-   Bottom tab bar + "More" sheet. Only visible at <=700px (CSS).
-   Buttons use data-fn so there are no arguments in onclick (Wix-safe). */
-var TB_MAP={dashboard:'dashboard',equipment:'equipment',detail:'equipment',bulkhours:'bulkhours',repairs:'repairs'};
+/* ================= PHONE: start each section at the top ================= */
 function tbSync(id){
-  var want=TB_MAP[id]||'more';
-  var items=document.querySelectorAll('.tb-item');
-  for(var i=0;i<items.length;i++){if(items[i].getAttribute('data-tb')===want)items[i].classList.add('on');else items[i].classList.remove('on');}
   if(window.innerWidth<=700){try{window.scrollTo(0,0);}catch(e){}var m=document.querySelector('.main');if(m)m.scrollTop=0;}
 }
-function openMore(){document.getElementById('more-sheet').classList.add('open');document.getElementById('more-back').classList.add('open');}
-function closeMore(){document.getElementById('more-sheet').classList.remove('open');document.getElementById('more-back').classList.remove('open');}
-(function(){
-  function run(ev){
-    var b=ev.target.closest?ev.target.closest('[data-fn]'):null;if(!b)return;
-    var fn=b.getAttribute('data-fn');
-    if(fn!=='openMore')closeMore();
-    if(typeof window[fn]==='function')window[fn]();
-  }
-  var tb=document.getElementById('tabbar'),sh=document.getElementById('more-sheet'),bk=document.getElementById('more-back');
-  if(tb)tb.addEventListener('click',run);
-  if(sh)sh.addEventListener('click',run);
-  if(bk)bk.addEventListener('click',closeMore);
-  window.addEventListener('resize',function(){if(window.innerWidth>700)closeMore();});
-})();
-window.openMore=openMore;window.closeMore=closeMore;
 
 /* ================= REPAIRS ON DASHBOARD + WORK ORDERS ================= */
 function qel(id){return document.getElementById(id);}
