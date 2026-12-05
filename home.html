@@ -1444,7 +1444,7 @@
     var $ = function (id) { return document.getElementById(id); };
     var isAdmin = new URLSearchParams(location.search).get('role') === 'admin';
 
-    // ---- today's tip (see tip.js). null on Sundays. Re-checked while the page stays open, so it never shows yesterday's. ----
+    // ---- today's tip (see tip.js). null on Sundays, Thanksgiving and Christmas. Re-checked while the page stays open, so it never shows yesterday's. ----
     var T = await import('./tip.js'), tip = T.todaysTip();
 
     var me = '', myName = '', acked = {}, anns = [], unsubs = [];

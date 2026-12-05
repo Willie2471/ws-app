@@ -1,4 +1,5 @@
-// Safety tip of the day, shared by the Home screen and the app. Monday to Saturday only: we don't work Sundays.
+// Safety tip of the day, shared by the Home screen and the app. Monday to Saturday only: we don't work Sundays,
+// and we're off on Thanksgiving and Christmas.
 // One tip per day, the same for everyone, rotating through the list. Days follow Eastern time.
 const TIPS = [
   'Pre-Op Walk: Check for loose bolts, damaged belts, and tire pressure before loading the trailer.',
@@ -33,9 +34,17 @@ const TIPS = [
   'Loading Ramps: Use ramps rated for the weight, load at a slow steady speed, and never stand behind a machine on a ramp.'
 ];
 
+// Thanksgiving is the fourth Thursday of November, which always falls on the 22nd to the 28th.
+function dayOff(d) {
+  const m = d.getMonth() + 1, day = d.getDate();
+  if (d.getDay() === 0) return true;                                  // Sunday
+  if (m === 11 && d.getDay() === 4 && day >= 22 && day <= 28) return true;
+  return m === 12 && day === 25;
+}
+
 export function todaysTip(now = new Date()) {
   const d = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
-  if (d.getDay() === 0) return null;                       // Sunday
+  if (dayOff(d)) return null;
   const ymd = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const dayNo = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
   return { key: "tip-" + ymd, text: TIPS[dayNo % TIPS.length] };
