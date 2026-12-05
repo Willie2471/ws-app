@@ -891,7 +891,10 @@ function openTickets() {
 }
 
 const ticketOwners = t => [...new Set([...(t.assignees || []), t.assignedTo].filter(Boolean))];
-const ownerNames = t => ticketOwners(t).map(userName).join(" + ");
+const isForEveryone = t => { const o = ticketOwners(t), all = Object.keys(S.users); return all.length > 1 && all.every(id => o.includes(id)); };
+const ownerNames = t => isForEveryone(t) ? "Everyone" : ticketOwners(t).map(userName).join(" + ");
+// "*" in an Assign to list means everyone
+const assignFields = v => v === "*" ? { assignedTo: "", assignees: Object.keys(S.users) } : { assignedTo: v, assignees: v ? [v] : [] };
 
 function renderTicketList() {
   const tb = $("#tb"); if (!tb || S.view !== "tickets") return;
@@ -942,7 +945,7 @@ function newTicketModal() {
     <div class="f"><label>Priority</label><select id="np">${Object.entries(PRIORITIES).map(([k, v]) => `<option value="${k}" ${k === "normal" ? "selected" : ""}>${v}</option>`).join("")}</select></div>
     <div class="f"><label>Details</label><textarea id="nd" rows="5" placeholder="What happened? Where? What have you tried?"></textarea></div>
     <div class="f"><label>Photos (optional)</label><button type="button" class="btn ghost" id="np-add">📷 Add photos</button> <span class="meta" id="np-count"></span></div>
-    <div class="f"><label>Assign to (optional)</label><select id="na"><option value="">Unassigned</option>${people}</select></div>
+    <div class="f"><label>Assign to (optional)</label><select id="na"><option value="">Unassigned</option><option value="*">Everyone</option>${people}</select></div>
     <button class="btn full" id="ns">Submit ticket</button>`, (o, close) => {
     let photos = [];
     $("#np-add", o).onclick = async () => {
@@ -964,7 +967,7 @@ function newTicketModal() {
         const ref = await addDoc(collection(db, "tickets"), {
           number: n, code, title, category, priority, status: "open", description: $("#nd", o).value.trim(),
           photos: urls,
-          createdBy: uid(), createdByName: myName(), assignedTo: $("#na", o).value, assignees: $("#na", o).value ? [$("#na", o).value] : [], createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          createdBy: uid(), createdByName: myName(), ...assignFields($("#na", o).value), createdAt: serverTimestamp(), updatedAt: serverTimestamp()
         });
         postTo("tickets", `🎫 ${code} opened by ${myName()}: ${title} (${category} · ${PRIORITIES[priority]})`, true).catch(() => {});
         close(); openTicket(ref.id);
@@ -1033,17 +1036,17 @@ function renderTicketHead() {
   const t = S.tickets.find(x => x.id === S.activeTicket), el = $("#tdHead"); if (!t || !el) return;
   $("#th-t").textContent = t.code; $("#th-s").textContent = t.category;
   const sel = (id, obj, cur) => `<select id="${id}">${Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${v}</option>`).join("")}</select>`;
-  const people = `<select id="f-as"><option value="">Unassigned</option>${Object.values(S.users).map(u => `<option value="${u.id}" ${u.id === t.assignedTo ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</select>`;
+  const people = `<select id="f-as"><option value="">Unassigned</option><option value="*" ${isForEveryone(t) ? "selected" : ""}>Everyone</option>${Object.values(S.users).map(u => `<option value="${u.id}" ${u.id === t.assignedTo && !isForEveryone(t) ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</select>`;
   el.innerHTML = `<div class="panel"><h3>${esc(t.title)}</h3>
     <div class="meta"><span>Opened by ${esc(t.createdByName)}</span><span>${ago(ms(t.createdAt))}</span></div>
     ${t.source === "email" ? `<div class="meta" style="margin-top:6px">📥 Created automatically${t.emailSource ? " by " + esc(t.emailSource) : ""}</div>` : ""}
-    ${ticketOwners(t).length > 1 ? `<div class="meta" style="margin-top:6px">Assigned to: ${esc(ownerNames(t))}</div>` : ""}
+    ${ticketOwners(t).length > 1 && !isForEveryone(t) ? `<div class="meta" style="margin-top:6px">Assigned to: ${esc(ownerNames(t))}</div>` : ""}
     ${t.description ? `<p class="desc">${linkify(t.description)}</p>` : ""}
     ${(t.photos || []).map(u => photoImg(u, 'style="display:inline-block;margin:6px 6px 0 0;max-height:150px"')).join("")}
     <div class="fields">
       <div><label>Status</label>${sel("f-st", STATUSES, t.status)}</div>
       <div><label>Priority</label>${sel("f-pr", PRIORITIES, t.priority)}</div>
-      <div><label>${ticketOwners(t).length > 1 ? "Main person" : "Assigned to"}</label>${people}</div>
+      <div><label>${ticketOwners(t).length > 1 && !isForEveryone(t) ? "Main person" : "Assigned to"}</label>${people}</div>
       <div><label>Due date</label><input type="date" id="f-du" value="${esc(t.dueDate || "")}"></div>
     </div>
     ${isAdmin() ? '<div style="margin-top:14px"><button class="btn ghost danger" id="delT">Delete ticket (admin)</button></div>' : ""}</div>`;
@@ -1053,7 +1056,7 @@ function renderTicketHead() {
   $("#f-st").onchange = e => upd({ status: e.target.value }, `🔄 ${t.code} → ${STATUSES[e.target.value]} (by ${myName()})`);
   $("#f-pr").onchange = e => upd({ priority: e.target.value }, `⚑ ${t.code} priority → ${PRIORITIES[e.target.value]} (by ${myName()})`);
   $("#f-du").onchange = e => upd({ dueDate: e.target.value }, `📅 ${t.code} due date → ${e.target.value || "none"} (by ${myName()})`);
-  $("#f-as").onchange = e => upd({ assignedTo: e.target.value, assignees: e.target.value ? [e.target.value] : [] }, `👤 ${t.code} assigned to ${e.target.value ? userName(e.target.value) : "no one"} (by ${myName()})`);
+  $("#f-as").onchange = e => upd(assignFields(e.target.value), `👤 ${t.code} assigned to ${e.target.value === "*" ? "Everyone" : e.target.value ? userName(e.target.value) : "no one"} (by ${myName()})`);
 }
 </script>
 </body>

@@ -716,7 +716,7 @@ var CFG = {
 var BASE = 'https://www.gstatic.com/firebasejs/10.14.1/';
 var DEFAULT_CATS = ["IT / Tech Support", "Equipment & Maintenance", "Field Issue", "Procedure Question", "Schedule / Payroll", "Other"];
 var PRIORITIES = { low: "Low", normal: "Normal", high: "High", urgent: "Urgent" };
-var FB = null, loading = null, started = false, me = null, myName = '', photos = [], busy = false;
+var FB = null, loading = null, started = false, me = null, myName = '', photos = [], allIds = [], busy = false;
 function g(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -769,7 +769,8 @@ function onAuth(u) {
   }).then(function (r) {
     g('t-cat').innerHTML = r[0].map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
     g('t-pri').innerHTML = Object.keys(PRIORITIES).map(function (k) { return '<option value="' + k + '"' + (k === 'normal' ? ' selected' : '') + '>' + PRIORITIES[k] + '</option>'; }).join('');
-    g('t-assign').innerHTML = '<option value="">Unassigned</option>' + r[1].map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('');
+    allIds = r[1].map(function (x) { return x.id; });
+    g('t-assign').innerHTML = '<option value="">Unassigned</option><option value="*">Everyone</option>' + r[1].map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('');
     g('t-who').textContent = 'Signed in as ' + myName;
     state('form');
   }, function (e) {
@@ -844,7 +845,7 @@ g('t-submit').onclick = function () {
       var code = 'WS-' + String(n).padStart(4, '0');
       return F.addDoc(F.collection(db, 'tickets'), {
         number: n, code: code, title: title, category: category, priority: priority, status: 'open', description: desc, photos: urls,
-        createdBy: uid, createdByName: myName, assignedTo: assigned, createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp()
+        createdBy: uid, createdByName: myName, assignedTo: assigned === '*' ? '' : assigned, assignees: assigned === '*' ? allIds : (assigned ? [assigned] : []), createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp()
       }).then(function () { return code; });
     })
     .then(function (code) {

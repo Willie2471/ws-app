@@ -1,5 +1,6 @@
-// Who should be told about ticket activity: only the person the ticket is assigned to.
-// An unassigned ticket goes to admin so it is not missed. The push relay follows the same rule.
+// Who should be told about ticket activity. A new ticket: the person assigned. Every update after that: the
+// assignee and the admin. Unassigned goes to admin. Assigned to everyone reaches everyone.
+// The push relay follows the same rule (it also buzzes an assignee's phone for their own update).
 // Used by the start page (badge + chirp) and the Staff Hub (dot + pop-up).
 (function () {
   var ms = function (v) { return (v && v.toMillis) ? v.toMillis() : (v ? +v : 0); };
@@ -17,7 +18,8 @@
       if (!code) mine = m.system ? admin : true;          // something typed into the feed is an ordinary chat message
       else {
         if (!(code in seen)) seen[code] = await owners(F, db, code);
-        mine = seen[code].length ? seen[code].indexOf(me) >= 0 : admin;
+        var who = seen[code], opening = String(m.text || '').indexOf('🎫') === 0;
+        mine = who.indexOf(me) >= 0 || (admin && (!who.length || !opening || who.indexOf(m.uid) >= 0));
       }
       if (mine) return { at: at, text: m.text || 'New message' };
     }
