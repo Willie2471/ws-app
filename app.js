@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.5.0";
+const VERSION = "1.5.1";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -207,11 +207,11 @@ $("tiGo").addEventListener("click", () => {
   $("trainIntro").hidden = true;
 });
 
-/* ---------- daily safety tip: staff must acknowledge it (Monday to Saturday) before opening anything else ---------- */
+/* ---------- daily safety tip: everyone, admin included, must acknowledge it (Monday to Saturday) before opening anything else ---------- */
 let tipAcks = {}, tipUnsub = () => {};
 const localAcks = () => { try { return JSON.parse(localStorage.getItem("ws_acks") || "{}"); } catch { return {}; } };
 function pendingTip() {
-  if (!me || isAdmin()) return null;
+  if (!me) return null;
   const t = todaysTip();
   return t && !tipAcks[t.key] && !localAcks()[t.key] ? t : null;
 }
