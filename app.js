@@ -203,6 +203,8 @@ function openTool(id) {
   let src = t.native || t.url;
   if (t.id === "staff-hub" && t.native) { const ch = new URLSearchParams(location.search).get("channel"); if (ch) src += "?channel=" + encodeURIComponent(ch); }
   if (!src || src.startsWith("PASTE")) { toast(t.name + " isn't set up yet."); return false; }
+  // Maintenance shows Cloud Settings to the admin only.
+  if (t.id === "maintenance" && t.native && isAdmin()) src += (src.includes("?") ? "&" : "?") + "role=admin";
   // On phones the avatar floats over the top-right corner; tools that know the "noavatar" flag leave room for it.
   if (phoneMQ.matches && t.native) src += (src.includes("?") ? "&" : "?") + "noavatar=1";
   setFrame($("toolFrame"), src); return true;

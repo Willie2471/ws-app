@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>try{if(new URLSearchParams(location.search).has('noavatar'))document.documentElement.classList.add('av')}catch(e){}</script>
+<script>try{var q=new URLSearchParams(location.search),c=document.documentElement.classList;if(q.has('noavatar'))c.add('av');if(q.get('role')==='admin')c.add('adm')}catch(e){}</script>
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -31,6 +31,7 @@ body{font-family:system-ui,-apple-system,sans-serif;background:#f4f7f4;color:#1a
 .nav-item .badge.show{display:inline-block}
 .nl-short{display:none}
 @media(max-width:700px){.nl-long{display:none}.nl-short{display:inline}}
+html:not(.adm) .admin-only{display:none!important}
 .page-foot{padding:18px 12px 4px;text-align:center;font-size:11px;color:var(--gr);line-height:1.6}
 .content{padding:20px;flex:1}
 .page{display:none}.page.active{display:block}
@@ -396,7 +397,7 @@ input,select,textarea{font-size:16px!important}
       <span id="api-status" style="font-size:11px;padding:3px 9px;border-radius:12px;font-weight:500;background:#eceff1;color:#546e7a">&#9679; Loading...</span>
       <button class="btn btn-secondary btn-sm" onclick="forceSync()" title="Refresh from Google Sheets" aria-label="Sync">&#8635;<span class="tb-txt"> Sync</span></button>
       <button class="btn btn-primary btn-sm" onclick="openAddEquip()" title="Add Equipment" aria-label="Add Equipment">&#65291;<span class="tb-txt"> Add Equipment</span></button>
-      <button class="btn btn-secondary btn-sm" onclick="openApiSetup()" title="Cloud / Google Sheets Settings" aria-label="Cloud Settings">&#9729;&#65039;<span class="tb-txt"> Cloud Settings</span></button>
+      <button class="btn btn-secondary btn-sm admin-only" onclick="openApiSetup()" title="Cloud / Google Sheets Settings" aria-label="Cloud Settings">&#9729;&#65039;<span class="tb-txt"> Cloud Settings</span></button>
     </div>
   </div>
     <nav class="navbar" aria-label="Maintenance sections">
@@ -414,7 +415,7 @@ input,select,textarea{font-size:16px!important}
     <div class="page active" id="page-dashboard">
       <div id="api-setup-notice" style="display:none;background:#fff3e0;border:1px solid #ffcc80;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px">
         <b style="color:#e65100">&#9888; Setup Required:</b> To share data across devices, paste your Google Apps Script URL into the portal.
-        <button class="btn btn-amber btn-sm" style="margin-left:10px" onclick="openApiSetup()">Configure Now</button>
+        <button class="btn btn-amber btn-sm admin-only" style="margin-left:10px" onclick="openApiSetup()">Configure Now</button>
       </div>
       <div class="kpi-grid">
         <div class="kpi kpi-g"><div class="kpi-label">Total Equipment</div><div class="kpi-val" id="k-total">0</div><div class="kpi-sub">pieces tracked</div></div>
