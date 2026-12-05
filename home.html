@@ -1143,6 +1143,7 @@
 
 <!-- Staff Hub unread badges + inline field chat: reads the same Firebase project and sign-in as the Staff Hub (same github.io origin). Fails silently. -->
 <script src="firebase-config.js"></script>
+<script src="ticket-notice.js"></script>
 <script type="module">
 (async function () {
   try {
@@ -1167,7 +1168,22 @@
     var convs = {}, unsubs = [], me = '', myName = '', authReady = false;
     var ms = function (v) { return (v && v.toMillis) ? v.toMillis() : (v ? +v : 0); };
     // same rule the Staff Hub uses: last message is from someone else and newer than my last-read time
-    function unread(c) { return !!c && !c.archived && !!c.lastMessageBy && c.lastMessageBy !== me && ms(c.lastMessageAt) > ms(c.lastRead && c.lastRead[me]); }
+    function unreadRaw(c) { return !!c && !c.archived && !!c.lastMessageBy && c.lastMessageBy !== me && ms(c.lastMessageAt) > ms(c.lastRead && c.lastRead[me]); }
+    // the ticket feed only counts when a new note is about a ticket assigned to me (see ticket-notice.js)
+    var tkHit = null, tkRun = 0, tkReady = false, admin = false;
+    function unread(c) { return unreadRaw(c) && (c !== convs.tickets || !!tkHit); }
+    function checkTickets() {
+      var c = convs.tickets, run = ++tkRun;
+      if (!unreadRaw(c) || !window.WSTicketNotice) { tkHit = null; tkReady = true; return; }
+      var user = me;
+      roleReady.then(function () { return window.WSTicketNotice.latestForMe(F, db, user, admin, ms(c.lastRead && c.lastRead[user])); }).then(function (hit) {
+        if (run !== tkRun || user !== me) return;
+        tkHit = hit;
+        if (!tkReady && hit) heard.tickets = hit.at;      // already waiting when the page opened: badge only, no chirp
+        tkReady = true; paint();
+      }).catch(function () {});
+    }
+    var roleReady = Promise.resolve();
 
     /* ---------- bird chirp for new messages (Staff Hub + field) ---------- */
     var bCtx = null, primed = false, heard = {}, snapsIn = 0;
@@ -1207,7 +1223,7 @@
     function checkChirp() {
       var ring = false;
       Object.keys(convs).forEach(function (id) {
-        var c = convs[id], t = ms(c.lastMessageAt);
+        var c = convs[id], t = id === 'tickets' ? (tkHit ? tkHit.at : 0) : ms(c.lastMessageAt);
         if (unread(c) && t > (heard[id] || 0)) {
           if (primed && !(id === FIELD && chatOpen() && !document.hidden)) ring = true;
         }
@@ -1232,7 +1248,7 @@
       }
       if (f && chatOpen()) markRead();
     }
-    function stop() { unsubs.forEach(function (u) { u(); }); unsubs = []; convs = {}; primed = false; heard = {}; snapsIn = 0; }
+    function stop() { unsubs.forEach(function (u) { u(); }); unsubs = []; convs = {}; primed = false; heard = {}; snapsIn = 0; tkHit = null; tkReady = false; tkRun++; admin = false; }
 
     /* ---------- inline field chat ---------- */
     var back = document.getElementById('txBack'), log = document.getElementById('txLog'), form = document.getElementById('txForm');
@@ -1413,6 +1429,7 @@
         return;
       }
       me = user.uid; loadName(user);
+      roleReady = F.getDoc(F.doc(db, 'users', user.uid)).then(function (s) { admin = s.exists() && s.data().role === 'admin'; }).catch(function () {});
       if (chatOpen()) { showState(); listen(); }
       [F.query(F.collection(db, 'conversations'), F.where('members', 'array-contains', me)),
        F.query(F.collection(db, 'conversations'), F.where('everyone', '==', true))].forEach(function (q) {
@@ -1421,6 +1438,7 @@
             if (ch.type === 'removed') delete convs[ch.doc.id]; else convs[ch.doc.id] = ch.doc.data();
           });
           if (++snapsIn >= 2) primed = true;     // first load of both lists is silent
+          if (snap.docChanges().some(function (ch) { return ch.doc.id === 'tickets'; })) checkTickets();
           paint();
         }, function () {}));
       });

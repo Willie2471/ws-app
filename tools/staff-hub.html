@@ -147,6 +147,7 @@ a{color:var(--g-dark)}
 <body>
 <div id="app"></div>
 <script src="../firebase-config.js"></script>
+<script src="../ticket-notice.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, updateProfile }
@@ -357,7 +358,8 @@ function teardown() {
   S.msgUnsub && S.msgUnsub(); S.cmtUnsub && S.cmtUnsub();
   S.msgUnsub = S.cmtUnsub = null;
   (S.tUnsub || []).forEach(f => f()); S.tUnsub = []; S.tMode = null;
-  Object.assign(S, { users: {}, convs: {}, tickets: [], view: null, activeConv: null, activeTicket: null, seen: {}, seeded: false });
+  Object.assign(S, { users: {}, convs: {}, tickets: [], view: null, activeConv: null, activeTicket: null, seen: {}, seeded: false, tkHit: null, tkReady: false, tkSeen: 0 });
+  S.tkRun = (S.tkRun || 0) + 1;
 }
 
 function renderFatal(e) {
@@ -484,6 +486,7 @@ async function seedDefaults() {
 function maybeNotify(c, isReady) {
   const t = ms(c.lastMessageAt), prev = S.seen[c.id];
   S.seen[c.id] = Math.max(t, prev || 0);
+  if (c.id === "tickets") { checkTickets(c); return; }   // alerts only the assignee
   if (!isReady || prev === undefined || c.archived) return;
   if (t > prev && c.lastMessageBy && c.lastMessageBy !== uid()) {
     const viewing = !document.hidden && S.activeConv === c.id;
@@ -521,7 +524,24 @@ function convTitle(c) {
   return c.type === "channel" ? "# " + c.name : c.name;
 }
 const unreadRaw = c => c.lastMessageBy && c.lastMessageBy !== uid() && ms(c.lastMessageAt) > ms(c.lastRead?.[uid()]);
-const isUnread = c => !c.archived && unreadRaw(c) && !(S.activeConv === c.id && !document.hidden);
+// the ticket feed only counts when a new note is about a ticket assigned to me (see ticket-notice.js)
+const isUnread = c => !c.archived && unreadRaw(c) && !(S.activeConv === c.id && !document.hidden) && (c.id !== "tickets" || !!S.tkHit);
+
+async function checkTickets(c) {
+  const me = uid(), run = (S.tkRun = (S.tkRun || 0) + 1), first = !S.tkReady;
+  let hit = null;
+  if (unreadRaw(c) && window.WSTicketNotice) {
+    try {
+      const admin = (await getDoc(doc(db, "users", me))).data()?.role === "admin";
+      hit = await window.WSTicketNotice.latestForMe({ collection, query, orderBy, limit, where, getDocs }, db, me, admin, ms(c.lastRead?.[me]));
+    } catch (e) { console.error(e); return; }
+  }
+  if (run !== S.tkRun || me !== uid()) return;
+  const fresh = hit && !first && hit.at > (S.tkSeen || 0);
+  S.tkHit = hit; S.tkReady = true; S.tkSeen = Math.max(S.tkSeen || 0, hit ? hit.at : 0);
+  if (fresh && !c.archived && !(S.activeConv === c.id && !document.hidden)) { beep(); showNote(convTitle(c), hit.text, c.id); }
+  renderSidebar(); updateTitle();
+}
 const openTicketCount = () => S.tickets.filter(t => t.status !== "closed" && t.status !== "resolved").length;
 
 function updateTitle() {
