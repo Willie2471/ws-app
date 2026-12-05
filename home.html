@@ -55,6 +55,24 @@
 </style>
 </head>
 <body>
+<script>
+/* Inside the app: until today's safety tip is acknowledged, a tap anywhere except the tip itself brings up the app's pop-up.
+   First on the page, so it runs before any other tap handling. */
+(function () {
+  function gate(e) {
+    var t = e.target.closest ? e.target : e.target.parentNode;
+    if (t && t.closest && t.closest('#tipCard')) return;
+    var blocked = false;
+    try { blocked = window.parent !== window && !!window.parent.wsTipGate && window.parent.wsTipGate(); } catch (x) {}
+    if (!blocked) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.type === 'focusin' && e.target.blur) e.target.blur();
+  }
+  window.addEventListener('click', gate, true);
+  window.addEventListener('auxclick', gate, true);
+  window.addEventListener('focusin', function (e) { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) gate(e); }, true);
+})();
+</script>
 <main class="phone">
   <div>
     <div class="topbar">
@@ -427,6 +445,9 @@
   .tip-h .chev { width: 16px; height: 16px; transition: transform .15s; }
   .tip.open .chev { transform: rotate(180deg); }
   .tip.done .dot { background: var(--green); }
+  .tip:not(.done) .dot { animation: wsPulseAmber 1.6s ease-out infinite; }
+  @keyframes wsPulseAmber { 0% { box-shadow: 0 0 0 0 rgba(242,169,0,.65); } 70%, 100% { box-shadow: 0 0 0 9px rgba(242,169,0,0); } }
+  @media (prefers-reduced-motion: reduce) { .tip:not(.done) .dot { animation: none; } }
   .tip-b { display: none; padding: 0 14px 14px; }
   .tip.open .tip-b { display: block; }
   .tip-b p, .ann-i p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; color: var(--ink); white-space: pre-wrap; }
@@ -1443,43 +1464,8 @@
     var $ = function (id) { return document.getElementById(id); };
     var isAdmin = new URLSearchParams(location.search).get('role') === 'admin';
 
-    // ---- tips: one per day, same for everyone, rotating through the list ----
-    var TIPS = [
-      'Pre-Op Walk: Check for loose bolts, damaged belts, and tire pressure before loading the trailer.',
-      'Debris Sweep: Walk the site first. Pick up rocks, wire, and trash that could become projectiles.',
-      'Safety Interlocks: Test the operator-presence switches (seat/handle). If the engine doesn’t kill when you let go, red-tag the machine.',
-      'Stay Hydrated: Drink water all shift. Don’t wait until you’re thirsty.',
-      'Fluid Check: Check oil, fuel, and hydraulic levels on every machine before it leaves the shop.',
-      'The 8oz Rule: Drink one cup (8 oz) of water every 20 minutes while working in the heat.',
-      'Electrolyte Balance: On shifts longer than 2 hours, replace every 4th cup of water with a sports drink to replace the salt lost through sweat.',
-      'Buddy System: Watch your partner for the “Umbles”: stumbling, mumbling, or grumbling. These are early signs of heat exhaustion.',
-      'Acclimatization: If you’re new or back from a week off, work at 50% intensity on day one. It takes 7–14 days to adapt to high heat.',
-      'Snag Hazards: Avoid loose clothing or jewelry. Keep shirts tucked in so nothing gets pulled into rotating shafts or belts.',
-      'Fuel Check: Never refuel a hot engine. Let equipment cool for 5 minutes so fuel vapors don’t ignite on the muffler.',
-      'No Pinhole Checks: Never use your hands to check for hydraulic leaks. High-pressure fluid can penetrate skin; use a piece of cardboard.',
-      'Eye Protection: Safety glasses are mandatory. Debris can be thrown from mower decks at over 200 mph.',
-      'Hearing Health: If you have to shout to be heard from 3 feet away, the noise is damaging. Wear NRR-rated earplugs or muffs.',
-      'Footwear: Wear steel-toed, non-slip boots. Sneakers or sandals offer no protection against blade contact or heavy equipment.',
-      'The 50-Foot Rule: Keep a 50-foot buffer between running equipment and bystanders. If someone walks in, shut down.',
-      'Slope Strategy: Push mower — walk across slopes so you don’t slip into the blades. Riding mower — drive up and down to prevent rollovers.',
-      'New Surroundings: Look around at every stop. Things may have changed at the property since our last visit.',
-      'Chemicals: Wear gloves and eye protection when handling or mixing, and read the label every time.',
-      'Trimmer & Blower Debris: Watch for people, pets, cars, and windows. Thrown debris can travel up to 200 feet.',
-      'Trailer Check: Safety chains crossed, hitch pinned, lights working, and load strapped down before you pull out.',
-      'Lightning: If you hear thunder, stop and get inside or into a vehicle. Wait 30 minutes after the last rumble.',
-      'Heat Warning Signs: Dizziness, nausea, headache, or stopping sweating means stop, get in the shade, and tell someone right away.',
-      'Blade Safety: Shut the engine off and disconnect the spark plug wire before clearing a clog or touching a blade.',
-      'Lifting: Bend your knees, keep the load close, and ask for help with heavy items like bags, pavers, and equipment.',
-      'Stay Visible: Park where drivers can see you, and keep your head up around traffic at curbs and driveways.',
-      'Know Your Spot: Look for sprinkler heads, drains, wires, and hidden objects before mowing or trimming a new area.',
-      'Sun Protection: Wear sunscreen, a hat, and a long-sleeve work shirt. Reapply sunscreen every 2 hours.',
-      'Insects & Snakes: Watch where you put hands and feet near mulch beds, brush piles, and tall grass. Check for fire ant mounds.',
-      'Loading Ramps: Use ramps rated for the weight, load at a slow steady speed, and never stand behind a machine on a ramp.'
-    ];
-    var etDate = function () { return new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })); };
-    var d0 = etDate(), ymd = d0.getFullYear() + '-' + ('0' + (d0.getMonth() + 1)).slice(-2) + '-' + ('0' + d0.getDate()).slice(-2);
-    var dayNo = Math.floor(Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) / 86400000);
-    var TIP = TIPS[dayNo % TIPS.length], TIPKEY = 'tip-' + ymd;
+    // ---- today's tip (see tip.js). null on Sundays. Re-checked while the page stays open, so it never shows yesterday's. ----
+    var T = await import('./tip.js'), tip = T.todaysTip();
 
     var me = '', myName = '', acked = {}, anns = [], unsubs = [];
     var lsGet = function () { try { return JSON.parse(localStorage.getItem('ws_acks') || '{}'); } catch (e) { return {}; } };
@@ -1492,11 +1478,13 @@
     tipEl.innerHTML = '<button class="tip-h" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="#14702F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l9 4v6c0 5-3.8 8.6-9 10-5.2-1.4-9-5-9-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="t">Safety tip of the day</span><i class="dot"></i><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#3C4A41" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="tip-b"><p></p><label class="ack"><input type="checkbox"> I have read and acknowledged</label></div>';
     var dock = $('dock'); dock.parentNode.insertBefore(tipEl, dock.nextSibling);
     var tipH = tipEl.querySelector('.tip-h'), tipCb = tipEl.querySelector('input');
-    tipEl.querySelector('p').textContent = TIP;
     tipH.addEventListener('click', function () { var o = tipEl.classList.toggle('open'); tipH.setAttribute('aria-expanded', o ? 'true' : 'false'); });
     function paintTip() {
-      var done = isAck(TIPKEY);
-      tipEl.classList.add('show'); tipEl.classList.toggle('done', done);
+      tipEl.classList.toggle('show', !!tip);
+      if (!tip) return;
+      var done = isAck(tip.key);
+      tipEl.querySelector('p').textContent = tip.text;
+      tipEl.classList.toggle('done', done);
       tipCb.checked = done; tipCb.disabled = done;
       tipEl.querySelector('.t').textContent = done ? 'Safety tip of the day ✓' : 'Safety tip of the day';
     }
@@ -1549,7 +1537,15 @@
     btn.addEventListener('click', function () { $('annBack').classList.add('show'); paintList(); });
     $('annClose').addEventListener('click', function () { $('annBack').classList.remove('show'); });
     $('annBack').addEventListener('click', function (e) { if (e.target === $('annBack')) $('annBack').classList.remove('show'); });
-    tipCb.addEventListener('change', function () { if (tipCb.checked) ack(TIPKEY, 'tip'); });
+    tipCb.addEventListener('change', function () { if (tipCb.checked && tip) ack(tip.key, 'tip'); });
+    function newDay() {
+      var t = T.todaysTip();
+      if ((t && t.key) === (tip && tip.key)) return;
+      tip = t; tipEl.classList.remove('open'); tipH.setAttribute('aria-expanded', 'false'); paintTip(); paintAnn();
+    }
+    setInterval(newDay, 30 * 1000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) newDay(); });
+    window.addEventListener('storage', paintTip);      // acknowledged from the app's pop-up
 
     function ack(key, kind) {
       acked[key] = 1; lsSet(key);                       // gone from this phone right away, even if the save is slow

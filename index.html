@@ -124,6 +124,16 @@ h2{margin:4px 0 12px;font-size:1.15rem}
 #trainIntro p{margin:0 0 10px;line-height:1.5;color:#14201A}
 #trainIntro .ttl{font-weight:700}
 #trainIntro button{margin-top:10px;width:100%;padding:14px;border:0;border-radius:12px;background:#14702F;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+#tipGate{position:fixed;inset:0;z-index:60;background:#F3F6F1;display:flex;align-items:center;justify-content:center;padding:20px}
+#tipGate .box{max-width:440px;width:100%;background:#fff;border:1px solid #DCE5DD;border-radius:20px;padding:26px 22px;box-shadow:0 8px 30px rgba(0,0,0,.1);text-align:center}
+#tipGate .tag{display:inline-block;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#B3261E;background:#FDECEB;border-radius:999px;padding:4px 12px}
+#tipGate h2{margin:14px 0 8px;font-size:1.3rem;color:#14702F}
+#tipGate p{margin:0 0 10px;line-height:1.5;color:#14201A}
+#tipGate .ttl{font-weight:700}
+#tipGate button{margin-top:10px;width:100%;padding:14px;border:0;border-radius:12px;background:#14702F;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+#tipGate[hidden],#trainIntro[hidden]{display:none}
+#tipGate .tag{color:#8A5A00;background:#FDF0CF}
+#tipGate .tgtip{margin:14px 0 6px;padding:12px 14px;text-align:left;background:#FFF8E6;border:1.5px solid #F2A900;border-radius:12px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:.9rem;opacity:0;pointer-events:none;transition:.25s;z-index:9}
 #toast.show{opacity:1}
 </style>
@@ -158,6 +168,7 @@ h2{margin:4px 0 12px;font-size:1.15rem}
   </aside>
   <div id="navBack"></div>
   <div id="trainIntro" hidden><div class="box"><span class="tag">Required training</span><h2 id="tiHi"></h2><p>Before you get started, your manager has assigned a required training for you to complete.</p><p class="ttl" id="tiTitle"></p><p>Please take a few minutes to watch the video and pass the short quiz. Once it is complete, you will have full access to the app.</p><button id="tiGo" type="button">Start training</button></div></div>
+  <div id="tipGate" hidden role="alertdialog" aria-modal="true" aria-labelledby="tgHi"><div class="box"><span class="tag">Safety first</span><h2 id="tgHi"></h2><p>We know you're eager to get started, but we take safety seriously. Remember, safety first!</p><p class="tgtip" id="tgText"></p><button id="tgOk" type="button">I have read and acknowledged</button></div></div>
   <div id="trainBar" hidden><span>Done watching this training?</span><button id="trainFin" type="button">I finished</button></div>
   <div id="view">
     <div id="pHome" class="page"><iframe id="homeFrame" title="Home" allow="clipboard-write"></iframe></div>

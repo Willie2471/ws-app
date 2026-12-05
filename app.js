@@ -7,10 +7,11 @@ import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, arrayUnion, a
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
 import { HOME_PAGE, TOOLS, USERNAME_EMAILS } from "./config.js";
+import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -63,6 +64,7 @@ $("forgotBtn").addEventListener("click", async () => {
 onAuthStateChanged(auth, async user => {
   if (unsubMe) { unsubMe(); unsubMe = null; }
   trainUnsubs.forEach(u => u()); trainUnsubs = []; trainAssign = []; trainDone = {};
+  tipUnsub(); tipUnsub = () => {}; tipAcks = {}; $("tipGate").hidden = true;
   if (!user) { me = null; $("app").hidden = true; $("login").hidden = false; setFrame($("homeFrame"), "about:blank"); return; }
   const ref = doc(db, "users", user.uid);
   // First sign-in: create the profile doc as STAFF. Rules block self-assigned roles;
@@ -71,9 +73,15 @@ onAuthStateChanged(auth, async user => {
     const s = await getDoc(ref);
     if (!s.exists()) await setDoc(ref, { name: user.displayName || (user.email || "Staff").split("@")[0], email: user.email || "", role: "staff", createdAt: serverTimestamp() });
   } catch (e) { console.warn(e); }
-  unsubMe = onSnapshot(ref, snap => { me = { uid: user.uid, ...(snap.data() || { role: "staff", name: user.displayName || "" }) }; render(); },
+  unsubMe = onSnapshot(ref, snap => {
+      const first = !me;
+      me = { uid: user.uid, ...(snap.data() || { role: "staff", name: user.displayName || "" }) }; render();
+      // an alert or link may have opened a screen before we knew who this was
+      if (first && tipStops($("app").dataset.page)) { goHome(); showTipGate(); }
+    },
     err => { toast("Can't load your profile: " + nice(err)); });
   watchTraining(user.uid);
+  watchTipAcks(user.uid);
   $("login").hidden = true; $("app").hidden = false;
   registerSW().then(syncPushUI);
   startRoute();
@@ -91,6 +99,7 @@ const pages = { home: "pHome", tool: "pTool", profile: "pProfile" };   // "train
 let depth = 0;                                   // how many screens deep we are from Home
 function go(route) {
   let [name, arg] = route.split("/");
+  if (tipStops(name)) { name = "home"; arg = ""; showTipGate(); }
   const lock = lockedTraining();                 // someone has a "must finish first" training: nothing else opens until it is passed
   if (lock && !(name === "training" && arg === lock.id) && name !== "profile") { name = "training"; arg = lock.id; }
   if (name === "training" && !openTraining(arg)) name = "home";
@@ -108,17 +117,19 @@ function go(route) {
   markNav(r); closeNav();
   history.replaceState({ n: depth }, "", "#" + r);
 }
-function nav(route) { history.pushState({ n: depth + 1 }, "", "#" + route); go(route); }
+function nav(route) { if (tipStops(route.split("/")[0])) return showTipGate(); history.pushState({ n: depth + 1 }, "", "#" + route); go(route); }
 function goHome() { if (depth > 0) history.go(-depth); else go("home"); }
 // Avatar: on Home it opens Profile; on every other screen it goes back to Home (as the old SuiteDash avatar did).
 $("avatarBtn").addEventListener("click", () => { if ($("app").dataset.page === "home") nav("profile"); else goHome(); });
 // Switching between screens from the side menu replaces the current one, so Back / the avatar always return Home in one step.
-function navTo(route) { if ($("app").dataset.page === "home") return nav(route); history.replaceState({ n: depth }, "", "#" + route); go(route); }
+function navTo(route) { if (tipStops(route.split("/")[0])) return showTipGate(); if ($("app").dataset.page === "home") return nav(route); history.replaceState({ n: depth }, "", "#" + route); go(route); }
 window.addEventListener("hashchange", () => { if (auth.currentUser) go(location.hash.slice(1) || "home"); });
 function startRoute() {                          // first screen after sign-in; deep links still have Home underneath
   const first = location.hash.slice(1) || (new URLSearchParams(location.search).get("channel") ? "tool/staff-hub" : "home");
   history.replaceState({ n: 0 }, "", "#home"); depth = 0;
-  if (first === "home") go("home"); else nav(first);   // alert taps open ./?channel=field
+  if (first === "home") go("home");
+  else if (tipStops(first.split("/")[0])) { go("home"); showTipGate(); }
+  else nav(first);                                    // alert taps open ./?channel=field
 }
 
 function ensureHome() {
@@ -195,6 +206,54 @@ $("tiGo").addEventListener("click", () => {
   const h = location.hash.slice(1); if (h.startsWith("training/")) { try { sessionStorage.setItem("ws_intro_" + h.slice(9), "1"); } catch {} }
   $("trainIntro").hidden = true;
 });
+
+/* ---------- daily safety tip: staff must acknowledge it (Monday to Saturday) before opening anything else ---------- */
+let tipAcks = {}, tipUnsub = () => {};
+const localAcks = () => { try { return JSON.parse(localStorage.getItem("ws_acks") || "{}"); } catch { return {}; } };
+function pendingTip() {
+  if (!me || isAdmin()) return null;
+  const t = todaysTip();
+  return t && !tipAcks[t.key] && !localAcks()[t.key] ? t : null;
+}
+// A "must finish first" training comes before the tip; the tip is asked for as soon as the training is done.
+const tipStops = name => name !== "home" && name !== "training" && !!pendingTip() && !lockedTraining();
+function showTipGate() {
+  const t = pendingTip(); if (!t) return;
+  const first = (me.name || "").trim().split(" ")[0] || "there";
+  $("tgHi").textContent = "Whoa there, " + first + "!";
+  $("tgText").textContent = t.text;
+  $("tipGate").dataset.key = t.key;
+  $("tipGate").hidden = false;
+  closeNav();
+  $("tgOk").focus();
+}
+window.wsTipGate = () => {                  // Home calls this on every tap outside the tip
+  if (!pendingTip() || lockedTraining()) return false;
+  showTipGate(); return true;
+};
+function watchTipAcks(uid) {
+  tipUnsub = onSnapshot(query(collection(db, "acks"), where("uid", "==", uid)), snap => {
+    tipAcks = {}; snap.forEach(d => { tipAcks[d.data().key] = 1; });
+    if (!pendingTip()) $("tipGate").hidden = true;
+  }, () => {});
+}
+$("tgOk").addEventListener("click", () => {
+  const key = $("tipGate").dataset.key;
+  tipAcks[key] = 1;
+  try { localStorage.setItem("ws_acks", JSON.stringify({ ...localAcks(), [key]: Date.now() })); } catch {}
+  $("tipGate").hidden = true;
+  setDoc(doc(db, "acks", me.uid + "_" + key), { uid: me.uid, name: me.name || "Staff", key, kind: "tip", at: serverTimestamp() }).catch(() => {});
+});
+// The app can stay open overnight: when it comes back on a new day, ask over whatever screen is up (nothing on it is lost).
+let tipDay = (todaysTip() || {}).key || "";
+function tipNewDay() {
+  const k = (todaysTip() || {}).key || "";
+  if (k === tipDay) return;
+  tipDay = k; $("tipGate").hidden = true;
+  if (me && $("app").dataset.page !== "home" && $("app").dataset.page !== "training" && !lockedTraining()) showTipGate();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tipNewDay(); });
+setInterval(tipNewDay, 60 * 1000);
 
 function visibleTools() { return TOOLS.filter(t => !t.adminOnly || isAdmin()); }
 function openTool(id) {
