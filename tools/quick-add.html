@@ -102,6 +102,8 @@ summary{font-weight:800;color:var(--gd);font-size:14px;padding:8px 0;cursor:poin
 .foot{text-align:center;font-size:11px;color:var(--gr);margin:22px 0 6px;line-height:1.7}
 .av .top{padding-right:72px}
 </style>
+<script src="../firebase-config.js"></script>
+<script src="../ws-auth.js"></script>
 </head>
 <body>
 <header class="top">
@@ -272,11 +274,11 @@ function vib() { try { if (navigator.vibrate) navigator.vibrate(30); } catch (e)
 
 /* ---------- network ---------- */
 function apiGet(params, cb) {
-  var url = API_URL + '?action=' + params.action;
-  if (params.data) url += '&data=' + encodeURIComponent(JSON.stringify(params.data));
+  var p = { action: params.action };
+  if (params.data) p.data = JSON.stringify(params.data);
   var ctl = window.AbortController ? new AbortController() : null;
   var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
-  fetch(url, { method: 'GET', redirect: 'follow', signal: ctl ? ctl.signal : undefined })
+  wsCall(API_URL, p, ctl ? ctl.signal : undefined)
     .then(function (r) { return r.json(); })
     .then(function (d) { clearTimeout(timer); cb(d); })
     .catch(function () { clearTimeout(timer); cb(null); });
@@ -369,7 +371,7 @@ function blobToB64(blob) {
 function apiPostPhoto(body, cb) {
   var ctl = window.AbortController ? new AbortController() : null;
   var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 90000);
-  fetch(API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
+  wsSend(API_URL, body, ctl ? ctl.signal : undefined)
     .then(function (r) { return r.json(); })
     .then(function (d) { clearTimeout(timer); cb(d); })
     .catch(function () { clearTimeout(timer); cb(null); });
@@ -728,7 +730,7 @@ function load() {
   if (loading) return loading;
   loading = Promise.all([import(BASE + 'firebase-app.js'), import(BASE + 'firebase-auth.js'), import(BASE + 'firebase-firestore.js'), import(BASE + 'firebase-storage.js')])
     .then(function (m) {
-      var app = m[0].initializeApp(CFG);
+      var app = m[0].getApps().length ? m[0].getApp() : m[0].initializeApp(CFG);
       FB = { A: m[1], F: m[2], S: m[3], auth: m[1].getAuth(app), db: m[2].getFirestore(app), storage: m[3].getStorage(app) };
       return FB;
     });

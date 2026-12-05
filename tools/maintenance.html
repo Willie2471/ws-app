@@ -388,6 +388,8 @@ input,select,textarea{font-size:16px!important}
 </style>
 </head>
 <body>
+<script src="../firebase-config.js"></script>
+<script src="../ws-auth.js"></script>
 <div class="app">
 <div class="main">
   <div class="hdr no-print">
@@ -884,14 +886,14 @@ var API_READY = false;
 var SYNC_PENDING = false;
 var SYNC_TIMER = null;
 
-/* All API calls use GET to avoid CORS preflight.
-   Data is JSON-encoded and passed as a URL parameter. */
+/* All API calls are simple form POSTs (no CORS preflight) that carry the sign-in token.
+   Data is JSON-encoded in the "data" field. */
 function apiGet(params, callback) {
   if (!API_URL) { if (callback) callback(null); return; }
-  var url = API_URL + '?action=' + params.action;
-  if (params.id)   url += '&id='   + encodeURIComponent(params.id);
-  if (params.data) url += '&data=' + encodeURIComponent(JSON.stringify(params.data));
-  fetch(url, {method: 'GET', redirect: 'follow'})
+  var p = { action: params.action };
+  if (params.id)   p.id   = params.id;
+  if (params.data) p.data = JSON.stringify(params.data);
+  wsCall(API_URL, p)
     .then(function(r) { return r.json(); })
     .then(function(d) { if (callback) callback(d); })
     .catch(function(err) { console.warn('API error:', err); if (callback) callback(null); });
@@ -1633,7 +1635,7 @@ function bootstrapSheets() {
       renderDash();
       renderWO();
     } else {
-      setApiStatus('error', 'Cannot reach Google Sheets — using local data');
+      setApiStatus('error', data && data.signIn ? 'Sign-in not accepted — open the WS app and sign in' : 'Cannot reach Google Sheets — using local data');
     }
   });
 }
@@ -2703,7 +2705,7 @@ function apiPostJson(body,cb){
   if(!API_URL){cb(null);return;}
   var ctl=window.AbortController?new AbortController():null;
   var timer=setTimeout(function(){if(ctl)ctl.abort();},45000);
-  fetch(API_URL,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
+  wsSend(API_URL,body,ctl?ctl.signal:undefined)
     .then(function(r){return r.json();})
     .then(function(d){clearTimeout(timer);cb(d);})
     .catch(function(){clearTimeout(timer);cb(null);});

@@ -941,6 +941,8 @@
   @keyframes wsPulseRed { 0%,100% { box-shadow: 0 0 0 3px #E5352B; } 50% { box-shadow: 0 0 0 7px rgba(229,53,43,.25); } }
   @media (prefers-reduced-motion: reduce) { .app.is-overdue .ico { animation: none; } }
 </style>
+<script src="firebase-config.js"></script>
+<script src="ws-auth.js"></script>
 <script>
 (function () {
   var tiles = [].slice.call(document.querySelectorAll('.app[data-app="WS Maintenance"]'));
@@ -982,7 +984,7 @@
     });
   }
   function get(action) {
-    return fetch(API + '?action=' + action + '&t=' + Date.now(), { redirect: 'follow' }).then(function (r) { return r.json(); });
+    return wsCall(API, { action: action }).then(function (r) { return r.json(); });
   }
   function check() {
     get('getAll').then(function (d) {
