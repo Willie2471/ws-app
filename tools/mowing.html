@@ -147,6 +147,29 @@
         .guide-later { background: white; color: #92400e; border: 2px solid #fcd34d; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
         @media (max-width: 640px) { .guide-confirm, .guide-later { width: 100%; } }
         .guide-target { outline: 2px solid rgba(245,158,11,0.75); outline-offset: 4px; border-radius: 14px; }
+        /* Residential / Commercial */
+        .type-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .type-switch input { position: absolute; opacity: 0; }
+        .type-switch span { display: block; border: 2px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; font-weight: 800; font-size: 14px; color: #374151; cursor: pointer; text-align: center; height: 100%; }
+        .type-switch small { display: block; font-weight: 500; font-size: 11px; color: #6b7280; }
+        .type-switch input:checked + span { border-color: #21A348; background: #f0fdf4; color: #166534; }
+        .type-switch input:focus-visible + span { outline: 3px solid #86efac; }
+        .scope-row { border: 2px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+        .scope-row.on { border-color: #21A348; background: #fbfefc; }
+        .scope-name { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; color: #1f2937; cursor: pointer; }
+        .scope-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; align-items: end; }
+        .scope-fields > div { min-width: 0; }
+        .scope-fields .sn-input, .scope-row textarea { box-sizing: border-box; width: 100%; }
+        .scope-fields label { display: block; font-size: 10.5px; font-weight: 700; color: #6b7280; text-transform: uppercase; margin-bottom: 3px; }
+        .scope-row:not(.on) .scope-fields, .scope-row:not(.on) details { display: none; }
+        .scope-row details summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #4338ca; margin-top: 6px; }
+        .scope-extra { margin-top: 6px; font-size: 12px; font-weight: 600; color: #4338ca; }
+        .scope-row:not(.on) .scope-extra { display: none; }
+        .com-totals { background: #f0fdf4; border: 2px solid #21A348; border-radius: 12px; padding: 12px 16px; margin: 10px 0; font-size: 14px; color: #166534; }
+        .com-warn { margin-top: 6px; font-size: 12px; font-weight: 600; color: #78350f; background: #fde68a; border-radius: 8px; padding: 6px 10px; }
+        body:not(.commercial) .com-only { display: none !important; }
+        body.commercial .res-only { display: none !important; }
+        @media print { #comSnippetPanel { display: none !important; } }
         /* Email snippet generator */
         .sn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         @media (max-width: 640px) { .sn-grid { grid-template-columns: 1fr; } }
@@ -168,6 +191,13 @@
         <div id="step1" class="mb-6 md:mb-8">
             <div class="bg-white rounded-xl shadow-lg p-4 md:p-6 border-2 border-blue-200">
                 <h2 class="text-lg md:text-xl font-bold text-gray-800 mb-4">Step 1: Customer Information <span class="text-xs font-normal text-gray-400">(for reference only)</span></h2>
+                <div class="mb-4">
+                    <label class="block text-gray-700 font-semibold mb-2 text-sm">Estimate Type</label>
+                    <div class="type-switch" role="radiogroup" aria-label="Estimate type">
+                        <label><input type="radio" name="estType" value="residential" checked onchange="setEstimateType()"><span>🏠 Residential<small>Priced per cut</small></span></label>
+                        <label><input type="radio" name="estType" value="commercial" onchange="setEstimateType()"><span>🏢 Commercial<small>Annual contract, billed monthly</small></span></label>
+                    </div>
+                </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div>
                         <label class="block text-gray-700 font-semibold mb-2 text-sm">Customer First Name <span class="text-xs font-normal text-gray-400">(optional)</span></label>
@@ -416,7 +446,7 @@
                                     <option value="extreme">Extreme/Obstacles</option>
                                 </select>
                             </div>
-                            <div>
+                            <div class="res-only">
                                 <label class="block text-gray-700 font-semibold mb-2 text-sm">Service Frequency</label>
                                 <select id="frequency" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-green-500 focus:outline-none text-base">
                                     <option value="onetime">One-time Service</option>
@@ -583,6 +613,14 @@
                     </div>
                 </div>
 
+                <!-- COMMERCIAL SCOPE OF WORK -->
+                <div id="commercialPanel" class="com-only mb-3">
+                    <h3 class="font-bold text-gray-800 text-base mt-4">🏢 Commercial Scope of Work</h3>
+                    <p class="text-xs text-gray-500 mb-3">One all-inclusive price per mow visit covers every service at its standard visit count. Monthly payment = that price × mow visits ÷ 12. Each visit added to any service costs that price once a year, which adds that price ÷ 12 to the monthly payment. The price fills in from the mowing calculator above; type over it to change it. Bed and hedge calculators above only affect budgeted time on commercial estimates.</p>
+                    <div id="scopeList"></div>
+                    <div id="comTotals" class="com-totals"></div>
+                </div>
+
                 <button id="calculateBtn" class="w-full py-3 md:py-4 bg-gradient-to-r from-green-600 to-green-800 text-white rounded-xl font-bold text-base md:text-lg hover:shadow-lg transition mt-2">
                     📊 Get Estimate Totals
                 </button>
@@ -662,7 +700,7 @@
                 </div>
 
                 <!-- Bed Results -->
-                <div id="bedResults" class="result-section" style="display:none;">
+                <div id="bedResults" class="result-section res-only" style="display:none;">
                     <div class="result-section-header">🌺 Bed Maintenance</div>
                     <div class="result-row"><span class="result-label">Service Type</span><span class="result-value" id="resBedService">-</span></div>
                     <div class="result-row"><span class="result-label">Area / Measurement</span><span class="result-value" id="resBedArea">-</span></div>
@@ -678,7 +716,7 @@
                 </div>
 
                 <!-- Hedge Results -->
-                <div id="hedgeResults" class="result-section" style="display:none;">
+                <div id="hedgeResults" class="result-section res-only" style="display:none;">
                     <div class="result-section-header">✂️ Hedge / Shrub Trimming</div>
                     <div class="result-row"><span class="result-label">Category / Height</span><span class="result-value" id="resHedgeCategory">-</span></div>
                     <div class="result-row"><span class="result-label">Linear Feet</span><span class="result-value" id="resHedgeFt">-</span></div>
@@ -694,9 +732,14 @@
                     <div class="result-row" style="background:#eef2ff;"><span class="result-label" style="font-weight:700;color:#3730a3;">⏰ Est. Hedge Time (solo)</span><span class="result-value" style="color:#3730a3;" id="resHedgeTime">-</span></div>
                 </div>
 
+                <div id="comResults" class="result-section com-only">
+                    <div class="result-section-header">🏢 Commercial Annual Contract</div>
+                    <div id="comResultRows"></div>
+                </div>
+
                 <!-- Grand Total -->
                 <div class="total-box">
-                    <div class="total-box-label">Total Estimate</div>
+                    <div class="total-box-label" id="resTotalLabel">Total Estimate</div>
                     <div class="total-box-amount" id="resGrandTotal">$0.00</div>
                 </div>
 
@@ -732,7 +775,18 @@
                     <strong>📋 Note:</strong> Final pricing may vary based on actual site conditions. Customer approval required for price changes.
                 </div>
                 <!-- ===== EMAIL SNIPPET GENERATOR ===== -->
-                <div id="snippetPanel" style="background:#f8faff;border:2px solid #6366f1;border-radius:14px;padding:16px 18px;margin-bottom:16px;">
+                <div id="comSnippetPanel" class="com-only" style="background:#f8faff;border:2px solid #6366f1;border-radius:14px;padding:16px 18px;margin-bottom:16px;">
+                    <div style="font-size:13px;font-weight:800;color:#3730a3;">📄 Commercial Scope of Work Code (Service Autopilot)</div>
+                    <div style="font-size:11px;color:#6366f1;margin:2px 0 10px;">Built from your scope selections and visit counts. The client name and address stay as merge tags for Service Autopilot to fill. Includes the Pet Waste Policy, Applicator License, Best Management Practices and General Liability. No price is printed in this document.</div>
+                    <textarea id="comCode" readonly rows="5" onclick="this.select()" style="width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;border:1.5px solid #c7d2fe;border-radius:8px;padding:8px;background:white;color:#1f2937;"></textarea>
+                    <button id="comCopyBtn" type="button" onclick="copyCommercial()" style="background:#3730a3;color:white;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:8px;">📋 Copy HTML Code</button>
+                    <details style="margin-top:10px;">
+                        <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#3730a3;">👁️ Preview how it will look</summary>
+                        <iframe id="comPreview" title="Scope of Work preview" style="width:100%;height:480px;margin-top:8px;border:1.5px solid #e0e7ff;border-radius:8px;background:white;"></iframe>
+                    </details>
+                </div>
+
+                <div id="snippetPanel" class="res-only" style="background:#f8faff;border:2px solid #6366f1;border-radius:14px;padding:16px 18px;margin-bottom:16px;">
                     <div style="font-size:13px;font-weight:800;color:#3730a3;">📧 Estimate Email Snippet Generator</div>
                     <div style="font-size:11px;color:#6366f1;margin:2px 0 12px;">Prefilled from this estimate. Edit any field and the code updates. Empty fields keep their merge tag, except Important Notes, which stays blank.</div>
                     <div class="sn-grid">
@@ -1054,6 +1108,20 @@
             ['Phone:', '321-496-3262']]],
         ['6. Acknowledgment & Cooperation', ['By scheduling or accepting services with WS Lawn Care Services, LLC, the client acknowledges and agrees to comply with the terms outlined in this policy. We appreciate your cooperation in helping us maintain a safe, clean, and healthy environment for everyone.'], []]
     ];
+    // Commercial version of the policy: same sections, reworded for a commercial property billed monthly,
+    // matching the "billed at the regular rate" clause in the commercial terms. Each pair is [residential, commercial].
+    const PET_COMMERCIAL_SWAPS = [
+        ['your household, pets, and our service technicians', 'your tenants, residents, guests, their pets, and our service technicians'],
+        ['All areas of the property to be serviced must', 'Client is responsible for ensuring that all contracted management areas, including common areas and pet relief areas,'],
+        ['be completely cleared of pet waste prior', 'are completely cleared of pet waste prior'],
+        ['pets must be secured indoors or in an area separate from the active work zone', 'Client will ask tenants, residents, and guests to keep pets away from the active work zone'],
+        ['across your lawn and between client properties', 'across your property and between client properties'],
+        ['to your outdoor living spaces', 'to your outdoor common areas'],
+        ['affected section(s) of the yard and service only the clear areas. Standard full-service rates will still apply.', 'affected section(s) of the property and service only the clear areas. The visit counts as one of the paid contract visits, with no extra charge, and the monthly payment is not reduced.'],
+        ['until the yard is cleared. A trip/rescheduling fee equal to your Per Cut Price may apply.', 'until the area is cleared. That visit counts as one of the paid contract visits, with no extra charge, and the monthly payment is not reduced.'],
+        ['to maintain your yard prior to your scheduled lawn care visits:', 'to maintain your property prior to scheduled landscape management visits:'],
+        ['If you prefer not to manage pet waste removal yourself', 'If you prefer not to manage pet waste removal in house']
+    ];
     const SNIPPET_FIELD_TAGS = { snServices: '[ServicesInterestedIn]', snFrequency: '[ServiceFrequency]', snArea: '[ServiceArea]', snPerVisit: '[ServicePerVisitCost]' };
 
     function escHtml(str) { return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -1105,14 +1173,17 @@
         if (!inline) return `<a href="${escHtml(url)}" rel="noopener noreferrer" style="${base}" target="_blank">${label}</a>`;
         return `<details name="wsdocs" style="text-align: left;"><summary style="${base} cursor: pointer; list-style: none;">${label}</summary>${docFrame(url, frameH, minW)}</details>`;
     }
-    function petPolicyHtml() {
-        const body = PET_POLICY_TEXT.map(sec => {
+    function petPolicyHtml(commercial = false) {
+        const sections = commercial
+            ? JSON.parse(PET_COMMERCIAL_SWAPS.reduce((t, [from, to]) => t.replace(from, to), JSON.stringify(PET_POLICY_TEXT)))
+            : PET_POLICY_TEXT;
+        const body = sections.map(sec => {
             const paras = sec[1].map(t => `<div style="margin-top: 3px;">${escHtml(t)}</div>`).join('');
             const bullets = sec[2].length ? `<ul style="margin: 4px 0 0 0; padding-left: 20px;">${sec[2].map(b => `<li style="margin-top: 3px;"><strong>${escHtml(b[0])}</strong> ${escHtml(b[1])}</li>`).join('')}</ul>` : '';
             const note = sec[3] ? `<div style="margin-top: 6px; font-style: italic;">${escHtml(sec[3])}</div>` : '';
             return `<div style="margin-top: 10px;"><strong>${escHtml(sec[0])}</strong>${paras}${bullets}${note}</div>`;
         }).join('');
-        return `<div style="font-weight: bold; margin-bottom: 6px;">WS Lawn Care Services, LLC \u2013 Pet Waste &amp; Property Readiness Policy</div>${body}${docPdfLink(PET_POLICY_URL, '\ud83d\udcc4 Download the PDF')}`;
+        return `<div style="font-weight: bold; margin-bottom: 6px;">WS Lawn Care Services, LLC \u2013 Pet Waste &amp; Property Readiness Policy</div>${body}${commercial ? '' : docPdfLink(PET_POLICY_URL, '\ud83d\udcc4 Download the PDF')}`;
     }
     // Certificate of insurance summary as text (from the ACORD certificate; update when the policy renews).
     function glHtml() {
@@ -1130,15 +1201,16 @@
             + `</tbody></table>`
             + docPdfLink(DOC_LINKS.gl, '\ud83d\udee1\ufe0f View Full Certificate (PDF)');
     }
-    function petButton(inline) {
+    function petButton(inline, commercial = false) {
         const label = '\ud83d\udc3e View Our Pet Waste Policy';
         if (!inline) return linkButton(label, PET_POLICY_URL, false, false);
         const base = 'display: block; box-sizing: border-box; width: 300px; max-width: 100%; margin: 0 auto; padding: 10px 20px; border-radius: 5px; font-weight: bold; text-align: center; border: 2px solid #2e7d32; background: #ffffff; color: #2e7d32; cursor: pointer; list-style: none;';
-        return `<details name="wsdocs" style="text-align: left;"><summary style="${base}">${label}</summary><div style="margin-top: 8px; padding: 4px 14px 14px; border: 2px solid #2e7d32; border-radius: 8px; background: #ffffff; font-size: 14px; line-height: 1.5;">${petPolicyHtml()}</div></details>`;
+        return `<details name="wsdocs" style="text-align: left;"><summary style="${base}">${label}</summary><div style="margin-top: 8px; padding: 4px 14px 14px; border: 2px solid #2e7d32; border-radius: 8px; background: #ffffff; font-size: 14px; line-height: 1.5;">${petPolicyHtml(commercial)}</div></details>`;
     }
-    function docsBlockHtml() {
-        return `<div style="margin: 20px 0;"><div style="font-size: 16px; font-weight: bold; color: #2e7d32; margin-bottom: 6px; text-align: center;">\ud83d\udcce Terms &amp; Documents</div>`
-            + docBox('\ud83d\udcc4 Terms and Conditions', termsHtml())
+    // withTerms false: commercial documents carry their own terms, so the residential ones are left out.
+    function docsBlockHtml(withTerms = true) {
+        return `<div style="margin: 20px 0;"><div style="font-size: 16px; font-weight: bold; color: #2e7d32; margin-bottom: 6px; text-align: center;">\ud83d\udcce ${withTerms ? 'Terms &amp; Documents' : 'Documents'}</div>`
+            + (withTerms ? docBox('\ud83d\udcc4 Terms and Conditions', termsHtml()) : '')
             + docBox('\ud83e\udeaa Applicator License', docImage(DOC_LINKS.cert, 'Applicator Certificate'))
             + docBox('\ud83c\udf3f Best Management Practices', docImage(DOC_LINKS.bmp, 'Florida Department of Environmental Protection Best Management Practices'))
             + docBox('\ud83d\udee1\ufe0f General Liability Insurance', glHtml())
@@ -1574,6 +1646,7 @@
         const splitBed   = document.getElementById('splitBedTime').checked;
         const inclBedCheck   = document.getElementById('includeBed').checked;
         const inclHedgeCheck = document.getElementById('includeHedge').checked;
+        recalcCommercial();
 
         let mowBudg = 0, mowOnsite = 0;
         if (isManualTimeMode && manualTimeMins > 0 && diff) {
@@ -1704,6 +1777,7 @@
         document.getElementById('step3').classList.add('hidden');
         document.getElementById('resultsModal').classList.remove('active');
         resetGuide();
+        resetCommercial();
         recalcCrewTime();
     });
 
@@ -1776,6 +1850,205 @@
         document.getElementById('hedgeRate').innerHTML = HEDGE_RATE_OPTIONS[cat].map(o => `<option value="${o.v}">${o.l}</option>`).join('');
     }
 
+    // ===== COMMERCIAL ESTIMATES =====
+    // Annual contract: one all-inclusive price per mow visit covers every service at its standard visit count.
+    // Annual = price x (mow visits + visits added to any other service); the monthly payment is annual / 12.
+    // The scope names, default visit counts, wording and document layout come from the Service Autopilot
+    // "Scope of Work" template.
+    const COM_SCOPES = [
+        { key: "mow", icon: "🌿", comment: "Mowing", title: "Mowing, Line Trimming & Blowing", visits: 43, text: "**Mowing:** Weekly March 1 – October 31; bi-weekly November 1 – February 28 (43 visits per year). Turf mowed to specimen-specific heights using best practices for turf health and water management. Clippings left in place; excess clippings blown clear.\n**Blowing:** All driveways, sidewalks, walkways, and parking areas cleared of grass clippings, debris, and fallen limbs after each visit at no additional charge.\n**Line Trimming:** Performed around all trees, structures, and shrubs with each mowing visit." },
+        { key: "mulch", icon: "🪵", comment: "Mulching", title: "Mulching", visits: null, text: "Mulch installation performed upon request for interior and exterior property perimeters. Existing ornamental beds cleaned and leveled prior to installation to prevent flooding or overflow. Mulch applied at minimum 3\" depth throughout. _Price determined at time of installation._" },
+        { key: "bed", icon: "🌺", comment: "Weed & Bed", title: "Weed and Bed Maintenance", visits: 12, text: "Monthly manual weeding of all beds and landscaped areas. Planted areas blown or raked clear of debris, clippings, litter, and trash. Pre-emergent and post-emergent herbicides applied each monthly visit. Individual weeds spot-sprayed with post-emergent product as needed throughout the season.\nIf weed management required exceeds the contracted visit period, additional service can be scheduled at the next regular visit or approved at an hourly rate; an estimate will be provided for approval." },
+        { key: "prune", icon: "🌴", comment: "Palm Trimming", title: "Trimming & Pruning of Plants and Trees", visits: 12, text: "All dead or dying fronds removed each scheduled visit. Palms exceeding 14 ft in height excluded but may be trimmed at an additional charge determined at time of estimate. Ornamental and landscape trees trimmed to 6 ft maintaining a clear trunk free of sucker growth. Branches higher than 6 ft and 4\" in diameter require case-by-case approval.\nIf trimming/pruning required exceeds the contracted visit period, additional service may be scheduled at next regular visit or approved at an hourly rate." },
+        { key: "edge", icon: "📏", comment: "Soft & Hard Edging", title: "Soft and Hard Edging", visits: 24, text: "All sidewalks, roadways, and hard surfaces edged twice monthly. All bed lines, tree rings, and soft surfaces edged twice monthly. Driveways and sidewalk areas treated with post-emergent non-selective herbicide." },
+        { key: "hedge", icon: "✂️", comment: "Hedge Shear", title: "Hedge Shearing", visits: 12, text: "All hedges, shrubs, and landscaped areas trimmed a minimum of once monthly per professional horticulture and ornamental practices including tool sterilization. Pruning includes removal of all dead and diseased wood. All debris removed from beds upon completion." },
+    ];
+    const COM_DOC_HEAD = "<link href=\"https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&amp;family=Source+Sans+3:ital,wght@0,300;0,400;0,600;1,400&amp;display=swap\" rel=\"stylesheet\">\n<style> :root { --green-dark: #2d6a2f; --green-mid: #2e7d32; --green-light: #e8f5e9; --green-rule: #a5d6a7; --gold: #c8a84b; --text: #1a1a1a; --muted: #555; --border: #d4e8d4; --white: #ffffff; } * { box-sizing: border-box; margin: 0; padding: 0; } body { font-family: 'Source Sans 3', sans-serif; font-weight: 400; font-size: 13.5px; color: var(--text); background: #f4f6f4; line-height: 1.65; } .page { max-width: 820px; margin: 28px auto; background: var(--white); border: 1px solid var(--border); box-shadow: 0 4px 24px rgba(0,0,0,.08); } /* ── Header ── */ .header { background: var(--green-dark); color: var(--white); padding: 28px 36px 22px; position: relative; overflow: hidden; } .header::after { content: ''; position: absolute; right: -30px; top: -30px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255,255,255,.05); } .header-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; } .brand-name { font-family: 'Playfair Display', serif; font-size: 22px; letter-spacing: .4px; line-height: 1.2; } .brand-tagline { font-size: 11px; letter-spacing: 1.8px; text-transform: uppercase; color: var(--green-rule); margin-top: 4px; } .doc-label { text-align: right; } .doc-label span { display: block; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--green-rule); } .doc-label strong { font-family: 'Playfair Display', serif; font-size: 20px; } .header-divider { border: none; border-top: 1px solid rgba(255,255,255,.18); margin: 16px 0 14px; } .client-row { display: flex; gap: 48px; flex-wrap: wrap; } .client-field { } .client-field label { font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--green-rule); display: block; margin-bottom: 2px; } .client-field p { font-weight: 600; font-size: 14px; } /* ── Gold faith bar ── */ .faith-bar { background: var(--gold); color: var(--white); text-align: center; font-size: 10.5px; letter-spacing: 2.2px; text-transform: uppercase; padding: 7px 16px; font-weight: 600; } /* ── Body ── */ .body { padding: 28px 36px 36px; } /* Intro paragraph */ .intro { background: var(--green-light); border-left: 3px solid var(--green-mid); padding: 12px 16px; font-size: 13px; color: var(--muted); margin-bottom: 24px; border-radius: 0 4px 4px 0; } /* Section heading */ .section-heading { font-family: 'Playfair Display', serif; font-size: 15px; color: var(--green-dark); border-bottom: 1.5px solid var(--green-rule); padding-bottom: 5px; margin: 22px 0 12px; letter-spacing: .2px; } /* Service card */ .service-card { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; overflow: hidden; } .service-header { background: var(--green-light); display: flex; justify-content: space-between; align-items: center; padding: 9px 14px; gap: 12px; } .service-title { font-weight: 700; font-size: 13px; color: var(--green-dark); } .service-qty { white-space: nowrap; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--white); background: var(--green-mid); padding: 3px 10px; border-radius: 20px; font-weight: 600; } .service-body { padding: 10px 14px 12px; font-size: 12.5px; color: var(--muted); } .service-body p + p { margin-top: 6px; } /* Conditions / policy sections */ .policy-block { margin-bottom: 10px; } .policy-block h4 { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--green-dark); margin-bottom: 4px; } .policy-block p { font-size: 12.5px; color: var(--muted); } /* Footer */ .footer { background: var(--green-dark); color: rgba(255,255,255,.75); text-align: center; font-size: 11px; padding: 14px 36px; letter-spacing: .5px; } .footer strong { color: var(--white); } @media print { body { background: #fff; } .page { box-shadow: none; border: none; margin: 0; } } <\/style><div class=\"page\"><!-- HEADER --><div class=\"header\"><div class=\"header-top\"><div><div class=\"brand-name\">WS Lawn Care Services, LLC<\/div><div class=\"brand-tagline\">You Grow It, We Mow It! &nbsp;<\/div><\/div><div class=\"doc-label\"><span>Document<\/span>\n<strong>Scope of Work<\/strong><\/div><\/div><hr class=\"header-divider\"><div class=\"client-row\"><div class=\"client-field\"><label>Client<\/label><p><code data-bee-code=\"\" data-bee-name=\"Name on Invoice\" data-bee-type=\"mergetag\" spellcheck=\"false\">[nameoninvoice]<\/code>\n<label>Service Address<\/label><\/p><p>[physicaladdress1]<\/p><p><br><\/p><\/div><\/div><\/div><!-- BODY --><div class=\"body\"><!-- Intro --><p class=\"intro\">This Scope of Work represents the Professional Landscape Management Services to be provided for the property listed above. <code data-bee-code=\"\" data-bee-name=\"Name on Invoice\" data-bee-type=\"mergetag\" spellcheck=\"false\">[nameoninvoice]<\/code> has entered into an agreement with WS Lawn Care Services, LLC based on the level of service selected in the estimate.<\/p><!-- SERVICES INCLUDED --><div class=\"section-heading\">Services Included<\/div>";
+    const COM_DOC_TAIL = "<!-- TERMS & CONDITIONS --><div class=\"section-heading\"><strong>Terms &amp; Conditions<\/strong><\/div><div class=\"policy-block\"><h4>Concealed &amp; Extreme Conditions<\/h4><p>WS Lawn Care is not responsible for work unable to be completed due to concealed conditions (poor drainage, rocks, underground utilities), Acts of God, extreme weather, or below-freezing temperatures. Client will keep all contracted management areas clear of obstacles including vehicles. If the area is not accessible and obstacle/pet-free, the visit counts as one of the paid contract visits, with no extra charge, and the monthly payment is not reduced.<\/p><\/div><div class=\"policy-block\"><h4>Scheduling<\/h4><p>While we strive for schedule consistency, due to variable weather, labor, and equipment conditions, Client's visit may be adjusted within a 72-hour window of the regular visit day.<\/p><\/div><div class=\"policy-block\"><h4>Communication<\/h4><p>Client is responsible for communicating with WS Lawn Care regarding any hazardous conditions on the property or any reason landscape management should not be performed on a given visit.<\/p><\/div><div class=\"policy-block\"><h4>Hold Harmless<\/h4><p>To the fullest extent permitted by law, in the event of any claim, damage, loss, or expense caused in whole or in part by any act or omission of Client or those for whom Client may be liable, Client shall defend, indemnify, and hold harmless WS Lawn Care Services, LLC and its representatives from and against all such claims, damages, losses, and expenses, including attorneys' fees.<\/p><\/div><div class=\"policy-block\"><h4>Billing &amp; Payment<\/h4><p>Billing is monthly, pre-paid in full on the 1st of each month. A credit card on file is required before work may begin. WS Lawn Care Services, LLC will charge the card on file accordingly. Payment issues will cause services to be suspended until the account is brought current.<\/p><\/div><div class=\"policy-block\"><h4>Agreement Term &amp; Cancellation<\/h4><p>This agreement is for a term of one (1) year beginning upon acceptance. Early cancellation requires 30 days written notice; the remainder of the year's balance will be billed at the end of the 30-day notice period.<\/p><\/div><\/div><!-- /body -->\n<!-- FOOTER --><div class=\"footer\"><strong>WS Lawn Care Services, LLC<\/strong> · Titusville, FL – Serving Brevard County · <em>\"Jesus First Before Profits\"<\/em><\/div><\/div><!-- /page -->";
+
+    function isCommercial() { return document.querySelector('input[name="estType"]:checked').value === 'commercial'; }
+    const comEl = (kind, key) => document.getElementById('com-' + kind + '-' + key);
+    const money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const comVisits = key => Math.max(0, Math.round(numVal('com-visits-' + key)));
+
+    // Mowing price from the calculator above; null until there is a measurement and a service type.
+    function comAutoPrice() {
+        if (!document.getElementById('includeMowing').checked) return null;
+        const svc = document.getElementById('serviceType').value, diff = document.getElementById('difficultyLevel').value;
+        if (!svc) return null;
+        if (isManualTimeMode) return manualTimeMins > 0 ? calculateMowingFromTime(manualTimeMins, svc, diff).price : null;
+        return totalArea > 0 ? calculateMowing(totalArea, svc, diff).price : null;
+    }
+
+    // Each service is figured on its own. Mowing is charged the full price for every visit. Other services are
+    // included at their standard count; each visit above it adds one full price. Fewer visits does not lower the price.
+    // Wording that states a schedule is rewritten when the visit count is not the standard one.
+    // Each pair is [text in the standard wording, replacement]; f is the frequency phrase for the new count.
+    const COM_REWORD = {
+        mow:   (f, n) => { const d = n - 43, x = Math.abs(d); return [[' (43 visits per year)', `, with ${x} ${d > 0 ? 'additional' : 'fewer'} visit${x === 1 ? '' : 's'} (${n} visits per year)`]]; },
+        bed:   f => [['Monthly manual weeding of all beds and landscaped areas.', `Manual weeding of all beds and landscaped areas ${f}.`], ['applied each monthly visit.', 'applied each visit.']],
+        prune: f => [['All dead or dying fronds', `Trimming and pruning performed ${f}. All dead or dying fronds`]],
+        edge:  f => [['hard surfaces edged twice monthly.', `hard surfaces edged ${f}.`], ['soft surfaces edged twice monthly.', `soft surfaces edged ${f}.`]],
+        hedge: f => [['a minimum of once monthly', `a minimum of ${f}`]]
+    };
+    // 24 -> "twice monthly", 26 -> "26 times per year (at least twice monthly)", 10 -> "10 times per year"
+    function comFrequency(n) {
+        const monthly = k => k === 1 ? 'once monthly' : k === 2 ? 'twice monthly' : `${k} times monthly`;
+        if (n >= 12 && n % 12 === 0) return monthly(n / 12);
+        const yearly = n === 1 ? 'once per year' : `${n} times per year`;
+        return n > 12 ? `${yearly} (at least ${monthly(Math.floor(n / 12))})` : yearly;
+    }
+    function comAutoText(c, visits) {
+        if (c.visits === null || visits === c.visits || visits < 1) return c.text;
+        return COM_REWORD[c.key](comFrequency(visits), visits).reduce((text, [from, to]) => text.replace(from, to), c.text);
+    }
+
+    function comData() {
+        const price = Math.max(0, numVal('com-price-mow'));
+        const rows = COM_SCOPES.filter(c => comEl('on', c.key).checked).map(c => {
+            const perRequest = c.visits === null;
+            const visits = perRequest ? null : comVisits(c.key);
+            const extra = perRequest || c.key === 'mow' ? 0 : Math.max(0, visits - c.visits);
+            const charge = c.key === 'mow' ? (visits || 0) * price : extra * price;
+            return { ...c, perRequest, visits, extra, annual: Math.round(charge * 100) / 100, text: comEl('text', c.key).value };
+        });
+        const annual = Math.round(rows.reduce((t, r) => t + r.annual, 0) * 100) / 100;
+        return { rows, price, annual, monthly: Math.round(annual / 12 * 100) / 100 };
+    }
+
+    // What a service costs in this contract, for the results window and staff copy.
+    function comRowNote(r, price) {
+        if (r.perRequest) return 'Per Request';
+        if (r.key === 'mow') return `${r.visits} × ${money(price)} = ${money(r.annual)}`;
+        return r.extra ? `${r.visits} visits (${r.extra} added × ${money(price)} = ${money(r.annual)})` : `${r.visits} visits, included`;
+    }
+
+    function recalcCommercial() {
+        if (!isCommercial()) return;
+        const input = comEl('price', 'mow');
+        if (input.dataset.edited !== '1') { const auto = comAutoPrice(); input.value = auto === null ? '' : auto.toFixed(2); }
+        // Keep descriptions in step with the visit counts, unless someone has typed their own wording.
+        COM_SCOPES.forEach(c => {
+            if (c.visits === null) return;
+            const area = comEl('text', c.key), custom = area.dataset.edited === '1';
+            if (!custom) area.value = comAutoText(c, comVisits(c.key));
+            comEl('custom', c.key).style.display = custom && comVisits(c.key) !== c.visits ? 'block' : 'none';
+        });
+        const d = comData();
+        COM_SCOPES.forEach(c => {
+            const on = comEl('on', c.key).checked;
+            comEl('row', c.key).classList.toggle('on', on);
+            if (c.visits === null) return;
+            const diff = comVisits(c.key) - c.visits, n = Math.abs(diff), s = n === 1 ? '' : 's';
+            let note = `Standard: ${c.visits} visits${c.key === 'mow' ? '' : ', included in the mow price'}`;
+            const yearly = Math.round(n * d.price * 100) / 100;
+            if (diff > 0) note = `${n} visit${s} over the standard ${c.visits}: +${money(yearly)} per year (+${money(yearly / 12)} per month)`;
+            else if (diff < 0) note = c.key === 'mow'
+                ? `${n} visit${s} under the standard ${c.visits}: −${money(yearly)} per year (−${money(yearly / 12)} per month)`
+                : `${n} visit${s} under the standard ${c.visits}: price stays the same`;
+            comEl('extra', c.key).textContent = note;
+        });
+        const mow = d.rows.find(r => r.key === 'mow'), added = d.rows.reduce((t, r) => t + r.extra, 0);
+        const addedCost = d.rows.reduce((t, r) => t + (r.key === 'mow' ? 0 : r.annual), 0);
+        document.getElementById('comTotals').innerHTML = d.price > 0
+            ? `${money(d.price)} × ${mow.visits} mow visits${added ? ` + ${money(addedCost)} for ${added} added service visit${added === 1 ? '' : 's'}` : ''} = <b>${money(d.annual)}</b> per year ÷ 12 = <b style="font-size:20px;">${money(d.monthly)}</b> per month`
+              + `<div style="font-size:12px;margin-top:4px;">Each added visit of any service: ${money(d.price)} per year, which is ${money(d.price / 12)} per month.</div>`
+            : '<div class="com-warn">⚠️ No price per mow visit yet. Enter a lawn measurement and service type above, or type the price in.</div>';
+    }
+
+    function buildScopeList() {
+        document.getElementById('scopeList').innerHTML = COM_SCOPES.map(c => `
+            <div class="scope-row on" id="com-row-${c.key}">
+                <label class="scope-name"><input type="checkbox" class="service-checkbox" id="com-on-${c.key}" checked ${c.key === 'mow' ? 'disabled' : ''}> <span>${c.icon} ${escHtml(c.title)}</span></label>
+                ${c.visits === null
+                    ? '<div class="scope-fields" style="grid-template-columns:1fr;"><div class="text-xs text-gray-500">Per request. Priced at time of installation, so it is not part of the monthly payment.</div></div>'
+                    : `<div class="scope-fields">
+                    <div><label for="com-visits-${c.key}">Visits / year</label><input type="number" min="0" step="1" inputmode="numeric" class="sn-input" id="com-visits-${c.key}" value="${c.visits}"></div>
+                    ${c.key === 'mow' ? '<div><label for="com-price-mow">All-inclusive price / mow visit ($)</label><input type="number" min="0" step="0.01" inputmode="decimal" class="sn-input" id="com-price-mow" placeholder="0.00"></div>' : ''}
+                </div>
+                <div class="scope-extra" id="com-extra-${c.key}"></div>`}
+                ${c.visits === null ? '' : `<div class="com-warn" id="com-custom-${c.key}" style="display:none;">⚠️ You typed your own wording for this service, so check that it matches the visit count. Clear the box to go back to automatic wording.</div>`}
+                <details><summary>✏️ Edit the wording for this service</summary>
+                    <textarea class="sn-input" id="com-text-${c.key}" rows="5" style="margin-top:6px;resize:vertical;">${escHtml(c.text)}</textarea>
+                    <div class="text-xs text-gray-500 mt-1">One paragraph per line. **bold** and _italic_ are kept. The schedule wording updates with the visit count until you type your own.</div>
+                </details>
+            </div>`).join('');
+        COM_SCOPES.forEach(c => {
+            const area = comEl('text', c.key);
+            area.addEventListener('input', () => { area.dataset.edited = '1'; });
+            area.addEventListener('change', () => { if (!area.value.trim()) area.dataset.edited = '0'; });
+        });
+        const p = comEl('price', 'mow');
+        p.addEventListener('input', () => { p.dataset.edited = p.value === '' ? '0' : '1'; });
+    }
+
+    function resetCommercial() { buildScopeList(); recalcCommercial(); }
+
+    function setEstimateType() {
+        document.body.classList.toggle('commercial', isCommercial());
+        document.getElementById('resultsModal').classList.remove('active');
+        recalcCommercial();
+    }
+
+    function buildCommercialDoc(d) {
+        const rich = t => escHtml(t).replace(/&quot;/g, '"').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|\s)_(.+?)_(?=\s|$)/g, '$1<em>$2</em>');
+        const cards = d.rows.map(r => {
+            const qty = r.perRequest ? 'Per Request' : `${r.visits} Visit${r.visits === 1 ? '' : 's'}`;
+            const body = r.text.split('\n').map(x => x.trim()).filter(Boolean).map(x => `<p>${rich(x)}</p>`).join('');
+            return `<!-- ${r.comment} --><div class="service-card"><div class="service-header"><span class="service-title">${escHtml(r.title)}</span>\n<span class="service-qty">${qty}</span></div><div class="service-body">${body}</div></div>`;
+        }).join('');
+        // Pet waste policy and documents, shared with the residential email, go after the commercial terms.
+        const extras = `<div style="margin: 20px 0 0;">${petButton(true, true)}</div>` + docsBlockHtml(false);
+        return COM_DOC_HEAD + cards + COM_DOC_TAIL.replace('</div><!-- /body -->', () => extras + '</div><!-- /body -->');
+    }
+
+    // Fills the results window for a commercial estimate; returns the monthly payment.
+    function showCommercialResults() {
+        const d = comData();
+        const row = (a, b, cls) => `<div class="result-row"><span class="result-label">${a}</span><span class="result-value ${cls || ''}">${b}</span></div>`;
+        document.getElementById('comResultRows').innerHTML = d.rows.map(r =>
+            row(escHtml(r.title), comRowNote(r, d.price))).join('')
+            + row('Annual Total', money(d.annual)) + row('Monthly Payment (annual ÷ 12)', money(d.monthly), 'green');
+        const code = buildCommercialDoc(d);
+        document.getElementById('comCode').value = code;
+        document.getElementById('comPreview').srcdoc = code;
+        return d.monthly;
+    }
+
+    function copyCommercial() {
+        const ta = document.getElementById('comCode'), btn = document.getElementById('comCopyBtn');
+        const done = ok => { btn.textContent = ok ? '✅ Copied!' : '⚠️ Press Ctrl+C to copy'; setTimeout(() => { btn.textContent = '📋 Copy HTML Code'; }, 2000); };
+        const fallback = () => { ta.focus(); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} done(ok); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(() => done(true)).catch(fallback);
+        else fallback();
+    }
+
+    // Printable commercial estimate. The customer copy shows services, visit counts and the payment only.
+    function printCommercial(staff) {
+        const d = comData();
+        const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+        const rows = d.rows.map(r => `<tr><td>${escHtml(r.title)}</td><td>${r.perRequest ? 'Per Request' : r.visits}</td>`
+            + (staff ? `<td>${comRowNote(r, d.price)}</td>` : '') + '</tr>').join('');
+        const time = staff ? `<p class="box">Budgeted time per visit for Service Autopilot: <b>${document.getElementById('resOnsiteDecimal').textContent}</b> (${document.getElementById('resOnsiteTime').textContent}, ${escHtml(document.getElementById('resCrewSize').textContent)}). Covers the mowing, bed and hedge services selected in the estimator.</p>` : '';
+        const pw = window.open('', '_blank', 'width=900,height=800');
+        pw.document.write(`<!DOCTYPE html><html><head><title>Commercial Estimate - ${escHtml(customerName)}</title><style>
+            body{font-family:Arial,sans-serif;color:#1f2937;max-width:760px;margin:0 auto;padding:32px;}
+            h1{color:#21A348;border-bottom:3px solid #21A348;padding-bottom:12px;font-size:24px;}
+            table{width:100%;border-collapse:collapse;margin:18px 0;}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #e5e7eb;font-size:14px;}th{background:#f0fdf4;}
+            .box{background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:14px 16px;}.big{font-size:26px;font-weight:800;color:#166534;}
+            .foot{font-size:12px;color:#6b7280;margin-top:24px;text-align:center;}</style></head><body>
+            <h1>${staff ? 'Commercial Estimate (Staff Copy)' : 'Commercial Service Estimate'}</h1>
+            <p><b>WS Lawn Care Services, LLC</b> · ${date}</p>
+            <p><b>Prepared for:</b> ${escHtml(customerName || 'Valued Customer')}<br><b>Property:</b> ${escHtml(propertyAddress || 'On file')}</p>
+            <table><thead><tr><th>Service</th><th>Visits per year</th>${staff ? '<th>Pricing</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>
+            ${staff ? `<p class="box">All-inclusive price per mow visit: <b>${money(d.price)}</b></p>` : ''}
+            <div class="box">Monthly payment<div class="big">${money(d.monthly)}</div>Annual total ${money(d.annual)}, billed in 12 monthly payments.</div>
+            ${time}
+            <p class="foot">${staff ? 'Internal copy. Do not send to the customer.' : 'This estimate is valid for 30 days and is not a contract. Final pricing is subject to on-site confirmation.'}</p>
+            <script type="text/javascript">window.onload=function(){setTimeout(function(){window.print();},250);};<\/script></body></html>`);
+        pw.document.close();
+    }
+
     // ===== CALCULATE BUTTON =====
     document.getElementById('calculateBtn').addEventListener('click', () => {
         if (!guideAllDone()) { guideGoToActive(); return; }
@@ -1795,6 +2068,11 @@
             if (!svc) { alert('Please select a mowing service type'); return; }
             if (!isManualTimeMode && totalArea === 0) { alert('Please enter a known square footage or use "Can\'t Measure" to enter time manually'); return; }
             if (isManualTimeMode && manualTimeMins < 1) { alert('Please enter estimated mow time in minutes'); return; }
+        }
+
+        if (isCommercial()) {
+            recalcCommercial();
+            if (comData().annual <= 0) { alert('Enter the mow visits and the price per mow visit'); return; }
         }
 
         customerName = `${firstName} ${lastName}`.trim();
@@ -1834,7 +2112,8 @@
             document.getElementById('resMowArea').textContent      = areaLabel;
             document.getElementById('resMowService').textContent   = svcNames[svc];
             document.getElementById('resMowDifficulty').textContent= diffNames[diff];
-            document.getElementById('resMowFrequency').textContent = freqNames[freq];
+            document.getElementById('resMowFrequency').textContent = !isCommercial() ? freqNames[freq]
+                : `${comVisits('mow')} visits per year`;
             document.getElementById('resMowBHrs').textContent      = formatMins(mow.bMins);
             document.getElementById('resMowCrew').textContent      = `${crewLabel} — ${getMowersRunningLabel()}${techsSupport > 0 ? ` (+${techsSupport} trimming/support)` : ''}`;
             document.getElementById('resMowOnsite').textContent    = formatMins(onsiteMins);
@@ -1936,11 +2215,18 @@
         document.getElementById('resOnsiteDecimalNote').textContent = `${totalOnsiteMins} min ÷ 60 = ${toDecimalHours(totalOnsiteMins)} hrs`;
         document.getElementById('timeBreakdownBox').style.display = 'block';
         document.getElementById('resGrandTotal').textContent = '$' + grandTotal.toFixed(2);
+        // Commercial: the headline number is the monthly payment; margin below stays a per-visit figure.
+        let visitRevenue = grandTotal;
+        document.getElementById('resTotalLabel').textContent = isCommercial() ? 'Monthly Payment' : 'Total Estimate';
+        if (isCommercial()) {
+            document.getElementById('resGrandTotal').textContent = money(showCommercialResults());
+            visitRevenue = comData().price;
+        }
 
         // ===== INTERNAL MARGIN ESTIMATE =====
         const jobCost = estimateJobCost(totalOnsiteMins, crew);
-        const margin  = grandTotal - jobCost.totalCost;
-        const marginPct = grandTotal > 0 ? (margin / grandTotal * 100) : 0;
+        const margin  = visitRevenue - jobCost.totalCost;
+        const marginPct = visitRevenue > 0 ? (margin / visitRevenue * 100) : 0;
         document.getElementById('resLaborCost').textContent = '$' + jobCost.laborCost.toFixed(2);
         document.getElementById('resFuelCost').textContent  = '$' + jobCost.fuelCost.toFixed(2);
         document.getElementById('resTotalCost').textContent = '$' + jobCost.totalCost.toFixed(2);
@@ -1956,6 +2242,7 @@
 
     // ===== PDF (Staff) =====
     document.getElementById('pdfBtn').addEventListener('click', () => {
+        if (isCommercial()) { printCommercial(true); return; }
         const dateStr    = new Date().toLocaleDateString('en-US', {year:'numeric',month:'long',day:'numeric'});
         const grandTotal = document.getElementById('resGrandTotal').textContent;
         const inclMow    = document.getElementById('mowingResults').style.display !== 'none';
@@ -2066,6 +2353,7 @@
 
     // ===== CUSTOMER PDF =====
     document.getElementById('pdfCustomerBtn').addEventListener('click', () => {
+        if (isCommercial()) { printCommercial(false); return; }
         const dateStr    = new Date().toLocaleDateString('en-US', {year:'numeric',month:'long',day:'numeric'});
         const grandTotal = document.getElementById('resGrandTotal').textContent;
         const inclMow    = document.getElementById('mowingResults').style.display !== 'none';
@@ -2169,8 +2457,11 @@
         syncServiceTypeToMowers();
         renderMowerFleet();
         guideBindEvents();
+        buildScopeList();
+        setEstimateType();
         renderGuide();
         ['step2', 'step3'].forEach(id => ['input', 'change'].forEach(evt => document.getElementById(id).addEventListener(evt, renderGuide)));
+        ['input', 'change'].forEach(evt => document.getElementById('step3').addEventListener(evt, recalcCommercial));
     });
 </script>
 </body>
