@@ -47,6 +47,7 @@ html:not(.adm) .admin-only{display:none!important}
 .card-title span{font-weight:400;color:var(--gr);font-size:11px}
 .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
 .kpi{background:var(--wh);border:1px solid var(--br);border-radius:var(--rlg);padding:14px 12px;box-shadow:var(--sh)}
+.kpi-link{cursor:pointer;transition:border-color .15s,transform .1s}.kpi-link:hover,.kpi-link:focus-visible{border-color:var(--gm)}.kpi-link:active{transform:scale(.98)}
 .kpi-label{font-size:10px;color:var(--gr);text-transform:uppercase;letter-spacing:.6px;font-weight:600;margin-bottom:4px}
 .kpi-val{font-size:28px;font-weight:700;line-height:1}
 .kpi-sub{font-size:10px;margin-top:4px;opacity:.8}
@@ -420,10 +421,10 @@ input,select,textarea{font-size:16px!important}
         <button class="btn btn-amber btn-sm admin-only" style="margin-left:10px" onclick="openApiSetup()">Configure Now</button>
       </div>
       <div class="kpi-grid">
-        <div class="kpi kpi-g"><div class="kpi-label">Total Equipment</div><div class="kpi-val" id="k-total">0</div><div class="kpi-sub">pieces tracked</div></div>
-        <div class="kpi kpi-r" style="cursor:pointer" onclick="goOverdue()" title="View all overdue items"><div class="kpi-label">Overdue Service</div><div class="kpi-val" id="k-ov">0</div><div class="kpi-sub">overdue tasks - tap to view</div></div>
-        <div class="kpi kpi-a"><div class="kpi-label">Due This Month</div><div class="kpi-val" id="k-du">0</div><div class="kpi-sub">coming up soon</div></div>
-        <div class="kpi kpi-b"><div class="kpi-label">Open Work Orders</div><div class="kpi-val" id="k-wo">0</div><div class="kpi-sub">equipment with open work</div></div>
+        <div class="kpi kpi-g kpi-link" role="button" tabindex="0" onclick="goEquipment()" title="View all equipment"><div class="kpi-label">Total Equipment</div><div class="kpi-val" id="k-total">0</div><div class="kpi-sub">pieces tracked - tap to view</div></div>
+        <div class="kpi kpi-r kpi-link" role="button" tabindex="0" onclick="goOverdue()" title="View all overdue items"><div class="kpi-label">Overdue Service</div><div class="kpi-val" id="k-ov">0</div><div class="kpi-sub">overdue tasks - tap to view</div></div>
+        <div class="kpi kpi-a kpi-link" role="button" tabindex="0" onclick="goDue()" title="View items due soon"><div class="kpi-label">Due This Month</div><div class="kpi-val" id="k-du">0</div><div class="kpi-sub">coming up soon - tap to view</div></div>
+        <div class="kpi kpi-b kpi-link" role="button" tabindex="0" onclick="goOpen()" title="View all open work orders"><div class="kpi-label">Open Work Orders</div><div class="kpi-val" id="k-wo">0</div><div class="kpi-sub">equipment with open work - tap to view</div></div>
       </div>
       <div class="dash-grid">
         <div class="card"><div class="card-title">&#9888;&#65039; Priority Alerts <span>sorted by urgency</span></div><div id="d-alerts"></div></div>
@@ -1144,7 +1145,7 @@ function nav(id,el){
 function renderDash(){
   wfClear();
   var ov=0;S.equipment.forEach(function(e){(e.intervals||[]).forEach(function(i){if(iStat(e,i).s==='overdue')ov++;});});
-  var du=S.equipment.filter(function(e){return eStatus(e)==='due';}).length;
+  var du=S.equipment.filter(function(e){return (e.intervals||[]).some(function(i){return iStat(e,i).s==='due';});}).length;
   var wo=S.equipment.filter(function(e){return (e.intervals||[]).some(function(i){return iStat(e,i).s!=='ok';})||woRepairsFor(e).length>0;}).length;
   document.getElementById('k-total').textContent=S.equipment.length;
   document.getElementById('k-ov').textContent=ov;
@@ -1238,7 +1239,7 @@ function saveSvc(){var e=ge(CID);if(!e)return;var task=document.getElementById('
 
 function setWF(f,el){WF_FILTER=f;['wf-all','wf-ov','wf-du'].forEach(function(id){var b=document.getElementById(id);if(b){b.style.background='';b.style.color='';}});el.style.background='var(--gl)';el.style.color='var(--gd)';WO_SEL={};renderWO();}
 function woRank(g){if(g.tasks.some(function(t){return t.r.s==='overdue';}))return 0;if(g.reps.some(function(r){return rqRank(r.urgency)>=2;}))return 1;return g.tasks.length?2:3;}
-function getWOGroups(){var groups=[];S.equipment.forEach(function(e){var tasks=[];(e.intervals||[]).forEach(function(i){var r=iStat(e,i);if(WF_FILTER==='overdue'&&r.s!=='overdue')return;if(WF_FILTER==='due'&&r.s==='ok')return;if(WF_FILTER==='all'&&r.s==='ok')return;tasks.push({i:i,r:r,key:e.id+'-'+i.id});});var reps=woRepairsFor(e);if(tasks.length||(reps.length&&WF_FILTER==='all')){tasks.sort(function(a,b){return a.r.s==='overdue'?-1:1;});var hasOv=tasks.some(function(t){return t.r.s==='overdue';});groups.push({e:e,tasks:tasks,reps:reps,status:hasOv?'overdue':'due'});}});groups.sort(function(a,b){return woRank(a)-woRank(b);});return groups;}
+function getWOGroups(){var groups=[];S.equipment.forEach(function(e){var tasks=[];(e.intervals||[]).forEach(function(i){var r=iStat(e,i);if(WF_FILTER==='overdue'&&r.s!=='overdue')return;if(WF_FILTER==='due'&&r.s!=='due')return;if(WF_FILTER==='all'&&r.s==='ok')return;tasks.push({i:i,r:r,key:e.id+'-'+i.id});});var reps=woRepairsFor(e);if(tasks.length||(reps.length&&WF_FILTER==='all')){tasks.sort(function(a,b){return a.r.s==='overdue'?-1:1;});var hasOv=tasks.some(function(t){return t.r.s==='overdue';});groups.push({e:e,tasks:tasks,reps:reps,status:hasOv?'overdue':'due'});}});groups.sort(function(a,b){return woRank(a)-woRank(b);});return groups;}
 function getWOItems(){var items=[];getWOGroups().forEach(function(g){g.tasks.forEach(function(t){items.push({e:g.e,i:t.i,r:t.r,key:t.key});});});return items;}
 function renderWO(){
   wfClear();
@@ -1420,6 +1421,12 @@ function navEquipment(){var n=document.querySelectorAll('.nav-item');nav('equipm
 function navWorkorders(){var n=document.querySelectorAll('.nav-item');nav('workorders',n[2]);}
 function goOverdue(){navWorkorders();setWF('overdue',document.getElementById('wf-ov'));}
 window.goOverdue=goOverdue;
+function goDue(){navWorkorders();setWF('due',document.getElementById('wf-du'));}
+function goOpen(){navWorkorders();setWF('all',document.getElementById('wf-all'));}
+function goEquipment(){var q=document.getElementById('eq-search');if(q)q.value='';navEquipment();}
+window.goDue=goDue;window.goOpen=goOpen;window.goEquipment=goEquipment;
+/* Enter or Space opens a dashboard card from the keyboard */
+document.addEventListener('keydown',function(ev){var t=ev.target;if((ev.key==='Enter'||ev.key===' ')&&t.classList&&t.classList.contains('kpi-link')){ev.preventDefault();t.click();}});
 function navCalendar(){var n=document.querySelectorAll('.nav-item');nav('calendar',n[3]);}
 function navBulkhours(){var n=document.querySelectorAll('.nav-item');nav('bulkhours',n[4]);}
 function dTabIntervals(el){dTab('intervals',el);}
