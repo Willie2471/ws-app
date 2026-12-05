@@ -985,7 +985,7 @@ var DEL_KEY='ws_pending_del_v1', DEL_Q=[];
 var SYNC_BUSY=false, SYNC_AGAIN=false;
 try{BASE=JSON.parse(localStorage.getItem(BASE_KEY)||'{}');}catch(e){BASE={};}
 try{DEL_Q=JSON.parse(localStorage.getItem(DEL_KEY)||'[]');}catch(e){DEL_Q=[];}
-function sig(e){var o=slimEq(e);delete o.updatedAt;return JSON.stringify(o);}
+function sig(e){var ids=histFit(e.history).map(function(x){return x.id;}).join(',');return core(e)+(ids?'\n'+ids:'');}
 function saveBase(){try{localStorage.setItem(BASE_KEY,JSON.stringify(BASE));}catch(e){}}
 function saveDelQ(){try{localStorage.setItem(DEL_KEY,JSON.stringify(DEL_Q));}catch(e){}}
 function dirtyEq(){return S.equipment.filter(function(e){return BASE[e.id]!==sig(e);});}
@@ -1036,15 +1036,22 @@ function mergeFromSheet(data) {
      If the sheet already has equipment, those defaults must NOT be treated as unsaved
      edits, or they overwrite the real hours/miles on the sheet. */
   var sheetHasData = (data.equipment || []).length > 0;
+  var mine = {};
   if (!(FRESH_LOCAL && sheetHasData)) {
-    dirtyEq().forEach(function(e){dirty[e.id] = e;});
+    S.equipment.forEach(function(e){
+      mine[e.id] = e;
+      var was = BASE[e.id] || '', now = core(e);     /* edited here and not saved yet? */
+      if (was !== now && was.indexOf(now + '\n') !== 0) dirty[e.id] = e;
+    });
   }
   FRESH_LOCAL = false;
   var out = [];
   (data.equipment || []).forEach(function(e) {
     if (DEL_Q.indexOf(e.id) >= 0) return;      /* deleted here, delete still pending */
     BASE[e.id] = sig(e);
-    out.push(dirty[e.id] || e);
+    var rec = dirty[e.id] || e;
+    if (mine[e.id]) rec.history = mergeHist(e.history, mine[e.id].history);
+    out.push(rec);
   });
   Object.keys(dirty).forEach(function(id) {   /* local-only pieces not on the sheet yet */
     if (!out.some(function(e){return e.id === id;})) out.push(dirty[id]);
@@ -1064,15 +1071,36 @@ function afterMerge(msg) {
    21 pieces = 5 requests instead of 21 individual calls. */
 var CHUNK_SIZE = 5;
 
+/* Service history travels with its machine. One sheet cell holds 50,000 characters, so a very long
+   history drops its oldest entries here (every entry is also kept in MAINT_ServiceLog). */
+var HIST_MAX = 45000;
+function histFit(h) {
+  h = (h || []).slice();
+  while (h.length && JSON.stringify(h).length > HIST_MAX) h.shift();
+  return h;
+}
 function slimEq(eq) {
-  /* Strip history (logged in MAINT_ServiceLog) and null interval fields */
   var out = {};
   var keys = Object.keys(eq);
-  for (var k = 0; k < keys.length; k++) {
-    if (keys[k] === 'history') { out.history = []; continue; }
-    out[keys[k]] = eq[keys[k]];
-  }
+  for (var k = 0; k < keys.length; k++) out[keys[k]] = keys[k] === 'history' ? histFit(eq.history) : eq[keys[k]];
   return out;
+}
+/* everything about a machine except its history */
+function core(e){var o=slimEq(e);delete o.updatedAt;if('history' in o)o.history=[];return JSON.stringify(o);}
+/* add the entries one copy has and the other doesn't, so a sync never erases a logged service */
+function mergeHist(sheet,mine){
+  var seen={},out=(sheet||[]).slice();
+  function key(x){return x.id||x.date+'|'+x.task;}
+  out.forEach(function(x){seen[key(x)]=1;});
+  (mine||[]).forEach(function(x){if(!seen[key(x)]){seen[key(x)]=1;out.push(x);}});
+  return out;
+}
+/* permanent one-row-per-service record on the sheet */
+function archiveSvc(e,rec){
+  if(!API_URL)return;
+  var row={equipmentId:e.id,equipmentName:e.name};
+  Object.keys(rec).forEach(function(k){row[k]=rec[k];});
+  apiGet({action:'logService',data:row},null);
 }
 
 function syncSequential(arr, chunkStart, failCount, done) {
@@ -1197,7 +1225,7 @@ function renderDI(){wfClear();var e=ge(CID);if(!e)return;var el=document.getElem
 
 function addIntDirect(){var e=ge(CID);if(!e)return;var t=document.getElementById('d-ii-task').value.trim();var f=parseInt(document.getElementById('d-ii-freq').value);var u=document.getElementById('d-ii-unit').value;if(!t||!f){alert('Enter task and frequency.');return;}if(!e.intervals)e.intervals=[];e.intervals.push({id:gid(),task:t,freq:f,unit:u,lastDone:null,lastHours:0});save();renderDI();document.getElementById('d-ii-task').value='';document.getElementById('d-ii-freq').value='';toast('Interval added');}
 
-function renderDH(){var e=ge(CID);if(!e)return;var h=[].concat(e.history||[]).reverse();var el=document.getElementById('dt-history');var tot=h.reduce(function(s,x){return s+(x.cost||0)+(x.labor||0);},0);var out='';if(h.length)out='<div style="font-size:11px;color:var(--gr);margin-bottom:8px;padding:7px;background:var(--gl);border-radius:var(--ra)">Total tracked: <b style="color:var(--gd)">$'+tot.toFixed(2)+'</b></div>';if(h.length){h.forEach(function(x){out+='<div class="hist-item"><div class="hist-date">'+x.date+'</div><div class="hist-task"><div class="hist-main">'+x.task+'</div><div class="hist-meta">'+(x.by?'By '+x.by+' - ':'')+(x.hAtSvc||0)+'hrs'+(x.notes?' - '+x.notes:'')+'</div></div><div class="hist-cost">$'+((x.cost||0)+(x.labor||0)).toFixed(2)+'</div></div>';});}else{out='<div style="color:var(--gr);font-size:12px;padding:10px 0">No service history yet.</div>';}el.innerHTML=out;}
+function renderDH(){var e=ge(CID);if(!e)return;var h=[].concat(e.history||[]).reverse().sort(function(a,b){return String(b.date).localeCompare(String(a.date));});var el=document.getElementById('dt-history');var tot=h.reduce(function(s,x){return s+(x.cost||0)+(x.labor||0);},0);var out='';if(h.length)out='<div style="font-size:11px;color:var(--gr);margin-bottom:8px;padding:7px;background:var(--gl);border-radius:var(--ra)">Total tracked: <b style="color:var(--gd)">$'+tot.toFixed(2)+'</b></div>';if(h.length){h.forEach(function(x){out+='<div class="hist-item"><div class="hist-date">'+x.date+'</div><div class="hist-task"><div class="hist-main">'+x.task+'</div><div class="hist-meta">'+(x.by?'By '+x.by+' - ':'')+(x.hAtSvc||0)+'hrs'+(x.notes?' - '+x.notes:'')+'</div></div><div class="hist-cost">$'+((x.cost||0)+(x.labor||0)).toFixed(2)+'</div></div>';});}else{out='<div style="color:var(--gr);font-size:12px;padding:10px 0">No service history yet.</div>';}el.innerHTML=out;}
 
 function renderDS(){var e=ge(CID);if(!e)return;var rows=[['Purchase Cost',e.cost?'$'+Number(e.cost).toLocaleString():'-'],['Cost / Hour',e.cph?'$'+e.cph.toFixed(2)+'/hr':'-'],['Annual Hours',e.annualHrs?e.annualHrs+' hrs/yr':'-'],['Annual Cost',e.annualHrs&&e.cph?'$'+(e.annualHrs*e.cph).toFixed(0)+'/yr':'-'],['Make',e.make||'-'],['Model',e.model||'-'],['Year',e.year||'-'],['Serial/VIN',e.serial||'-'],['In Service',e.purchaseDate||'-'],['Current Hours',(e.hours||0).toLocaleString()+' hrs'],['Current Miles',(e.miles||0).toLocaleString()+' mi'],['Type',e.type||'-'],['Notes',e.notes||'-']];var h='<div class="specs-grid">';rows.forEach(function(r){h+='<div class="spec-item"><div class="spec-label">'+r[0]+'</div><div class="spec-val">'+r[1]+'</div></div>';});h+='</div>';document.getElementById('dt-specs').innerHTML=h;}
 
@@ -1235,7 +1263,7 @@ function saveEquip(){if(EI_ED>=0&&document.getElementById('ie-task')){eiSave();i
 function delEquip(){var e=ge(CID);if(!e)return;if(!confirm('Delete "'+e.name+'" and all history?'))return;var _did=CID;S.equipment=S.equipment.filter(function(x){return x.id!==_did;});queueDelete(_did);save();toast('Deleted');nav('equipment',document.querySelectorAll('.nav-item')[1]);renderEqList();}
 
 
-function saveSvc(){var e=ge(CID);if(!e)return;var task=document.getElementById('sv-task').value.trim();if(!task){alert('Task required.');return;}var rec={id:gid(),date:document.getElementById('sv-date').value,task:task,by:document.getElementById('sv-by').value,hAtSvc:parseFloat(document.getElementById('sv-hrs').value)||0,miAtSvc:parseFloat(document.getElementById('sv-mi').value)||0,cost:parseFloat(document.getElementById('sv-cost').value)||0,labor:parseFloat(document.getElementById('sv-labor').value)||0,notes:document.getElementById('sv-notes').value};if(!e.history)e.history=[];e.history.push(rec);var si=document.getElementById('sv-int').value;if(si){for(var x=0;x<e.intervals.length;x++){if(e.intervals[x].id===si){e.intervals[x].lastDone=rec.date;e.intervals[x].lastHours=rec.hAtSvc;e.intervals[x].lastMiles=rec.miAtSvc;e.intervals[x].lastDate=rec.date;break;}}}logAct(e.name,'Service: '+task);save();closeM('m-svc');toast('Service logged');try{localStorage.setItem('ws_svc_by_v1',rec.by||'');}catch(x){}renderDH();renderDI();}
+function saveSvc(){var e=ge(CID);if(!e)return;var task=document.getElementById('sv-task').value.trim();if(!task){alert('Task required.');return;}var rec={id:gid(),date:document.getElementById('sv-date').value,task:task,by:document.getElementById('sv-by').value,hAtSvc:parseFloat(document.getElementById('sv-hrs').value)||0,miAtSvc:parseFloat(document.getElementById('sv-mi').value)||0,cost:parseFloat(document.getElementById('sv-cost').value)||0,labor:parseFloat(document.getElementById('sv-labor').value)||0,notes:document.getElementById('sv-notes').value};if(!e.history)e.history=[];e.history.push(rec);archiveSvc(e,rec);var si=document.getElementById('sv-int').value;if(si){for(var x=0;x<e.intervals.length;x++){if(e.intervals[x].id===si){e.intervals[x].lastDone=rec.date;e.intervals[x].lastHours=rec.hAtSvc;e.intervals[x].lastMiles=rec.miAtSvc;e.intervals[x].lastDate=rec.date;break;}}}logAct(e.name,'Service: '+task);save();closeM('m-svc');toast('Service logged');try{localStorage.setItem('ws_svc_by_v1',rec.by||'');}catch(x){}renderDH();renderDI();}
 
 function setWF(f,el){WF_FILTER=f;['wf-all','wf-ov','wf-du'].forEach(function(id){var b=document.getElementById(id);if(b){b.style.background='';b.style.color='';}});el.style.background='var(--gl)';el.style.color='var(--gd)';WO_SEL={};renderWO();}
 function woRank(g){if(g.tasks.some(function(t){return t.r.s==='overdue';}))return 0;if(g.reps.some(function(r){return rqRank(r.urgency)>=2;}))return 1;return g.tasks.length?2:3;}
@@ -2565,7 +2593,7 @@ function gsSave(){
   if(!e.history)e.history=[];
   rows.forEach(function(r,n){
     var rec={id:gid()+'_'+n,date:date,task:String(r.task).trim(),by:by,hAtSvc:hrs,miAtSvc:mi,cost:parseFloat(r.cost)||0,labor:parseFloat(r.labor)||0,notes:r.notes||''};
-    e.history.push(rec);
+    e.history.push(rec);archiveSvc(e,rec);
     if(r.iid){(e.intervals||[]).forEach(function(iv){if(iv.id===r.iid){iv.lastDone=date;iv.lastHours=hrs;iv.lastMiles=mi;iv.lastDate=date;}});}
     if(r.key)delete WO_SEL[r.key];
     logAct(e.name,'Service: '+rec.task);
