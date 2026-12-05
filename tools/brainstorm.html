@@ -2282,7 +2282,30 @@ PC9odG1sPgo=
     });
   }
 
+  /* On a phone the map is display:none until its tab is open, and hidden boxes measure 0 wide.
+     Lines drawn or trees tidied then come out wrong, so that work waits until the map can be measured. */
+  var layWait = {}, layAllWait = false;
+  function mapReady() {
+    for (var i = 0; i < state.nodes.length; i++) {
+      var el = nodeEls.get(state.nodes[i].id);
+      if (el && !el.hidden) return el.offsetWidth > 0;
+    }
+    return true;
+  }
+  function mapSettle() {
+    if (!state.nodes.length || !mapReady()) return;
+    syncVisibility();
+    state.nodes.forEach(paintNode);
+    var ids = Object.keys(layWait), all = layAllWait, wait = layWait;
+    layWait = {}; layAllWait = false;
+    if (all) layoutAll();
+    else ids.forEach(function (id) { if (byId(id)) layoutTree(id, wait[id].left); });
+    if (all || ids.length) save();
+    drawLinks();
+  }
+
   function drawLinks() {
+    if (!mapReady()) return;
     state.nodes.forEach(function (n) {
       var path = linkEls.get(n.id);
       var par = n.p ? byId(n.p) : null;
@@ -2308,6 +2331,7 @@ PC9odG1sPgo=
     var root = byId(rootId);
     if (!root) return 0;
     syncVisibility();
+    if (!mapReady()) { layWait[rootId] = { left: leftOverride }; return 0; }
     var rootEl = nodeEls.get(rootId);
     var anchor = root.x + rootEl.offsetWidth / 2;
     var widths = {}, depthH = [];
@@ -2343,6 +2367,7 @@ PC9odG1sPgo=
   function layoutAll(resetMoved) {
     syncVisibility();
     if (resetMoved) state.nodes.forEach(function (n) { n.ox = 0; n.oy = 0; });
+    if (!mapReady()) { layAllWait = true; return; }
     var cursor = 40;
     state.nodes.filter(function (n) { return !n.p && !n.arch; })
       .sort(function (a, b) { return a.x - b.x; })
@@ -5162,6 +5187,7 @@ PC9odG1sPgo=
     if ((view === 'board' || view === 'map') && (board.scrollLeft || board.scrollTop)) viewScroll[view] = { l: board.scrollLeft, t: board.scrollTop };
     view = v;
     applyView();
+    if (v === 'map' || v === 'board') mapSettle();
     if (v === 'kb') renderKanban();
     else if (v === 'time') ttPush();
     else {
@@ -5190,6 +5216,9 @@ PC9odG1sPgo=
   window.addEventListener('load', fitHeight);
   [300, 1200, 3000].forEach(function (ms) { setTimeout(fitHeight, ms); });
   fitHeight();
+
+  // Also redraw when the board itself appears or changes size (page shown after loading hidden, phone turned).
+  if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(mapSettle); }).observe($('#board'));
 
   /* ---------- start ---------- */
   try {
