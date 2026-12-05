@@ -386,6 +386,17 @@ input,select,textarea{font-size:16px!important}
 .em-hint{font-size:11px;color:var(--gr);margin-top:5px}
 @media(max-width:600px){.sum-tiles{grid-template-columns:1fr 1fr}}
 @media (min-width:701px){.av .topbar{padding-right:84px!important}}
+/* phones: leave the top-right corner to the app's profile photo, and give work-order buttons their own row
+   so they never sit on top of the machine's name */
+@media (max-width:700px){
+.av .topbar{padding-right:56px!important}
+.av .topbar-title{white-space:normal;line-height:1.15;font-size:16px}
+.wo-group-right{flex:1 0 100%;align-items:stretch}
+.wo-group-badges{justify-content:flex-start}
+.wo-group-badges:empty{display:none}
+.wo-group-actions{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}
+.wo-group-actions .btn{justify-content:center;min-height:38px;white-space:nowrap}
+}
 </style>
 </head>
 <body>
