@@ -5,6 +5,7 @@
  *   Firestore config/calendarMoney  -> prices, office roles only (rules enforce it)
  * Uses the relay's own FS and api_ helpers, the same way lineupTick does.
  *
+ * Needs: appsscript.json scope spreadsheets.readonly, and the Google Sheets API enabled in the ws-staff-hub Cloud project.
  * SETUP: pick  setupCalendar  and Run (approve once). It publishes right away, then checks every 15 minutes
  * and only writes when something changed. Check View > Logs.
  */
@@ -23,9 +24,12 @@ function calTick(force) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return 'busy';
   try {
-    var sh = SpreadsheetApp.openById(CAL_SHEET_ID).getSheetByName('Jobs');
-    if (!sh || sh.getLastRow() < 2) return 'Master sheet has no jobs yet.';
-    var v = sh.getDataRange().getValues(), H = {};
+    // Read-only Sheets REST call (the read-only scope does not cover SpreadsheetApp.openById).
+    var resp = UrlFetchApp.fetch('https://sheets.googleapis.com/v4/spreadsheets/' + CAL_SHEET_ID + '/values/Jobs?valueRenderOption=UNFORMATTED_VALUE',
+      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    if (resp.getResponseCode() !== 200) throw new Error('sheet read ' + resp.getResponseCode() + ' ' + resp.getContentText().slice(0, 200));
+    var v = JSON.parse(resp.getContentText()).values || [], H = {};
+    if (v.length < 2) return 'Master sheet has no jobs yet.';
     v[0].forEach(function (n, i) { H[String(n).trim()] = i; });
     function g(r, n) { var x = r[H[n]]; return x === undefined || x === null ? '' : x; }
     var cutoff = Utilities.formatDate(new Date(Date.now() - CAL_KEEP_DAYS * 864e5), CAL_TZ, 'yyyy-MM-dd');
