@@ -136,11 +136,10 @@
   // ---- EDIT HERE: add / change tiles. img = logo, d = fallback icon, href = link ('#' = not linked yet) ----
   var ROLE = new URLSearchParams(window.location.search).get('role') === 'admin' ? 'admin' : 'staff';
   var APPS_STAFF = [
-    { name:'Landscape Estimator', c:'#2E7D32', d:'M12 22v-5M12 2l5 6h-3l5 6h-3l4 4H4l4-4H5l5-6H7z', href:SD+'estimator', inhouse:1 },
-    { name:'Mowing Estimator', c:'#5E9E1A', d:'M3 16v-3a1 1 0 0 1 1-1h8a3 3 0 0 1 3 3v1zM13 12.5L18 4h3M6 12V9h5v3M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM14 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM20 21v-4M22.5 21L22 18', href:SD+'mowing', inhouse:1 },
+    { name:'Estimate Tools', c:'#2E7D32', d:'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18.5h.01M12 18.5h.01M16 18.5h.01', href:'#', inhouse:1 },
     { name:'Staff Hub', c:'#1E6FD9', d:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8', href:SD+'staff-hub', inhouse:1 },
     { name:'WS Maintenance', c:'#E8710A', d:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z', href:SD+'maintenance', inhouse:1 },
-    { name:'Quick Add', c:'#C98A00', d:'M13 2L3 14h9l-1 8 10-12h-9z', href:SD+'quick-add', inhouse:1 },
+    { name:'Work Calendar', c:'#D99A00', d:'M3 15h18a1 1 0 0 1 1 1v2H2v-2a1 1 0 0 1 1-1zM5 15v-1a7 7 0 0 1 14 0v1M12 7v8M8.5 8.5V15M15.5 8.5V15', href:'#', inhouse:1 },
     { name:'WS Field Survey', c:'#00897B', d:'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 2h6v4H9zM8.5 14l2.5 2.5 4.5-5', href:SD+'survey', inhouse:1 },
     { name:'WS Knowledge Base', c:'#5B4BC4', d:'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z', href:SD+'help', inhouse:1 },
     { name:'Autopilot', img:SA, d:I.check, href:'https://my.serviceautopilot.com/', pkg:'com.serviceautopilot.ServiceAutopilot' },
@@ -151,11 +150,10 @@
     { name:'Lotscope', img:LS, d:I.pin, href:'https://lotscope.co/app' }
   ];
   var APPS_ADMIN = [
-    { name:'Landscape Estimator', c:'#2E7D32', d:'M12 22v-5M12 2l5 6h-3l5 6h-3l4 4H4l4-4H5l5-6H7z', href:SD+'estimator', inhouse:1 },
-    { name:'Mowing Estimator', c:'#5E9E1A', d:'M3 16v-3a1 1 0 0 1 1-1h8a3 3 0 0 1 3 3v1zM13 12.5L18 4h3M6 12V9h5v3M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM14 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM20 21v-4M22.5 21L22 18', href:SD+'mowing', inhouse:1 },
+    { name:'Estimate Tools', c:'#2E7D32', d:'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18.5h.01M12 18.5h.01M16 18.5h.01', href:'#', inhouse:1 },
     { name:'Staff Hub', c:'#1E6FD9', d:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8', href:SD+'staff-hub', inhouse:1 },
     { name:'WS Maintenance', c:'#E8710A', d:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z', href:SD+'maintenance', inhouse:1 },
-    { name:'Quick Add', c:'#C98A00', d:'M13 2L3 14h9l-1 8 10-12h-9z', href:SD+'quick-add', inhouse:1 },
+    { name:'Work Calendar', c:'#D99A00', d:'M3 15h18a1 1 0 0 1 1 1v2H2v-2a1 1 0 0 1 1-1zM5 15v-1a7 7 0 0 1 14 0v1M12 7v8M8.5 8.5V15M15.5 8.5V15', href:'#', inhouse:1 },
     { name:'WS Field Survey', c:'#00897B', d:'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 2h6v4H9zM8.5 14l2.5 2.5 4.5-5', href:SD+'survey', inhouse:1 },
     { name:'WS Knowledge Base', c:'#5B4BC4', d:'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z', href:SD+'help', inhouse:1 },
     { name:'WS Brainstorm Room', c:'#C2347E', d:'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.6 1 1.3 1 2.3h6c0-1 .4-1.7 1-2.3A7 7 0 0 0 12 2z', href:SD+'brainstorm', inhouse:1 },
@@ -544,6 +542,78 @@
 </script>
 <!-- ===== end Today's Lineup inline sheet ===== -->
 
+
+<!-- ===== Estimate Tools + Work Calendar inline sheets ===== -->
+<style>
+  .et-list { padding: 12px 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .et-card { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; background: #fff; border: 1px solid #D5DED4; text-decoration: none; color: #14201A; }
+  .et-card b { display: block; font-size: 17px; color: #14702F; }
+  .et-card span { display: block; font-size: 14px; color: #3C4A41; margin-top: 2px; }
+  .et-card i { flex: none; width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
+  .et-card svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<div class="qa-back" id="etBack" role="dialog" aria-modal="true" aria-labelledby="etTitle">
+  <div class="qa-sheet">
+    <div class="qa-head"><h2 id="etTitle">Estimate Tools</h2><button class="qa-close" id="etClose" type="button">Close</button></div>
+    <div class="et-list">
+      <a class="et-card" href="/#tool/estimator" target="_top"><i style="background:#2E7D32"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5M12 2l5 6h-3l5 6h-3l4 4H4l4-4H5l5-6H7z"/></svg></i><div><b>Landscape Estimator</b><span>Landscape and install jobs</span></div></a>
+      <a class="et-card" href="/#tool/mowing" target="_top"><i style="background:#5E9E1A"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-3a1 1 0 0 1 1-1h8a3 3 0 0 1 3 3v1zM13 12.5L18 4h3M6 12V9h5v3M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM14 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM20 21v-4M22.5 21L22 18"/></svg></i><div><b>Mowing Estimator</b><span>Residential and commercial mowing</span></div></a>
+    </div>
+  </div>
+</div>
+<div class="qa-back" id="wcBack" role="dialog" aria-modal="true" aria-labelledby="wcTitle">
+  <div class="qa-sheet">
+    <div class="qa-head"><h2 id="wcTitle">Work Calendar</h2><button class="qa-close" id="wcClose" type="button">Close</button></div>
+    <div id="wcHold" style="flex:none"></div>
+  </div>
+</div>
+<script>
+(function () {
+  // Opens a bottom sheet from a home tile, the same way the dock sheets (Quick Add, Lineup) open.
+  function wire(tileName, backId, closeId, onOpen) {
+    var back = document.getElementById(backId), pushed = false;
+    if (!back) return;
+    function open() {
+      if (back.classList.contains('show')) return;
+      onOpen && onOpen(); back.classList.add('show');
+      try { history.pushState({ sheet: backId }, ''); pushed = true; } catch (e) { pushed = false; }
+    }
+    function hide() { back.classList.remove('show'); }
+    function close() {
+      if (!back.classList.contains('show')) return;
+      if (pushed) { pushed = false; try { history.back(); return; } catch (e) {} }
+      hide();
+    }
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('a.app[data-app="' + tileName + '"]') : null;
+      if (t) { e.preventDefault(); open(); }
+    });
+    document.getElementById(closeId).addEventListener('click', close);
+    window.addEventListener('popstate', function () { pushed = false; hide(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    back.addEventListener('click', function (e) { if (e.target === back) close(); });
+  }
+  wire('Estimate Tools', 'etBack', 'etClose');
+
+  var hold = document.getElementById('wcHold'), back = document.getElementById('wcBack'), frame = null;
+  function fit() {
+    if (!frame) return;
+    var head = back.querySelector('.qa-head');
+    frame.style.height = Math.max(300, back.clientHeight - 100 - (head ? head.offsetHeight : 0)) + 'px';
+  }
+  window.addEventListener('resize', fit);
+  wire('Work Calendar', 'wcBack', 'wcClose', function () {
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.title = 'Work Calendar';
+      frame.src = 'tools/calendar.html?sheet=1';
+      hold.appendChild(frame);
+    }
+    setTimeout(fit, 0);
+  });
+})();
+</script>
+<!-- ===== end Estimate Tools + Work Calendar inline sheets ===== -->
 
 <!-- ===== Field chat inline sheet ===== -->
 <style>
