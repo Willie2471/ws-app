@@ -77,10 +77,17 @@ service cloud.firestore {
 
     match /counters/{id} { allow read, write: if signedIn(); }
 
+    // Work Calendar: jobs added in the app (office roles add, edit and cancel; everyone reads).
+    // The SA job list itself is config/calendar (written by the sync script); prices are in config/calendarMoney (office roles only).
+    match /calendarJobs/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isOffice();
+    }
+
     // Ticket categories etc. Only admins can change them.
-    // Also: lineupChanges (office roles may post), lineupMoney (job prices, office roles only; the script writes it).
+    // Also: calendar / calendarMoney (see below), lineupChanges (office roles may post), lineupMoney (job prices, office roles only; the script writes it).
     match /config/{id} {
-      allow read: if signedIn() && (id != 'lineupMoney' || isOffice());
+      allow read: if signedIn() && ((id != 'lineupMoney' && id != 'calendarMoney') || isOffice());
       allow write: if isAdmin() || (id == 'lineupChanges' && isOffice());
     }
   }

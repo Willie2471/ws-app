@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Work Calendar</title>
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<script>try{var q=new URLSearchParams(location.search);if(q.has('noavatar'))document.documentElement.classList.add('av');if(q.has('sheet'))document.documentElement.classList.add('sheet')}catch(e){}</script>
+<style>
+:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--amber:#B45309;--amb-bg:#FEF3C7;--red:#B42318;--red-bg:#FDE8E6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 calc(24px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+.hd{padding:16px 0 8px}
+.av .hd{padding-right:52px}
+.sheet h1{display:none}.sheet .hd{padding-top:10px}
+h1{margin:0;font-size:1.35rem;color:var(--gd)}
+.sub{color:var(--mut);font-size:.82rem;margin-top:3px}
+.note{border-radius:12px;padding:10px 12px;margin:8px 0;font-size:.88rem;line-height:1.35}
+.note.warn{background:var(--amb-bg);color:#7C2D12;border:1px solid #F6D58B}
+.note.off{background:#EEF2EF;color:var(--mut);border:1px solid var(--line)}
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0}
+.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:8px 14px;font-weight:600;color:var(--mut)}
+.seg button.on{background:var(--g);color:#fff}
+.nav{display:flex;gap:6px;align-items:center}
+.nav button{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:600;color:var(--gd)}
+.title{font-weight:700;font-size:1.05rem;margin:6px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.title small{font-weight:400;color:var(--mut);font-size:.8rem}
+.dow{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px}
+.dow span{text-align:center;font-size:.7rem;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.mg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cell{background:#fff;border:1px solid var(--line);border-radius:10px;min-height:58px;padding:5px 4px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:3px;color:var(--tx)}
+.cell.out{background:#F0F4F1;color:#9AA89F}
+.cell.today{border-color:var(--g);box-shadow:inset 0 0 0 1px var(--g)}
+.cell.sel{background:#E3F4E9;border-color:var(--gd)}
+.cell .n{font-size:.8rem;font-weight:700}
+.cell .ct{font-size:.7rem;font-weight:700;background:var(--g);color:#fff;border-radius:999px;padding:1px 7px}
+.cell .ct.zero{background:transparent;color:transparent}
+.cell .dot{width:7px;height:7px;border-radius:50%;background:var(--red)}
+.cell .mv{font-size:.66rem;color:var(--amber);font-weight:700}
+.grp{margin:16px 0 6px;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.grp h2{margin:0;font-size:1rem;color:var(--gd)}
+.grp span{color:var(--mut);font-size:.8rem;white-space:nowrap}
+.job{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-bottom:8px}
+.job.gone{opacity:.6}.job.gone h3{text-decoration:line-through}
+.job .top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.job h3{margin:0;font-size:1.02rem}
+.tg{flex:none;font-size:.66rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:3px 9px;background:#E3F4E9;color:var(--gd);white-space:nowrap}
+.tg.od{background:var(--red-bg);color:var(--red)}
+.tg.mv{background:var(--amb-bg);color:var(--amber)}
+.tg.mine{background:#E8EEFB;color:#27458F}
+.tg.dn{background:#E7ECE8;color:var(--mut)}
+.addr{display:flex;gap:6px;align-items:flex-start;margin-top:5px;color:var(--tx);text-decoration:none;font-size:.93rem;line-height:1.3}
+.addr svg{flex:none;margin-top:2px}.addr span{border-bottom:1px solid #BFD3C3}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.meta span{font-size:.76rem;background:#EEF4EF;color:#2C3F33;border-radius:8px;padding:3px 8px}
+.meta .amt{background:#FEF6E0;color:#7C4A03}
+.nt{margin-top:6px;font-size:.84rem;color:var(--mut)}
+.acts{display:flex;gap:8px;margin-top:9px}
+.acts button{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;font-weight:600;color:var(--gd)}
+.acts button.dg{color:var(--red)}
+.addbtn{background:#fff;border:1px dashed var(--g);color:var(--gd);border-radius:12px;padding:10px;width:100%;font-weight:600;margin:6px 0 2px}
+.form{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.form label{display:block;font-size:.8rem;color:var(--mut);margin:6px 0 3px}
+.form input,.form textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.form .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row{display:flex;gap:8px;margin-top:10px}.row button{flex:1}
+.btn{background:var(--g);color:#fff;border:0;border-radius:10px;padding:11px;font-weight:600}
+.btn.ghost{background:#fff;color:var(--gd);border:1px solid var(--line)}
+.btn:disabled{opacity:.6}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+.empty b{display:block;font-size:1.02rem;color:var(--tx);margin-bottom:6px}
+.sum{margin:12px 0 0;color:var(--mut);font-size:.85rem;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>Work Calendar</h1><div class="sub" id="sub"></div></div>
+  <div id="notes"></div>
+  <div class="bar">
+    <div class="seg" id="seg"><button data-v="month" class="on">Month</button><button data-v="week">Week</button><button data-v="day">Day</button></div>
+    <div class="nav"><button id="prev" aria-label="Previous">‹</button><button id="today">Today</button><button id="next" aria-label="Next">›</button></div>
+  </div>
+  <div id="addArea"></div>
+  <div id="main"></div>
+  <p class="sum" id="sum"></p>
+</div>
+
+<script src="../firebase-config.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, serverTimestamp, query, where }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TZ = "America/New_York", CACHE = "ws_calendar_v1";
+const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+const utc = iso => new Date(iso + "T12:00:00Z");
+const iso = d => d.toISOString().slice(0, 10);
+const addDays = (s, n) => { const d = utc(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+const fmtDay = (s, o) => utc(s).toLocaleDateString("en-US", Object.assign({ timeZone: "UTC" }, o || { weekday: "long", month: "long", day: "numeric" }));
+const timeET = s => new Date(s).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ });
+const p12 = hhmm => { const [h, m] = String(hhmm || "").split(":").map(Number); if (isNaN(h)) return ""; return (h % 12 || 12) + ":" + String(m || 0).padStart(2, "0") + " " + (h < 12 ? "AM" : "PM"); };
+const money = n => "$" + (Math.round(n * 100) / 100).toString();
+const mapsUrl = a => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(a);
+const PIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14702F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+
+let sheet = null, moneyDoc = null, manual = [], me = null, myName = "Staff", isOffice = false, db = null, offline = false;
+let view = "month", cur = todayET(), form = null;   // form: null | {id?, ...fields}
+try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { sheet = c.sheet; manual = c.manual || []; offline = true; } } catch {}
+const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify({ sheet, manual })); } catch {} };
+
+function sheetJobs() { try { return sheet ? JSON.parse(sheet.json || "[]") : []; } catch { return []; } }
+function amounts() { try { return moneyDoc ? JSON.parse(moneyDoc.json || "{}") : {}; } catch { return {}; } }
+// one list: jobs from Service Autopilot plus jobs added in this app
+function allJobs() {
+  const am = isOffice ? amounts() : {};
+  const a = sheetJobs().map(j => ({ ...j, mine: false, amount: am[j.key] || 0 }));
+  const m = manual.map(j => ({ key: "m:" + j.id, id: j.id, mine: true, date: j.date, client: j.client, address: j.address || "", service: j.service || "", type: "", hours: 0, start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "", status: "", flag: j.cancelled ? "Cancelled" : "", amount: 0 }));
+  return a.concat(m);
+}
+const gone = j => j.flag === "Moved" || j.flag === "Dropped" || j.flag === "Cancelled";
+const byDay = (jobs, d) => jobs.filter(j => j.date === d).sort((x, y) => (x.start || "99") < (y.start || "99") ? -1 : (x.start || "99") > (y.start || "99") ? 1 : String(x.client).localeCompare(String(y.client)));
+
+function tags(j) {
+  let t = "";
+  if (j.mine) t += '<span class="tg mine">Added in app</span>';
+  if (j.flag === "Overdue") t += '<span class="tg od">Overdue</span>';
+  if (j.flag === "Moved") t += '<span class="tg mv">Moved</span>';
+  if (j.flag === "Dropped") t += '<span class="tg dn">Not dispatched</span>';
+  if (j.flag === "Cancelled") t += '<span class="tg dn">Cancelled</span>';
+  return t;
+}
+function jobCard(j) {
+  const when = j.start ? p12(j.start) + (j.end ? " – " + p12(j.end) : "") : "";
+  return '<article class="job' + (gone(j) ? " gone" : "") + '"><div class="top"><h3>' + esc(j.client) + '</h3><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + tags(j) + "</span></div>" +
+    (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
+    '<div class="meta">' + (when ? "<span>🕒 " + esc(when) + "</span>" : "") + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") +
+    (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") + (j.amount ? '<span class="amt">' + money(j.amount) + "</span>" : "") +
+    (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div>" +
+    (j.note ? '<div class="nt">' + esc(j.note) + "</div>" : "") +
+    (j.mine && isOffice ? '<div class="acts"><button data-edit="' + esc(j.id) + '">Edit</button><button class="dg" data-cancel="' + esc(j.id) + '">' + (j.flag === "Cancelled" ? "Restore" : "Cancel job") + "</button></div>" : "") + "</article>";
+}
+function dayList(jobs, d, withHeader) {
+  const list = byDay(jobs, d);
+  let h = withHeader ? '<div class="grp"><h2>' + esc(fmtDay(d)) + (d === todayET() ? " · Today" : "") + "</h2><span>" + list.filter(j => !gone(j)).length + " job" + (list.filter(j => !gone(j)).length === 1 ? "" : "s") + "</span></div>" : "";
+  if (!list.length) return h + '<div class="empty" style="padding:14px 10px">Nothing scheduled.</div>';
+  return h + list.map(jobCard).join("");
+}
+
+function formHtml() {
+  const f = form;
+  return '<div class="form"><b>' + (f.id ? "Edit job" : "Add a job") + '</b>' +
+    '<label for="fDate">Date</label><input id="fDate" type="date" value="' + esc(f.date) + '">' +
+    '<label for="fClient">Client</label><input id="fClient" type="text" maxlength="80" value="' + esc(f.client) + '" placeholder="e.g. Smith, John">' +
+    '<label for="fAddr">Service address</label><input id="fAddr" type="text" maxlength="160" value="' + esc(f.address) + '" placeholder="120 Oak St, Titusville FL">' +
+    '<label for="fSvc">Service</label><input id="fSvc" type="text" maxlength="80" value="' + esc(f.service) + '" placeholder="e.g. Mowing Service">' +
+    '<div class="two"><div><label for="fStart">Start time (optional)</label><input id="fStart" type="time" value="' + esc(f.start) + '"></div><div><label for="fEnd">End time (optional)</label><input id="fEnd" type="time" value="' + esc(f.end) + '"></div></div>' +
+    '<label for="fPhone">Phone (optional)</label><input id="fPhone" type="tel" maxlength="30" value="' + esc(f.phone) + '">' +
+    '<label for="fNote">Note (optional)</label><textarea id="fNote" rows="2" maxlength="300">' + esc(f.note) + "</textarea>" +
+    '<div class="row"><button class="btn ghost" id="fCancel">Close</button><button class="btn" id="fSave">' + (f.id ? "Save changes" : "Add job") + "</button></div></div>";
+}
+const readForm = () => ({ date: $("fDate").value, client: $("fClient").value.trim(), address: $("fAddr").value.trim(), service: $("fSvc").value.trim(), start: $("fStart").value, end: $("fEnd").value, phone: $("fPhone").value.trim(), note: $("fNote").value.trim() });
+
+function render() {
+  const notes = [];
+  if (offline) notes.push('<div class="note off">No connection: showing the copy saved on this phone' + (sheet && sheet.syncedAt ? " (updated " + esc(timeET(sheet.syncedAt)) + ")" : "") + ".</div>");
+  if (sheet && sheet.syncedAt && Date.now() - new Date(sheet.syncedAt).getTime() > 36 * 3600 * 1000) notes.push('<div class="note warn">The job list from Service Autopilot hasn\'t updated since ' + esc(fmtDay(sheet.syncedAt.slice(0, 10), { month: "short", day: "numeric" })) + ". Check that SA is still emailing the reports.</div>");
+  $("notes").innerHTML = notes.join("");
+  $("sub").textContent = sheet && sheet.syncedAt ? "Service Autopilot jobs · updated " + fmtDay(sheet.syncedAt.slice(0, 10), { month: "short", day: "numeric" }) + " " + timeET(sheet.syncedAt) : (sheet ? "" : "Waiting for the first sync");
+  document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
+
+  // keep what someone is typing if new data arrives while the form is open
+  if (form && $("fClient")) Object.assign(form, readForm());
+  $("addArea").innerHTML = isOffice ? (form ? formHtml() : '<button class="addbtn" id="fAdd">＋ Add a job</button>') : "";
+
+  const jobs = allJobs(), t = todayET();
+  let html = "";
+  if (view === "month") {
+    const first = cur.slice(0, 8) + "01", dow = utc(first).getUTCDay(), start = addDays(first, -dow);
+    html += '<div class="title">' + esc(fmtDay(first, { month: "long", year: "numeric" })) + "</div>";
+    html += '<div class="dow">' + ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => "<span>" + d + "</span>").join("") + "</div><div class=\"mg\">";
+    for (let i = 0; i < 42; i++) {
+      const d = addDays(start, i);
+      if (i >= 35 && d.slice(0, 7) !== first.slice(0, 7)) break;
+      const list = jobs.filter(j => j.date === d), live = list.filter(j => !gone(j)).length, od = list.some(j => j.flag === "Overdue"), mv = list.filter(j => j.flag === "Moved" || j.flag === "Dropped").length;
+      html += '<button class="cell' + (d.slice(0, 7) !== first.slice(0, 7) ? " out" : "") + (d === t ? " today" : "") + (d === cur ? " sel" : "") + '" data-day="' + d + '"><span class="n">' + +d.slice(8) + '</span><span class="ct' + (live ? "" : " zero") + '">' + live + "</span>" + (od ? '<span class="dot"></span>' : "") + "</button>";
+    }
+    html += "</div>" + dayList(jobs, cur, true);
+  } else if (view === "week") {
+    const s = addDays(cur, -utc(cur).getUTCDay());
+    html += '<div class="title">' + esc(fmtDay(s, { month: "short", day: "numeric" })) + " – " + esc(fmtDay(addDays(s, 6), { month: "short", day: "numeric", year: "numeric" })) + "</div>";
+    for (let i = 0; i < 7; i++) html += dayList(jobs, addDays(s, i), true);
+  } else {
+    html += '<div class="title">' + esc(fmtDay(cur)) + (cur === t ? " · Today" : "") + "</div>" + dayList(jobs, cur, false);
+  }
+  if (!sheet && !manual.length && view !== "month") html = '<div class="empty"><b>No jobs yet</b>The Service Autopilot job list hasn\'t loaded. Check back in a few minutes.</div>';
+  $("main").innerHTML = html;
+  const live = jobs.filter(j => !gone(j));
+  const od = live.filter(j => j.flag === "Overdue").length;
+  $("sum").textContent = live.length ? live.length + " jobs on the calendar" + (od ? " · " + od + " overdue" : "") : "";
+}
+
+/* ----- controls ----- */
+function step(dir) {
+  if (view === "month") { const d = utc(cur.slice(0, 8) + "01"); d.setUTCMonth(d.getUTCMonth() + dir); cur = iso(d); }
+  else cur = addDays(cur, dir * (view === "week" ? 7 : 1));
+  render();
+}
+$("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
+$("today").onclick = () => { cur = todayET(); render(); };
+$("seg").onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v) { view = v; render(); } };
+
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.day) { cur = t.dataset.day; render(); }
+  else if (t.id === "fAdd") { $("addArea").innerHTML = ""; form = { date: cur, client: "", address: "", service: "", start: "", end: "", phone: "", note: "" }; render(); $("fClient").focus(); }
+  else if (t.id === "fCancel") { form = null; render(); }
+  else if (t.id === "fSave") {
+    const f = readForm();
+    if (!f.date) return $("fDate").focus();
+    if (!f.client) return $("fClient").focus();
+    t.disabled = true;
+    try {
+      if (form.id) await updateDoc(doc(db, "calendarJobs", form.id), { ...f, updatedBy: myName, updatedAt: serverTimestamp() });
+      else await addDoc(collection(db, "calendarJobs"), { ...f, cancelled: false, createdBy: me.uid, createdByName: myName, createdAt: serverTimestamp() });
+      cur = f.date; form = null;
+    } catch (err) { t.disabled = false; return alert("Couldn't save the job. Check your signal and try again."); }
+    render();
+  } else if (t.dataset.edit) {
+    const j = manual.find(x => x.id === t.dataset.edit); if (!j) return;
+    $("addArea").innerHTML = "";
+    form = { id: j.id, date: j.date, client: j.client, address: j.address || "", service: j.service || "", start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "" };
+    render(); window.scrollTo({ top: 0, behavior: "smooth" });
+  } else if (t.dataset.cancel) {
+    const j = manual.find(x => x.id === t.dataset.cancel); if (!j) return;
+    if (!j.cancelled && !confirm("Cancel this job? It stays on the calendar marked as cancelled.")) return;
+    try { await updateDoc(doc(db, "calendarJobs", j.id), { cancelled: !j.cancelled, updatedBy: myName, updatedAt: serverTimestamp() }); } catch { alert("Couldn't update the job. Check your signal."); }
+  }
+});
+
+/* ----- live data ----- */
+render();
+try {
+  const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app); db = getFirestore(app);
+  onAuthStateChanged(auth, async u => {
+    if (!u) return;
+    me = u; myName = u.displayName || (u.email || "Staff").split("@")[0];
+    try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists()) { isOffice = ["admin", "office", "lead"].includes(s.data().role); if (s.data().name) myName = s.data().name; } } catch {}
+    onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; offline = false; keep(); render(); }, () => { offline = !!sheet; render(); });
+    if (isOffice) onSnapshot(doc(db, "config", "calendarMoney"), s => { moneyDoc = s.exists() ? s.data() : null; render(); }, () => {});
+    onSnapshot(collection(db, "calendarJobs"), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); keep(); render(); }, () => {});
+  });
+} catch (e) { console.warn(e); }
+window.addEventListener("online", () => render());
+setInterval(() => { if (!form) render(); }, 5 * 60 * 1000);
+</script>
+</body>
+</html>
