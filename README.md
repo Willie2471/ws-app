@@ -101,3 +101,9 @@ Maintenance-overdue and time-tracking badges still call their existing Apps Scri
 - **Completion:** passing the quiz in the Knowledge Base (the quiz script in Trails posts a message to the app) checks it off. Trainings with no quiz show an "I finished" button instead.
 - **Setup:** publish `firestore.rules` (collections `training`, `trainingDone`) and paste the updated quiz script into Trails custom code.
 - **New guides:** make the guide in Trails as usual. Open it once in the Knowledge Base inside this app (as admin) and it appears in the Training page's guide list with its link filled in. Editing the video or steps in Trails updates what staff see right away, because the app opens the live guide. Guides with a quiz need a block in the Trails quiz script.
+
+## Work Calendar
+Menu > **Work Calendar**: month, week and day views of every job. Jobs come from Service Autopilot's emailed reports (Daily Dispatch and Pending Dispatch). Overdue, moved and not-dispatched jobs are flagged.
+**Roles:** `admin`, `office` and `lead` see prices and can **Add a job** (and edit or cancel jobs added in the app, which are marked "Added in app"). Plain `staff` can view only.
+**How it works:** the "WS Dispatch Calendar Sync" Apps Script reads both Gmail labels every 15 minutes into the "WS Master Job List" Google Sheet (tabs Jobs and Changes). `WS-Calendar.gs` (a third file in the push-relay project) publishes that sheet to Firestore `config/calendar` (jobs) and `config/calendarMoney` (prices, office roles only). Jobs added in the app live in the `calendarJobs` collection.
+After merging, publish the updated `firestore.rules` (collection `calendarJobs`, document `calendarMoney`).
