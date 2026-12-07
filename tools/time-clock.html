@@ -21,22 +21,28 @@ h1{margin:0;font-size:1.35rem;color:var(--gd)}
    only the middle (logo and keypad) is shown, scaled to fit. Its black top bar is pushed out of view. Nothing scrolls. */
 #view{position:relative;flex:1;min-height:0;max-height:556px;overflow:hidden;overflow:clip;background:#fff;border:1px solid var(--line);border-radius:14px}
 #view iframe{position:absolute;width:800px;border:0;transform-origin:0 0}
+/* SA moves its logo up after the PIN, which would cut it off. This strip covers SA's logo area with our own,
+   so every screen looks the same. It ends above the PIN box (y 187) and the employee's name (about y 176). */
+#brand{position:absolute;left:0;right:0;top:0;background:#fff;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.2;white-space:nowrap}
+#brand img{width:5em;height:5em}
+#brand b{font:600 1em Georgia,"Times New Roman",serif;color:#1f3d2b}
+#brand span{font-size:.72em;color:var(--g)}
 #none{padding:44px 16px;text-align:center;color:var(--mut)}
 button{margin-top:10px;flex:none;background:#fff;color:var(--gd);border:1px solid var(--line);border-radius:10px;padding:12px;font:600 .95rem inherit;font-family:inherit;cursor:pointer}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="hd"><h1>Time Clock</h1><div class="sub">Enter your Service Autopilot PIN</div></div>
-  <div id="view"><div id="none" hidden></div></div>
+  <div class="hd"><h1>Time Clock</h1><div class="sub">Use your Service Autopilot PIN</div></div>
+  <div id="view"><div id="brand" hidden><img src="../icons/icon-192.png" alt=""><b>WS Lawn Care Services, LLC</b><span>You Grow It, We Mow It!®</span></div><div id="none" hidden></div></div>
   <button id="ext" type="button" hidden>Open in its own window</button>
 </div>
 <script>
 (function () {
   // Measured on the SA page at 800px wide: black bar ends at 48px, keypad spans x 220-580 and ends near y 580.
-  var W = 800, SHOW_W = 440, TOP = 52, SHOW_H = 548, MIN_H = 700;
+  var W = 800, SHOW_W = 440, TOP = 52, SHOW_H = 548, MIN_H = 700, BRAND_END = 170;
   var view = document.getElementById('view');
-  var none = document.getElementById('none'), ext = document.getElementById('ext');
+  var brand = document.getElementById('brand'), none = document.getElementById('none'), ext = document.getElementById('ext');
   var frame = null, url = '', tries = 0;
 
   function fit() {
@@ -48,6 +54,8 @@ button{margin-top:10px;flex:none;background:#fff;color:var(--gd);border:1px soli
     frame.style.transform = 'scale(' + s + ')';
     frame.style.left = (vw - W * s) / 2 + 'px';
     frame.style.top = (-TOP * s) + 'px';
+    brand.style.height = (BRAND_END - TOP) * s + 'px';
+    brand.style.fontSize = 15 * s + 'px';
   }
   // The app shell (same address) holds the link; it comes from Firestore, so it may take a moment.
   function load() {
@@ -60,12 +68,13 @@ button{margin-top:10px;flex:none;background:#fff;color:var(--gd);border:1px soli
     frame.title = 'Service Autopilot time clock';
     frame.setAttribute('scrolling', 'no');
     frame.src = url;
-    view.appendChild(frame);
+    view.insertBefore(frame, brand);
+    brand.hidden = false;
     ext.hidden = false;
     fit();
   }
   // Called before leaving, so the clock's own page history doesn't swallow the Back step.
-  window.wsClockClose = function () { if (frame) { frame.remove(); frame = null; } };
+  window.wsClockClose = function () { if (frame) { frame.remove(); frame = null; brand.hidden = true; } };
   ext.addEventListener('click', function () { window.open(url, '_blank', 'noopener'); });
   window.addEventListener('resize', fit);
   if (window.ResizeObserver) new ResizeObserver(fit).observe(view);
