@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.9.4";
+const VERSION = "1.9.5";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -78,7 +78,7 @@ onAuthStateChanged(auth, async user => {
       const first = !me;
       me = { uid: user.uid, ...(snap.data() || { role: "staff", name: user.displayName || "" }) }; render();
       // an alert or link may have opened a screen before we knew who this was
-      if (first && tipStops($("app").dataset.page)) { goHome(); showTipGate(); }
+      if (first && tipStops($("app").dataset.page)) { if (location.hash === "#tool/time-clock") clockWaiting = Date.now(); goHome(); showTipGate(); }
     },
     err => { toast("Can't load your profile: " + nice(err)); });
   watchTraining(user.uid);
@@ -101,7 +101,7 @@ const pages = { home: "pHome", tool: "pTool", profile: "pProfile" };   // "train
 let depth = 0;                                   // how many screens deep we are from Home
 function go(route) {
   let [name, arg] = route.split("/");
-  if (tipStops(name)) { name = "home"; arg = ""; showTipGate(); }
+  if (tipStops(name)) { if (name === "tool" && arg === "time-clock") clockWaiting = Date.now(); name = "home"; arg = ""; showTipGate(); }
   const lock = lockedTraining();                 // someone has a "must finish first" training: nothing else opens until it is passed
   if (lock && !(name === "training" && arg === lock.id) && name !== "profile" && !(name === "tool" && arg === "time-clock")) { name = "training"; arg = lock.id; }
   if (name === "training" && !openTraining(arg)) name = "home";
@@ -135,7 +135,7 @@ function startRoute() {                          // first screen after sign-in; 
   const first = location.hash.slice(1) || (new URLSearchParams(location.search).get("channel") ? "tool/staff-hub" : "home");
   history.replaceState({ n: 0 }, "", "#home"); depth = 0;
   if (first === "home") go("home");
-  else if (tipStops(first.split("/")[0])) { go("home"); showTipGate(); }
+  else if (tipStops(first.split("/")[0])) { if (first === "tool/time-clock") clockWaiting = Date.now(); go("home"); showTipGate(); }
   else nav(first);                                    // alert taps open ./?channel=field
 }
 
@@ -216,8 +216,14 @@ $("tiGo").addEventListener("click", () => {
 
 /* ---------- daily safety tip: everyone, admin included, must acknowledge it (Monday to Saturday) before opening anything else ---------- */
 let tipAcks = {}, tipUnsub = () => {};
-// Opened from a clock reminder: once today's tip is acknowledged, carry on to the Time Clock instead of stopping on Home.
-let clockTap = new URLSearchParams(location.search).has("clock") ? Date.now() : 0;
+// A request for the Time Clock (reminder tap or link) that the tip holds up carries on once the tip is cleared.
+// "Cleared" also covers an acknowledgement made on another device, which arrives a moment after the app opens.
+let clockWaiting = 0;
+function resumeClock() {
+  if (!clockWaiting || pendingTip()) return;
+  const fresh = Date.now() - clockWaiting < 10 * 60000; clockWaiting = 0;
+  if (fresh) setTimeout(() => nav("tool/time-clock"), 600);      // let the step back to Home finish first
+}
 const localAcks = () => { try { return JSON.parse(localStorage.getItem("ws_acks") || "{}"); } catch { return {}; } };
 function pendingTip() {
   if (!me) return null;
@@ -243,7 +249,7 @@ window.wsTipGate = () => {                  // Home calls this on every tap outs
 function watchTipAcks(uid) {
   tipUnsub = onSnapshot(query(collection(db, "acks"), where("uid", "==", uid)), snap => {
     tipAcks = {}; snap.forEach(d => { tipAcks[d.data().key] = 1; });
-    if (!pendingTip()) $("tipGate").hidden = true;
+    if (!pendingTip()) { $("tipGate").hidden = true; resumeClock(); }
   }, () => {});
 }
 $("tgOk").addEventListener("click", () => {
@@ -251,7 +257,7 @@ $("tgOk").addEventListener("click", () => {
   tipAcks[key] = 1;
   try { localStorage.setItem("ws_acks", JSON.stringify({ ...localAcks(), [key]: Date.now() })); } catch {}
   $("tipGate").hidden = true;
-  if (clockTap && Date.now() - clockTap < 10 * 60000) { clockTap = 0; history.replaceState(history.state, "", location.pathname + location.hash); nav("tool/time-clock"); }
+  resumeClock();
   setDoc(doc(db, "acks", me.uid + "_" + key), { uid: me.uid, name: me.name || "Staff", key, kind: "tip", at: serverTimestamp() }).catch(() => {});
 });
 // The app can stay open overnight: when it comes back on a new day, ask over whatever screen is up (nothing on it is lost).

@@ -48,7 +48,8 @@ self.addEventListener('notificationclick', e => {
   const url = (e.notification.data && e.notification.data.url) || './';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const target = new URL(url, self.registration.scope).href;
-    for (const c of list) {
+    // Only the app itself: the Home and tool frames also show up here, and sending one of them to the link leaves the screen unchanged.
+    for (const c of list.filter(w => w.frameType !== 'nested')) {
       if (c.url.indexOf(self.registration.scope) === 0 && 'navigate' in c && target.indexOf(self.registration.scope) === 0) {
         return c.navigate(target).then(w => (w || c).focus()).catch(() => c.focus());
       }
