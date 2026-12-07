@@ -34,7 +34,7 @@ self.addEventListener('push', e => {
     return self.registration.showNotification(d.title || 'WS Staff Hub', {
       body: d.body || '',
       icon: 'icons/icon-192.png',
-      badge: 'icons/icon-192.png',
+      badge: 'icons/badge-96.png',   // small icon: the phone uses only its shape, so it needs a see-through background
       tag: d.tag || 'hub',
       renotify: true,
       vibrate: [200, 100, 200],
