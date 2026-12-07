@@ -1,6 +1,6 @@
 /**
  * WS-TimeClock.gs  -  add as a FOURTH file in the "WS Push Relay" Apps Script project (name it WS-TimeClock).
- * Sends the clock-in and clock-out push reminders. Tapping a reminder opens the Service Autopilot wall clock.
+ * Sends the clock-in and clock-out push reminders. Tapping a reminder opens the Time Clock page in the staff app.
  *
  * Everything is set in the app: Profile > Time clock (admin). Settings live in Firestore config/timeclock:
  *   url (wall clock link), remind (on/off), inTime, outTime ("HH:mm", Eastern), uids (who gets reminded).
@@ -11,6 +11,7 @@
  * Uses the relay's own FS, api_, doc_, users_ and send_ helpers. No new permissions.
  */
 var CLK_TZ = 'America/New_York';
+var CLK_PAGE = './?clock=1#tool/time-clock';   // a tapped reminder opens the app's Time Clock page
 var CLK_WINDOW_MIN = 30;   // if a run is missed, still send up to this many minutes late, never later
 
 function setupTimeClock() {
@@ -25,7 +26,7 @@ function testClockReminder() {
   if (!c || !clkUrlOk_(c.url)) { Logger.log('Save the wall clock link in the app first (Profile > Time clock).'); return; }
   var users = users_(), n = 0;
   Object.keys(users).forEach(function (id) {
-    if (users[id].role === 'admin') n += send_(users[id], { title: '⏰ Time to clock in (test)', body: 'Tap to open the time clock', tag: 'clock-test', url: c.url }, id);
+    if (users[id].role === 'admin') n += send_(users[id], { title: '⏰ Time to clock in (test)', body: 'Tap to open the time clock', tag: 'clock-test', url: CLK_PAGE }, id);
   });
   Logger.log('Sent to ' + n + ' device(s).');
 }
@@ -45,7 +46,7 @@ function clockTick() {
     props.setProperty('CLOCK_' + s[0], day);   // mark first, so a failure can't repeat the alert every 5 minutes
     var users = users_();
     (c.uids || []).forEach(function (id) {
-      if (users[id]) send_(users[id], { title: s[2], body: 'Tap to open the time clock', tag: 'clock-' + s[0].toLowerCase(), url: c.url }, id);
+      if (users[id]) send_(users[id], { title: s[2], body: 'Tap to open the time clock', tag: 'clock-' + s[0].toLowerCase(), url: CLK_PAGE }, id);
     });
   });
 }

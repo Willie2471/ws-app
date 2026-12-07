@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.9.0";
+const VERSION = "1.9.1";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -216,6 +216,8 @@ $("tiGo").addEventListener("click", () => {
 
 /* ---------- daily safety tip: everyone, admin included, must acknowledge it (Monday to Saturday) before opening anything else ---------- */
 let tipAcks = {}, tipUnsub = () => {};
+// Opened from a clock reminder: once today's tip is acknowledged, carry on to the Time Clock instead of stopping on Home.
+let clockTap = new URLSearchParams(location.search).has("clock") ? Date.now() : 0;
 const localAcks = () => { try { return JSON.parse(localStorage.getItem("ws_acks") || "{}"); } catch { return {}; } };
 function pendingTip() {
   if (!me) return null;
@@ -249,6 +251,7 @@ $("tgOk").addEventListener("click", () => {
   tipAcks[key] = 1;
   try { localStorage.setItem("ws_acks", JSON.stringify({ ...localAcks(), [key]: Date.now() })); } catch {}
   $("tipGate").hidden = true;
+  if (clockTap && Date.now() - clockTap < 10 * 60000) { clockTap = 0; history.replaceState(history.state, "", location.pathname + location.hash); nav("tool/time-clock"); }
   setDoc(doc(db, "acks", me.uid + "_" + key), { uid: me.uid, name: me.name || "Staff", key, kind: "tip", at: serverTimestamp() }).catch(() => {});
 });
 // The app can stay open overnight: when it comes back on a new day, ask over whatever screen is up (nothing on it is lost).

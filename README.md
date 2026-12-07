@@ -106,7 +106,7 @@ Maintenance-overdue and time-tracking badges still call their existing Apps Scri
 Menu > **Time Clock** opens it as a full page (`tools/time-clock.html`); tapping the big time on Home opens the same page in a pop-up. The Service Autopilot wall clock is framed inside it (drawn 800px wide and scaled, because it wraps badly at phone width); "Open in its own window" is the fallback. Staff punch with their SA PIN.
 **Set up (admin):** Profile > Time clock: paste the wall clock link, set the two reminder times, tick who gets reminded, save.
 The link is stored in Firestore `config/timeclock`, not in this repo.
-**Reminders:** `WS-TimeClock.gs` (a fourth file in the push-relay project; run `setupTimeClock` once) checks every 5 minutes and, only on days with jobs on the Work Calendar, sends a push at each time. Tapping it opens the clock. The app cannot see SA punches, so it reminds even if they already punched.
+**Reminders:** `WS-TimeClock.gs` (a fourth file in the push-relay project; run `setupTimeClock` once) checks every 5 minutes and, only on days with jobs on the Work Calendar, sends a push at each time. Tapping it opens the app's Time Clock page. The app cannot see SA punches, so it reminds even if they already punched.
 **To drop reminders later:** switch off Punch reminders in Profile > Time clock.
 
 ## Work Calendar
