@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.9.6";
+const VERSION = "1.9.7";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -85,7 +85,7 @@ onAuthStateChanged(auth, async user => {
   watchTipAcks(user.uid);
   watchClock();
   $("login").hidden = true; $("app").hidden = false;
-  registerSW().then(syncPushUI);
+  registerSW().then(() => restorePush(user.uid));
   startRoute();
 });
 
@@ -470,13 +470,34 @@ async function syncPushUI() {
   t.checked = Notification.permission === "granted" && !!mine && (me.tokens || []).includes(mine);
   if (Notification.permission === "denied") { t.disabled = true; $("pushHint").textContent = "Notifications are blocked. Allow them in Android Settings → Apps → WS Staff → Notifications."; }
 }
-async function enablePush() {
-  if ((await Notification.requestPermission()) !== "granted") throw new Error("Notification permission was not granted.");
+// Push is a one-time setup: the choice is remembered on this device for each person. Signing out still stops
+// alerts to the device (so nobody gets them while signed out); signing back in switches them on again.
+const wantKey = uid => "wsPushOn_" + uid;
+const wants = uid => { try { return localStorage.getItem(wantKey(uid)) === "1"; } catch { return false; } };
+const remember = (uid, on) => { try { on ? localStorage.setItem(wantKey(uid), "1") : localStorage.removeItem(wantKey(uid)); } catch {} };
+async function saveToken(uid) {
   const reg = swReg || await registerSW();
   const token = await getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
   if (!token) throw new Error("Couldn't get a push token.");
-  await updateDoc(doc(db, "users", me.uid), { tokens: arrayUnion(token) });
   localStorage.setItem("wsTok", token);
+  await updateDoc(doc(db, "users", uid), { tokens: arrayUnion(token) });
+}
+async function restorePush(uid) {
+  say("pushMsg", "");
+  try {
+    if ((await pushOK()) && Notification.permission === "granted") {
+      // phones that had push on before this was remembered still hold their token
+      const tok = localStorage.getItem("wsTok");
+      if (!wants(uid) && tok && ((await getDoc(doc(db, "users", uid))).data()?.tokens || []).includes(tok)) remember(uid, true);
+      if (wants(uid) && auth.currentUser?.uid === uid) await saveToken(uid);
+    }
+  } catch (e) { console.warn("push restore failed", e); }
+  syncPushUI();
+}
+async function enablePush() {
+  if ((await Notification.requestPermission()) !== "granted") throw new Error("Notification permission was not granted.");
+  await saveToken(me.uid);
+  remember(me.uid, true);
 }
 async function disablePush() {
   const tok = localStorage.getItem("wsTok");
@@ -485,7 +506,7 @@ async function disablePush() {
 }
 $("pushToggle").addEventListener("change", async e => {
   say("pushMsg", "");
-  try { if (e.target.checked) { await enablePush(); say("pushMsg", "Push is on for this phone.", "ok"); } else { await disablePush(); say("pushMsg", "Push is off for this phone.", "ok"); } }
+  try { if (e.target.checked) { await enablePush(); say("pushMsg", "Push is on for this phone.", "ok"); } else { remember(me.uid, false); await disablePush(); say("pushMsg", "Push is off for this phone.", "ok"); } }
   catch (err) { e.target.checked = !e.target.checked; say("pushMsg", nice(err), "err"); }
 });
 pushOK().then(ok => { if (ok) onMessage(getMessaging(app), p => { const d = p.data || p.notification || {}; toast((d.title || "WS") + (d.body ? ": " + d.body : "")); }); });
