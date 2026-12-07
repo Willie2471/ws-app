@@ -642,7 +642,7 @@
   function fit() {
     if (!frame) return;
     var head = back.querySelector('.qa-head');
-    frame.style.height = Math.max(300, Math.min(720, back.clientHeight - 100 - head.offsetHeight)) + 'px';
+    frame.style.height = Math.max(300, Math.min(580, back.clientHeight - 100 - head.offsetHeight)) + 'px';
   }
   window.addEventListener('resize', fit);
   // Loaded fresh each time and removed on close, so the next person starts at an empty PIN pad.
