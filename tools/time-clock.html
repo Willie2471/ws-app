@@ -28,21 +28,19 @@ h1{margin:0;font-size:1.35rem;color:var(--gd)}
 #brand b{font:600 1em Georgia,"Times New Roman",serif;color:#1f3d2b}
 #brand span{font-size:.72em;color:var(--g)}
 #none{padding:44px 16px;text-align:center;color:var(--mut)}
-button{margin-top:10px;flex:none;background:#fff;color:var(--gd);border:1px solid var(--line);border-radius:10px;padding:12px;font:600 .95rem inherit;font-family:inherit;cursor:pointer}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="hd"><h1>Time Clock</h1><div class="sub">Use your Service Autopilot PIN</div></div>
+  <div class="hd"><h1>Time Clock</h1><div class="sub">Use your employee PIN</div></div>
   <div id="view"><div id="brand" hidden><img src="../icons/icon-192.png" alt=""><b>WS Lawn Care Services, LLC</b><span>You Grow It, We Mow It!®</span></div><div id="none" hidden></div></div>
-  <button id="ext" type="button" hidden>Open in its own window</button>
 </div>
 <script>
 (function () {
   // Measured on the SA page at 800px wide: black bar ends at 48px, keypad spans x 220-580 and ends near y 580.
   var W = 800, SHOW_W = 440, TOP = 52, SHOW_H = 548, MIN_H = 700, BRAND_END = 170;
   var view = document.getElementById('view');
-  var brand = document.getElementById('brand'), none = document.getElementById('none'), ext = document.getElementById('ext');
+  var brand = document.getElementById('brand'), none = document.getElementById('none');
   var frame = null, url = '', tries = 0;
 
   function fit() {
@@ -70,12 +68,10 @@ button{margin-top:10px;flex:none;background:#fff;color:var(--gd);border:1px soli
     frame.src = url;
     view.insertBefore(frame, brand);
     brand.hidden = false;
-    ext.hidden = false;
     fit();
   }
   // Called before leaving, so the clock's own page history doesn't swallow the Back step.
   window.wsClockClose = function () { if (frame) { frame.remove(); frame = null; brand.hidden = true; } };
-  ext.addEventListener('click', function () { window.open(url, '_blank', 'noopener'); });
   window.addEventListener('resize', fit);
   if (window.ResizeObserver) new ResizeObserver(fit).observe(view);
   load();
