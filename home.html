@@ -249,7 +249,7 @@
   ['hm', 'ap'].forEach(function (id) {
     var n = document.getElementById(id);
     n.style.cursor = 'pointer';
-    n.addEventListener('click', function () { try { window.parent.wsClock(); } catch (e) {} });
+    n.addEventListener('click', function () { if (window.wsClockSheet) window.wsClockSheet(); });
   });
   var hm = document.getElementById('hm');
   hm.setAttribute('role', 'button'); hm.setAttribute('tabindex', '0'); hm.setAttribute('title', 'Open Time Clock');
@@ -627,6 +627,50 @@
 })();
 </script>
 <!-- ===== end Estimate Tools + Work Calendar inline sheets ===== -->
+
+<!-- ===== Time Clock inline sheet (tap the big time) ===== -->
+<div class="qa-back" id="tcBack" role="dialog" aria-modal="true" aria-labelledby="tcTitle">
+  <div class="qa-sheet">
+    <div class="qa-head"><h2 id="tcTitle">Time Clock</h2><button class="qa-close" id="tcClose" type="button">Close</button></div>
+    <div id="tcHold" style="flex:none"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var back = document.getElementById('tcBack'), hold = document.getElementById('tcHold');
+  var frame = null, pushed = false;
+  function fit() {
+    if (!frame) return;
+    var head = back.querySelector('.qa-head');
+    frame.style.height = Math.max(300, Math.min(720, back.clientHeight - 100 - head.offsetHeight)) + 'px';
+  }
+  window.addEventListener('resize', fit);
+  // Loaded fresh each time and removed on close, so the next person starts at an empty PIN pad.
+  function hide() { back.classList.remove('show'); hold.textContent = ''; frame = null; }
+  function close() {
+    if (!back.classList.contains('show')) return;
+    hide();
+    if (pushed) { pushed = false; try { history.back(); } catch (e) {} }
+  }
+  window.wsClockSheet = function () {
+    var url = '';
+    try { url = window.parent.wsClockUrl(); } catch (e) {}
+    if (!url) { try { window.parent.wsClockMissing(); } catch (e) {} return; }
+    if (back.classList.contains('show')) return;
+    frame = document.createElement('iframe');
+    frame.title = 'Time Clock';
+    frame.src = 'tools/time-clock.html?sheet=1';
+    hold.appendChild(frame);
+    back.classList.add('show'); fit();
+    try { history.pushState({ tc: 1 }, ''); pushed = true; } catch (e) { pushed = false; }
+  };
+  document.getElementById('tcClose').addEventListener('click', close);
+  back.addEventListener('click', function (e) { if (e.target === back) close(); });
+  window.addEventListener('popstate', function () { pushed = false; hide(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+</script>
+<!-- ===== end Time Clock inline sheet ===== -->
 
 <!-- ===== Field chat inline sheet ===== -->
 <style>

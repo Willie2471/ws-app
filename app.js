@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.8.0";
+const VERSION = "1.9.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -103,7 +103,7 @@ function go(route) {
   let [name, arg] = route.split("/");
   if (tipStops(name)) { name = "home"; arg = ""; showTipGate(); }
   const lock = lockedTraining();                 // someone has a "must finish first" training: nothing else opens until it is passed
-  if (lock && !(name === "training" && arg === lock.id) && name !== "profile") { name = "training"; arg = lock.id; }
+  if (lock && !(name === "training" && arg === lock.id) && name !== "profile" && !(name === "tool" && arg === "time-clock")) { name = "training"; arg = lock.id; }
   if (name === "training" && !openTraining(arg)) name = "home";
   if (!pages[name] && name !== "training") name = "home";
   if (name === "tool" && !openTool(arg)) name = "home";
@@ -120,11 +120,16 @@ function go(route) {
   history.replaceState({ n: depth }, "", "#" + r);
 }
 function nav(route) { if (tipStops(route.split("/")[0])) return showTipGate(); history.pushState({ n: depth + 1 }, "", "#" + route); go(route); }
-function goHome() { if (depth > 0) history.go(-depth); else go("home"); }
+function goHome() {
+  const onClock = location.hash === "#tool/time-clock";
+  dropClockFrame(); if (depth > 0) history.go(-depth); else go("home");
+  // The framed SA clock can leave history steps behind that absorb the jump: make sure we really land on Home.
+  if (onClock) setTimeout(() => { if ($("app").dataset.page !== "home") go("home"); }, 350);
+}
 // Avatar: on Home it opens Profile; on every other screen it goes back to Home (as the old SuiteDash avatar did).
 $("avatarBtn").addEventListener("click", () => { if ($("app").dataset.page === "home") nav("profile"); else goHome(); });
 // Switching between screens from the side menu replaces the current one, so Back / the avatar always return Home in one step.
-function navTo(route) { if (tipStops(route.split("/")[0])) return showTipGate(); if ($("app").dataset.page === "home") return nav(route); history.replaceState({ n: depth }, "", "#" + route); go(route); }
+function navTo(route) { if (tipStops(route.split("/")[0])) return showTipGate(); if ($("app").dataset.page === "home") return nav(route); dropClockFrame(); history.replaceState({ n: depth }, "", "#" + route); go(route); }
 window.addEventListener("hashchange", () => { if (auth.currentUser) go(location.hash.slice(1) || "home"); });
 function startRoute() {                          // first screen after sign-in; deep links still have Home underneath
   const first = location.hash.slice(1) || (new URLSearchParams(location.search).get("channel") ? "tool/staff-hub" : "home");
@@ -284,7 +289,7 @@ const ICONS = {
   brainstorm: "M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.6 1 1.3 1 2.3h6c0-1 .4-1.7 1-2.3A7 7 0 0 0 12 2z",
   calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01",
   lineup: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h8M8 18h5",
-  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
+  "time-clock": "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
   profile: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
 };
 const CHEV_L = "M11 17l-5-5 5-5M18 17l-5-5 5-5", CHEV_R = "M13 17l5-5-5-5M6 17l5-5-5-5";
@@ -294,7 +299,6 @@ let navTimer = 0;
 function buildNav() {
   if (!me) return;
   const items = visibleTools().map(t => ({ route: "tool/" + t.id, label: t.name, icon: ICONS[t.id] || ICONS.help }));
-  items.unshift({ route: "clock", label: "Time Clock", icon: ICONS.clock });   // not a screen: opens the Service Autopilot wall clock
   items.push({ route: "profile", label: "Profile", icon: ICONS.profile });
   $("navList").innerHTML = items.map(i => `<button class="nitem" type="button" data-route="${i.route}" title="${i.label}">${svg(i.icon)}<span class="nlbl">${i.label}</span></button>`).join("");
   const first = (me.name || "").trim().split(" ")[0] || "Staff";
@@ -341,7 +345,7 @@ $("menuTab").addEventListener("click", openNav);
 $("navBack").addEventListener("click", closeNav);
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeNav(); });
 $("navHome").addEventListener("click", () => { if (!navPinned()) setNav("mini"); goHome(); });
-$("navList").addEventListener("click", e => { const b = e.target.closest(".nitem"); if (!b) return; closeNav(); if (b.dataset.route === "clock") openClock(); else navTo(b.dataset.route); });
+$("navList").addEventListener("click", e => { const b = e.target.closest(".nitem"); if (b) { closeNav(); navTo(b.dataset.route); } });
 phoneMQ.addEventListener("change", () => { closeNav(); if (!navPinned()) setNav("mini"); else setToggleIcon(); });
 
 /* ---------- time clock (Service Autopilot wall clock) ----------
@@ -353,13 +357,10 @@ function watchClock() {
   clockUnsub();
   clockUnsub = onSnapshot(doc(db, "config", "timeclock"), s => { clockCfg = s.data() || {}; clockUI(); }, () => {});
 }
-function openClock() {
-  if (tipStops("clock")) return showTipGate();
-  const u = String(clockCfg.url || "");
-  if (!u.startsWith(CLOCK_PREFIX)) return toast(isAdmin() ? "Add the time clock link in Profile first." : "The time clock isn't set up yet.");
-  window.open(u, "_blank", "noopener");
-}
-window.wsClock = openClock;                  // Home calls this when the big clock is tapped
+window.wsClockUrl = () => { const u = String(clockCfg.url || ""); return u.startsWith(CLOCK_PREFIX) ? u : ""; };   // read by the Time Clock page and Home
+window.wsClockMissing = () => toast(isAdmin() ? "Add the time clock link in Profile first." : "The time clock isn't set up yet.");
+// The SA page adds its own history steps; remove it before moving through history.
+function dropClockFrame() { try { $("toolFrame").contentWindow.wsClockClose?.(); } catch {} }
 async function clockUI() {
   $("clockCard").hidden = !isAdmin();
   if (!isAdmin() || clockFilled || clockCfg.url === undefined && $("clockWho").childElementCount) return;

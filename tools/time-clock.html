@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Time Clock</title>
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<script>try{var q=new URLSearchParams(location.search);if(q.has('noavatar'))document.documentElement.classList.add('av');if(q.has('sheet'))document.documentElement.classList.add('sheet')}catch(e){}</script>
+<style>
+:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[hidden]{display:none!important}
+.wrap{max-width:848px;height:100%;margin:0 auto;padding:0 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.hd{padding:18px 0 10px}
+.av .hd{padding-right:52px}
+h1{margin:0;font-size:1.35rem;color:var(--gd)}
+.sub{color:var(--mut);font-size:.85rem;margin-top:3px}
+.sheet .hd{display:none}.sheet .wrap{padding-top:10px}
+/* The SA wall clock only lays out properly when it is about 800px wide, so it is drawn at that width
+   and the middle (where the keypad is) is shown, scaled to fit the screen. Swiping reaches the rest. */
+#view{flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px}
+#size{position:relative;overflow:hidden;margin:0 auto}
+#size iframe{position:absolute;left:0;top:0;width:800px;border:0;transform-origin:0 0}
+#none{padding:44px 16px;text-align:center;color:var(--mut)}
+button{margin-top:10px;flex:none;background:#fff;color:var(--gd);border:1px solid var(--line);border-radius:10px;padding:12px;font:600 .95rem inherit;font-family:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>Time Clock</h1><div class="sub">Enter your Service Autopilot PIN</div></div>
+  <div id="view"><div id="size"></div><div id="none" hidden></div></div>
+  <button id="ext" type="button" hidden>Open in its own window</button>
+</div>
+<script>
+(function () {
+  var W = 800, SHOW = 420, MIN_H = 640;   // drawn width, width kept on screen, drawn height
+  var view = document.getElementById('view'), size = document.getElementById('size');
+  var none = document.getElementById('none'), ext = document.getElementById('ext');
+  var frame = null, url = '', tries = 0, lastW = 0;
+
+  function fit() {
+    if (!frame) return;
+    var vw = view.clientWidth, vh = view.clientHeight;
+    if (!vw) return;
+    var s = Math.min(1, vw / SHOW), h = Math.max(MIN_H, Math.floor(vh / s));
+    frame.style.height = h + 'px';
+    frame.style.transform = 'scale(' + s + ')';
+    size.style.width = (W * s) + 'px';
+    size.style.height = (h * s) + 'px';
+    if (vw !== lastW) { lastW = vw; view.scrollLeft = Math.max(0, (W * s - vw) / 2); }
+  }
+  // The app shell (same address) holds the link; it comes from Firestore, so it may take a moment.
+  function load() {
+    try { url = window.top.wsClockUrl() || ''; } catch (e) { url = ''; }
+    if (!url) {
+      if (++tries < 20) return setTimeout(load, 250);
+      none.textContent = "The time clock isn't set up yet. The admin adds the link in Profile."; none.hidden = false; return;
+    }
+    frame = document.createElement('iframe');
+    frame.title = 'Service Autopilot time clock';
+    frame.src = url;
+    size.appendChild(frame);
+    ext.hidden = false;
+    fit();
+  }
+  // Called before leaving, so the clock's own page history doesn't swallow the Back step.
+  window.wsClockClose = function () { if (frame) { frame.remove(); frame = null; } };
+  ext.addEventListener('click', function () { window.open(url, '_blank', 'noopener'); });
+  window.addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(view);
+  load();
+})();
+</script>
+</body>
+</html>

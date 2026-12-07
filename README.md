@@ -103,7 +103,7 @@ Maintenance-overdue and time-tracking badges still call their existing Apps Scri
 - **New guides:** make the guide in Trails as usual. Open it once in the Knowledge Base inside this app (as admin) and it appears in the Training page's guide list with its link filled in. Editing the video or steps in Trails updates what staff see right away, because the app opens the live guide. Guides with a quiz need a block in the Trails quiz script.
 
 ## Time Clock
-Menu > **Time Clock**, or tap the big time on Home. Both open the Service Autopilot wall clock; staff punch with their SA PIN.
+Menu > **Time Clock** opens it as a full page (`tools/time-clock.html`); tapping the big time on Home opens the same page in a pop-up. The Service Autopilot wall clock is framed inside it (drawn 800px wide and scaled, because it wraps badly at phone width); "Open in its own window" is the fallback. Staff punch with their SA PIN.
 **Set up (admin):** Profile > Time clock: paste the wall clock link, set the two reminder times, tick who gets reminded, save.
 The link is stored in Firestore `config/timeclock`, not in this repo.
 **Reminders:** `WS-TimeClock.gs` (a fourth file in the push-relay project; run `setupTimeClock` once) checks every 5 minutes and, only on days with jobs on the Work Calendar, sends a push at each time. Tapping it opens the clock. The app cannot see SA punches, so it reminds even if they already punched.
