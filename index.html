@@ -19,7 +19,7 @@ button{font:inherit;cursor:pointer}
 .btn:disabled{opacity:.6}
 .btn.ghost{background:transparent;color:var(--g);border:1px solid var(--g)}
 .btn.danger{background:transparent;color:var(--err);border:1px solid var(--err)}
-input[type=text],input[type=email],input[type=password]{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+input[type=text],input[type=email],input[type=password],input[type=time]{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
 input:focus{outline:2px solid var(--g);border-color:var(--g)}
 label.f{display:block;font-size:.85rem;color:var(--mut);margin:12px 0 4px}
 .msg{font-size:.9rem;margin:10px 0 0;min-height:1.2em}.msg.err{color:var(--err)}.msg.ok{color:var(--gd)}
@@ -113,6 +113,7 @@ h2{margin:4px 0 12px;font-size:1.15rem}
 .sw span{position:absolute;inset:0;background:#c5cdc8;border-radius:14px;transition:.2s}
 .sw span:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
 .sw input:checked+span{background:var(--g)}.sw input:checked+span:before{transform:translateX(22px)}
+.chk{display:flex;align-items:center;gap:10px;padding:6px 0}.chk input{width:20px;height:20px;accent-color:var(--g)}
 .hint{color:var(--mut);font-size:.82rem;margin:4px 0 0}
 #trainBar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid #DCE5DD;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 -4px 14px rgba(0,0,0,.12)}
 #trainBar span{font-size:.9rem;font-weight:600;color:#14201A}
@@ -203,6 +204,19 @@ h2{margin:4px 0 12px;font-size:1.15rem}
           <label class="f" for="pwNew">New password (6+ characters)</label><input id="pwNew" type="password" autocomplete="new-password">
           <button class="btn" id="pwBtn" style="margin-top:10px">Update password</button>
           <p class="msg" id="pwMsg"></p>
+        </div>
+        <div class="card" id="clockCard" hidden>
+          <h3>Time clock</h3>
+          <p class="hint">Admin only. The link is shared with signed-in staff.</p>
+          <label class="f" for="clockUrl">Service Autopilot wall clock link</label>
+          <input id="clockUrl" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <div class="row" style="margin-top:14px"><div><strong>Punch reminders</strong><p class="hint">Only on days with jobs on the Work Calendar.</p></div>
+            <label class="sw"><input type="checkbox" id="clockRemind" aria-label="Punch reminders"><span></span></label></div>
+          <label class="f" for="clockIn">Clock-in reminder</label><input id="clockIn" type="time">
+          <label class="f" for="clockOut">Clock-out reminder</label><input id="clockOut" type="time">
+          <label class="f">Who gets reminded</label><div id="clockWho"></div>
+          <button class="btn" id="clockBtn" style="margin-top:10px">Save time clock</button>
+          <p class="msg" id="clockMsg"></p>
         </div>
         <div class="card" id="keyCard" hidden>
           <h3>Brainstorm sync key</h3>

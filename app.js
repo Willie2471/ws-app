@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
   updateProfile, updatePassword, reauthenticateWithCredential, EmailAuthProvider }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, arrayUnion, arrayRemove, serverTimestamp, collection, query, where }
+import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, arrayUnion, arrayRemove, serverTimestamp, collection, query, where, getDocs }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js";
@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.7.5";
+const VERSION = "1.8.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -64,6 +64,7 @@ $("forgotBtn").addEventListener("click", async () => {
 onAuthStateChanged(auth, async user => {
   if (unsubMe) { unsubMe(); unsubMe = null; }
   trainUnsubs.forEach(u => u()); trainUnsubs = []; trainAssign = []; trainDone = {};
+  clockUnsub(); clockUnsub = () => {}; clockCfg = {}; clockFilled = false;
   tipUnsub(); tipUnsub = () => {}; tipAcks = {}; $("tipGate").hidden = true;
   if (!user) { me = null; $("app").hidden = true; $("login").hidden = false; setFrame($("homeFrame"), "about:blank"); return; }
   const ref = doc(db, "users", user.uid);
@@ -82,6 +83,7 @@ onAuthStateChanged(auth, async user => {
     err => { toast("Can't load your profile: " + nice(err)); });
   watchTraining(user.uid);
   watchTipAcks(user.uid);
+  watchClock();
   $("login").hidden = true; $("app").hidden = false;
   registerSW().then(syncPushUI);
   startRoute();
@@ -282,6 +284,7 @@ const ICONS = {
   brainstorm: "M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.6 1 1.3 1 2.3h6c0-1 .4-1.7 1-2.3A7 7 0 0 0 12 2z",
   calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01",
   lineup: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h8M8 18h5",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
   profile: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
 };
 const CHEV_L = "M11 17l-5-5 5-5M18 17l-5-5 5-5", CHEV_R = "M13 17l5-5-5-5M6 17l5-5-5-5";
@@ -291,6 +294,7 @@ let navTimer = 0;
 function buildNav() {
   if (!me) return;
   const items = visibleTools().map(t => ({ route: "tool/" + t.id, label: t.name, icon: ICONS[t.id] || ICONS.help }));
+  items.unshift({ route: "clock", label: "Time Clock", icon: ICONS.clock });   // not a screen: opens the Service Autopilot wall clock
   items.push({ route: "profile", label: "Profile", icon: ICONS.profile });
   $("navList").innerHTML = items.map(i => `<button class="nitem" type="button" data-route="${i.route}" title="${i.label}">${svg(i.icon)}<span class="nlbl">${i.label}</span></button>`).join("");
   const first = (me.name || "").trim().split(" ")[0] || "Staff";
@@ -337,8 +341,57 @@ $("menuTab").addEventListener("click", openNav);
 $("navBack").addEventListener("click", closeNav);
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeNav(); });
 $("navHome").addEventListener("click", () => { if (!navPinned()) setNav("mini"); goHome(); });
-$("navList").addEventListener("click", e => { const b = e.target.closest(".nitem"); if (b) { closeNav(); navTo(b.dataset.route); } });
+$("navList").addEventListener("click", e => { const b = e.target.closest(".nitem"); if (!b) return; closeNav(); if (b.dataset.route === "clock") openClock(); else navTo(b.dataset.route); });
 phoneMQ.addEventListener("change", () => { closeNav(); if (!navPinned()) setNav("mini"); else setToggleIcon(); });
+
+/* ---------- time clock (Service Autopilot wall clock) ----------
+   The link is kept in Firestore config/timeclock (signed-in staff read it, only the admin writes it), never in this public code.
+   The same document holds the reminder settings that WS-TimeClock.gs in the push relay follows. */
+const CLOCK_PREFIX = "https://my.serviceautopilot.com/";
+let clockCfg = {}, clockUnsub = () => {}, clockFilled = false;
+function watchClock() {
+  clockUnsub();
+  clockUnsub = onSnapshot(doc(db, "config", "timeclock"), s => { clockCfg = s.data() || {}; clockUI(); }, () => {});
+}
+function openClock() {
+  if (tipStops("clock")) return showTipGate();
+  const u = String(clockCfg.url || "");
+  if (!u.startsWith(CLOCK_PREFIX)) return toast(isAdmin() ? "Add the time clock link in Profile first." : "The time clock isn't set up yet.");
+  window.open(u, "_blank", "noopener");
+}
+window.wsClock = openClock;                  // Home calls this when the big clock is tapped
+async function clockUI() {
+  $("clockCard").hidden = !isAdmin();
+  if (!isAdmin() || clockFilled || clockCfg.url === undefined && $("clockWho").childElementCount) return;
+  if (clockCfg.url !== undefined) clockFilled = true;      // fill the form once, so typing isn't overwritten
+  $("clockUrl").value = clockCfg.url || "";
+  $("clockRemind").checked = clockCfg.remind !== false;
+  $("clockIn").value = clockCfg.inTime || "07:30";
+  $("clockOut").value = clockCfg.outTime || "17:00";
+  try {
+    const snap = await getDocs(collection(db, "users"));
+    const rows = snap.docs.map(d => {
+      const u = d.data(), l = document.createElement("label"), c = document.createElement("input"), t = document.createElement("span");
+      l.className = "chk"; c.type = "checkbox"; c.value = d.id;
+      c.checked = Array.isArray(clockCfg.uids) ? clockCfg.uids.includes(d.id) : u.role !== "admin";
+      t.textContent = (u.name || u.email || "Staff") + ((u.tokens || []).length ? "" : " (push is off)");
+      l.append(c, t); return l;
+    });
+    $("clockWho").replaceChildren(...rows);
+  } catch { say("clockMsg", "Couldn't load the staff list. Check your signal.", "err"); }
+}
+$("clockBtn").addEventListener("click", async () => {
+  const url = $("clockUrl").value.trim(), boxes = [...document.querySelectorAll("#clockWho input")];
+  const inTime = $("clockIn").value, outTime = $("clockOut").value;
+  if (!url.startsWith(CLOCK_PREFIX)) return say("clockMsg", "Paste the wall clock link. It starts with " + CLOCK_PREFIX, "err");
+  if (!inTime || !outTime) return say("clockMsg", "Set both reminder times.", "err");
+  if (!boxes.length) return say("clockMsg", "The staff list hasn't loaded yet.", "err");
+  try {
+    clockFilled = true;
+    await setDoc(doc(db, "config", "timeclock"), { url, remind: $("clockRemind").checked, inTime, outTime, uids: boxes.filter(b => b.checked).map(b => b.value) });
+    say("clockMsg", "Saved.", "ok");
+  } catch (e) { say("clockMsg", nice(e), "err"); }
+});
 
 /* ---------- profile ---------- */
 function render() {
@@ -349,7 +402,7 @@ function render() {
   if (me.avatar) { const i = new Image(); i.src = me.avatar; i.alt = ""; av.appendChild(i); } else av.textContent = initial(me.name);
   const ab = $("avatarBtn"); ab.innerHTML = "";
   if (me.avatar) { const i = new Image(); i.src = me.avatar; i.alt = ""; ab.appendChild(i); } else ab.textContent = initial(me.name);
-  buildNav(); keyUI(); syncPushUI(); if (!$("pHome").hidden) ensureHome(); $("ver").textContent = "WS Staff v" + VERSION;
+  buildNav(); keyUI(); clockUI(); syncPushUI(); if (!$("pHome").hidden) ensureHome(); $("ver").textContent = "WS Staff v" + VERSION;
 }
 $("nameBtn").addEventListener("click", async () => {
   const n = $("nameIn").value.trim(); if (!n) return say("nameMsg", "Enter a name.", "err");

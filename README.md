@@ -102,6 +102,13 @@ Maintenance-overdue and time-tracking badges still call their existing Apps Scri
 - **Setup:** publish `firestore.rules` (collections `training`, `trainingDone`) and paste the updated quiz script into Trails custom code.
 - **New guides:** make the guide in Trails as usual. Open it once in the Knowledge Base inside this app (as admin) and it appears in the Training page's guide list with its link filled in. Editing the video or steps in Trails updates what staff see right away, because the app opens the live guide. Guides with a quiz need a block in the Trails quiz script.
 
+## Time Clock
+Menu > **Time Clock**, or tap the big time on Home. Both open the Service Autopilot wall clock; staff punch with their SA PIN.
+**Set up (admin):** Profile > Time clock: paste the wall clock link, set the two reminder times, tick who gets reminded, save.
+The link is stored in Firestore `config/timeclock`, not in this repo.
+**Reminders:** `WS-TimeClock.gs` (a fourth file in the push-relay project; run `setupTimeClock` once) checks every 5 minutes and, only on days with jobs on the Work Calendar, sends a push at each time. Tapping it opens the clock. The app cannot see SA punches, so it reminds even if they already punched.
+**To drop reminders later:** switch off Punch reminders in Profile > Time clock.
+
 ## Work Calendar
 Menu > **Work Calendar**: month, week and day views of every job. Jobs come from Service Autopilot's emailed reports (Daily Dispatch and Pending Dispatch). Overdue, moved and not-dispatched jobs are flagged.
 **Roles:** `admin`, `office` and `lead` see prices and can **Add a job** (and edit or cancel jobs added in the app, which are marked "Added in app"). Plain `staff` can view only.

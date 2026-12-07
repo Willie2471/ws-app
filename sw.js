@@ -29,7 +29,8 @@ self.addEventListener('push', e => {
   const d = p.data || p.notification || p;
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (wins.some(c => c.visibilityState === 'visible' && c.focused)) return; // app is on screen already
+    // Clock reminders always show, even with the app on screen: tapping one is how the clock opens.
+    if (!String(d.tag || '').startsWith('clock') && wins.some(c => c.visibilityState === 'visible' && c.focused)) return; // app is on screen already
     return self.registration.showNotification(d.title || 'WS Staff Hub', {
       body: d.body || '',
       icon: 'icons/icon-192.png',

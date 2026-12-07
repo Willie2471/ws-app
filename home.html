@@ -245,6 +245,16 @@
   }
   tick(); setInterval(tick, 1000);
 
+  // Tap the big time to open the time clock (the app shell holds the link).
+  ['hm', 'ap'].forEach(function (id) {
+    var n = document.getElementById(id);
+    n.style.cursor = 'pointer';
+    n.addEventListener('click', function () { try { window.parent.wsClock(); } catch (e) {} });
+  });
+  var hm = document.getElementById('hm');
+  hm.setAttribute('role', 'button'); hm.setAttribute('tabindex', '0'); hm.setAttribute('title', 'Open Time Clock');
+  hm.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hm.click(); } });
+
   // ---- Live weather (Open-Meteo, free, no key) ----
   var CODES = { 0:'Clear', 1:'Mostly clear', 2:'Partly cloudy', 3:'Overcast', 45:'Fog', 48:'Fog', 51:'Light drizzle', 53:'Drizzle', 55:'Heavy drizzle',
     61:'Light rain', 63:'Rain', 65:'Heavy rain', 80:'Showers', 81:'Showers', 82:'Heavy showers', 95:'Thunderstorms', 96:'Thunderstorms', 99:'Thunderstorms' };
