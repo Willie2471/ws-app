@@ -31,11 +31,19 @@ function calTick(force) {
     function g(r, n) { var x = r[H[n]]; return x === undefined || x === null ? '' : x; }
     var cutoff = Utilities.formatDate(new Date(Date.now() - CAL_KEEP_DAYS * 864e5), CAL_TZ, 'yyyy-MM-dd');
     var jobs = [], money = {};
+    // Match the latest reports. Every job on the newest Pending report was stamped with the same "Last Seen" time,
+    // so a Pending job with an older stamp has since left that report (deleted, moved or dispatched) and is not sent.
+    // Dispatched jobs that came in on a Daily report (Source "Daily") are kept. The sheet itself keeps every row.
+    var latest = v.slice(1).reduce(function (m, r) {
+      var t = String(g(r, 'Last Seen'));
+      return g(r, 'Source') === 'Pending' && t > m ? t : m;
+    }, '');
     v.slice(1).forEach(function (r) {
       var d = g(r, 'Job Date');
       if (d instanceof Date) d = Utilities.formatDate(d, CAL_TZ, 'yyyy-MM-dd');
       d = String(d);
       if (!d || d < cutoff || !g(r, 'Key')) return;
+      if (g(r, 'Source') === 'Pending' && String(g(r, 'Last Seen')) < latest) return;
       var addr = [g(r, 'Address 1'), g(r, 'Address 2')].filter(String).join(' ');
       var city = [g(r, 'City'), [g(r, 'State'), g(r, 'Zip')].filter(String).join(' ')].filter(String).join(', ');
       var key = String(g(r, 'Key'));

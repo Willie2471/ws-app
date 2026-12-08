@@ -121,7 +121,8 @@ function amounts() { try { return moneyDoc ? JSON.parse(moneyDoc.json || "{}") :
 // one list: jobs from Service Autopilot plus jobs added in this app
 function allJobs() {
   const am = isOffice ? amounts() : {};
-  const a = sheetJobs().map(j => ({ ...j, mine: false, amount: am[j.key] || 0 }));
+  // Match the latest reports: a job that has left the Pending report, or was not on that day's dispatch, is not shown.
+  const a = sheetJobs().filter(j => j.flag !== "Left Pending" && j.flag !== "Dropped").map(j => ({ ...j, mine: false, amount: am[j.key] || 0 }));
   const m = manual.map(j => ({ key: "m:" + j.id, id: j.id, mine: true, date: j.date, client: j.client, address: j.address || "", service: j.service || "", type: "", hours: 0, start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "", status: "", flag: j.cancelled ? "Cancelled" : "", amount: 0 }));
   return a.concat(m);
 }
