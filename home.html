@@ -57,24 +57,6 @@
 </style>
 </head>
 <body>
-<script>
-/* Inside the app: until today's safety tip is acknowledged, a tap anywhere except the tip itself brings up the app's pop-up.
-   First on the page, so it runs before any other tap handling. */
-(function () {
-  function gate(e) {
-    var t = e.target.closest ? e.target : e.target.parentNode;
-    if (t && t.closest && t.closest('#tipCard')) return;
-    var blocked = false;
-    try { blocked = window.parent !== window && !!window.parent.wsTipGate && window.parent.wsTipGate(); } catch (x) {}
-    if (!blocked) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    if (e.type === 'focusin' && e.target.blur) e.target.blur();
-  }
-  window.addEventListener('click', gate, true);
-  window.addEventListener('auxclick', gate, true);
-  window.addEventListener('focusin', function (e) { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) gate(e); }, true);
-})();
-</script>
 <main class="phone">
   <div>
     <div class="topbar">
@@ -87,6 +69,10 @@
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#21A348" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"></path></svg>
       <strong id="temp">--°</strong>
       <span id="cond">Loading weather…</span>
+      <span class="mini">
+        <button type="button" id="tipBtn" aria-label="Safety tip of the day" title="Safety tip of the day" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l9 4v6c0 5-3.8 8.6-9 10-5.2-1.4-9-5-9-10V6z"/><path d="M9 12l2 2 4-4"/></svg><i class="dot"></i></button>
+        <a href="/#tool/help" target="_top" aria-label="Knowledge Base" title="Knowledge Base"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg></a>
+      </span>
     </div>
   </div>
 
@@ -142,7 +128,6 @@
     { name:'WS Maintenance', c:'#E8710A', d:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z', href:SD+'maintenance', inhouse:1 },
     { name:'Work Calendar', c:'#D99A00', d:'M3 15h18a1 1 0 0 1 1 1v2H2v-2a1 1 0 0 1 1-1zM5 15v-1a7 7 0 0 1 14 0v1M12 7v8M8.5 8.5V15M15.5 8.5V15', href:'#', inhouse:1 },
     { name:'WS Field Survey', c:'#00897B', d:'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 2h6v4H9zM8.5 14l2.5 2.5 4.5-5', href:SD+'survey', inhouse:1 },
-    { name:'WS Knowledge Base', c:'#5B4BC4', d:'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z', href:SD+'help', inhouse:1 },
     { name:'Autopilot', img:SA, d:I.check, href:'https://my.serviceautopilot.com/', pkg:'com.serviceautopilot.ServiceAutopilot' },
     { name:'Everychat', img:EC, d:I.msg, href:'https://my.everychat.com/inbox?channel=sms' },
     { name:'Dialpad', img:DP, d:I.phone, href:'https://dialpad.com/app/history/new' },
@@ -157,7 +142,6 @@
     { name:'WS Maintenance', c:'#E8710A', d:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z', href:SD+'maintenance', inhouse:1 },
     { name:'Work Calendar', c:'#D99A00', d:'M3 15h18a1 1 0 0 1 1 1v2H2v-2a1 1 0 0 1 1-1zM5 15v-1a7 7 0 0 1 14 0v1M12 7v8M8.5 8.5V15M15.5 8.5V15', href:'#', inhouse:1 },
     { name:'WS Field Survey', c:'#00897B', d:'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 2h6v4H9zM8.5 14l2.5 2.5 4.5-5', href:SD+'survey', inhouse:1 },
-    { name:'WS Knowledge Base', c:'#5B4BC4', d:'M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z', href:SD+'help', inhouse:1 },
     { name:'WS Brainstorm Room', c:'#C2347E', d:'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.6 1 1.3 1 2.3h6c0-1 .4-1.7 1-2.3A7 7 0 0 0 12 2z', href:SD+'brainstorm', inhouse:1 },
     { name:'Autopilot', img:SA, d:I.check, href:'https://my.serviceautopilot.com/', pkg:'com.serviceautopilot.ServiceAutopilot' },
     { name:'Everychat', img:EC, d:I.msg, href:'https://my.everychat.com/inbox?channel=sms' },
@@ -407,13 +391,20 @@
 <style>
   .qa-back { position: fixed; inset: 0; background: rgba(20,32,26,.55); display: none; align-items: flex-end; justify-content: center; z-index: 64; }
   .qa-back.show { display: flex; }
-  .qa-sheet { width: 100%; max-width: 480px; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); background: #F4F7F4; border-radius: 22px 22px 0 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 -8px 30px rgba(0,0,0,.25); }
+  .qa-sheet { width: 100%; max-width: 720px; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); background: #F4F7F4; border-radius: 22px 22px 0 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 -8px 30px rgba(0,0,0,.25); }
   .qa-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 8px; background: #fff; }
   .qa-head h2 { margin: 0; font-size: 18px; color: #14702F; }
   .qa-close { height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D5DED4; background: #fff; font-family: inherit; font-size: 14px; font-weight: 600; color: #14201A; cursor: pointer; }
   .qa-sheet iframe { flex: none; width: 100%; height: 480px; border: 0; background: #F4F7F4; display: block; }
   .pn-back, .ask-back, .fl-back, .qa-back, .tx-back { z-index: 100000; }
-  /* Announcements button (next to the clock) + safety tip card */
+  /* Announcements button (next to the clock) */
+  /* Small round buttons on the weather line: safety tip and Knowledge Base */
+  .mini { display: flex; gap: 10px; margin-left: auto; }
+  .mini a, .mini button { position: relative; display: flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: #CFE6D2; color: #14702F; cursor: pointer; text-decoration: none; }
+  .mini [hidden] { display: none; }
+  .mini svg { width: 22px; height: 22px; }
+  .mini .dot { position: absolute; top: 1px; right: 1px; width: 11px; height: 11px; border-radius: 50%; background: #F2A900; border: 2px solid #fff; display: none; }
+  .mini .new .dot { display: block; animation: wsPulseAmber 1.6s ease-out infinite; }
   .time { position: relative; }
   .ann-btn { position: absolute; right: 0; top: 14px; display: none; align-items: center; gap: 6px; height: 36px; padding: 0 13px; border-radius: 999px; border: 1px solid #D5DED4; background: #fff; color: #14702F; font: 700 13px/1 inherit; font-family: inherit; box-shadow: 0 1px 4px rgba(0,0,0,.12); cursor: pointer; }
   .ann-btn.show { display: inline-flex; }
@@ -427,21 +418,9 @@
   .trn a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 2px; color: var(--ink); font-weight: 600; font-size: 15px; text-decoration: none; border-top: 1px solid rgba(229,53,43,.25); }
   .trn a:first-of-type { border-top: 0; }
   .trn a span { color: #B3261E; font-size: 13px; font-weight: 700; flex: none; }
-  .tip { margin: 0 0 22px; background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: none; }
-  .tip.show { display: block; }
-  .tip-h { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; background: transparent; font: 600 14px/1.2 inherit; font-family: inherit; color: var(--dark-green); cursor: pointer; text-align: left; }
-  .tip-h svg { width: 22px; height: 22px; flex: none; }
-  .tip-h .t { flex: 1; }
-  .tip-h .dot { width: 10px; height: 10px; border-radius: 50%; background: #F2A900; }
-  .tip-h .chev { width: 16px; height: 16px; transition: transform .15s; }
-  .tip.open .chev { transform: rotate(180deg); }
-  .tip.done .dot { background: var(--green); }
-  .tip:not(.done) .dot { animation: wsPulseAmber 1.6s ease-out infinite; }
   @keyframes wsPulseAmber { 0% { box-shadow: 0 0 0 0 rgba(242,169,0,.65); } 70%, 100% { box-shadow: 0 0 0 9px rgba(242,169,0,0); } }
-  @media (prefers-reduced-motion: reduce) { .tip:not(.done) .dot { animation: none; } }
-  .tip-b { display: none; padding: 0 14px 14px; }
-  .tip.open .tip-b { display: block; }
-  .tip-b p, .ann-i p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; color: var(--ink); white-space: pre-wrap; }
+  @media (prefers-reduced-motion: reduce) { .mini .new .dot { animation: none; } }
+  .ann-i p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; color: var(--ink); white-space: pre-wrap; }
   .ack { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; min-height: 44px; }
   .ack input { width: 24px; height: 24px; accent-color: #21A348; flex: none; }
   .ann-list { overflow: auto; padding: 12px 14px 18px; display: flex; flex-direction: column; gap: 12px; }
@@ -676,7 +655,7 @@
 <style>
   .tx-back { position: fixed; inset: 0; background: rgba(20,32,26,.55); display: none; align-items: flex-end; justify-content: center; z-index: 64; }
   .tx-back.show { display: flex; }
-  .tx-sheet { width: 100%; max-width: 440px; height: 88vh; height: 88dvh; background: #fff; border-radius: 22px 22px 0 0; display: flex; flex-direction: column; box-shadow: 0 -8px 30px rgba(0,0,0,.25); }
+  .tx-sheet { width: 100%; max-width: 720px; height: 88vh; height: 88dvh; background: #fff; border-radius: 22px 22px 0 0; display: flex; flex-direction: column; box-shadow: 0 -8px 30px rgba(0,0,0,.25); }
   .tx-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px 10px; }
   .tx-head h2 { margin: 0; font-size: 18px; color: #14702F; }
   .tx-head small { display: block; font-size: 12px; color: #3C4A41; margin-top: 2px; }
@@ -735,7 +714,7 @@
 <style>
   .pn-back{position:fixed;inset:0;background:rgba(20,32,26,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
   .pn-back.show{display:flex}
-  .pn-sheet{width:100%;max-width:440px;background:#fff;border-radius:22px 22px 0 0;padding:20px 20px 26px;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+  .pn-sheet{width:100%;max-width:720px;background:#fff;border-radius:22px 22px 0 0;padding:20px 20px 26px;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
   .pn-sheet h2{margin:0 0 12px;font-size:18px;color:#14702F}
   .pn-sheet textarea{width:100%;min-height:84px;border:1px solid #D5DED4;border-radius:12px;padding:12px;font-family:inherit;font-size:16px;resize:vertical;background:#F3F6F1;color:#14201A;box-sizing:border-box}
   .pn-row{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
@@ -1145,7 +1124,7 @@
 <style>
   .ask-back{position:fixed;inset:0;background:rgba(20,32,26,.55);display:none;align-items:flex-end;justify-content:center;z-index:65}
   .ask-back.show{display:flex}
-  .ask-sheet{width:100%;max-width:440px;height:88vh;height:88dvh;background:#fff;border-radius:22px 22px 0 0;display:flex;flex-direction:column;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+  .ask-sheet{width:100%;max-width:720px;height:88vh;height:88dvh;background:#fff;border-radius:22px 22px 0 0;display:flex;flex-direction:column;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
   .ask-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 10px}
   .ask-head h2{margin:0;font-size:18px;color:#14702F}
   .ask-close{height:38px;padding:0 16px;border-radius:999px;border:1px solid #D5DED4;background:#fff;font-family:inherit;font-size:14px;font-weight:600;color:#14201A;cursor:pointer}
@@ -1597,28 +1576,19 @@
     var lsSet = function (k) { try { var o = lsGet(); o[k] = Date.now(); var ks = Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, 80), n = {}; ks.forEach(function (x) { n[x] = o[x]; }); localStorage.setItem('ws_acks', JSON.stringify(n)); } catch (e) {} };
     var isAck = function (k) { return !!acked[k] || !!lsGet()[k]; };
 
-    // ---- tip card (under the buttons) ----
-    var tipEl = document.createElement('section');
-    tipEl.className = 'tip'; tipEl.id = 'tipCard';
-    tipEl.innerHTML = '<button class="tip-h" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="#14702F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l9 4v6c0 5-3.8 8.6-9 10-5.2-1.4-9-5-9-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="t">Safety tip of the day</span><i class="dot"></i><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#3C4A41" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="tip-b"><p></p><label class="ack"><input type="checkbox"> I have read and acknowledged</label></div>';
-    var dock = $('dock'); dock.parentNode.insertBefore(tipEl, dock.nextSibling);
-    var tipH = tipEl.querySelector('.tip-h'), tipCb = tipEl.querySelector('input');
-    tipH.addEventListener('click', function () { var o = tipEl.classList.toggle('open'); tipH.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+    // ---- safety tip button: the app shows the tip itself, and asks for it at the Time Clock ----
+    var tipBtn = $('tipBtn'), dock = $('dock');
+    tipBtn.addEventListener('click', function () { try { window.parent.wsSafetyTip(); } catch (e) {} });
     function paintTip() {
-      tipEl.classList.toggle('show', !!tip);
-      if (!tip) return;
-      var done = isAck(tip.key);
-      tipEl.querySelector('p').textContent = tip.text;
-      tipEl.classList.toggle('done', done);
-      tipCb.checked = done; tipCb.disabled = done;
-      tipEl.querySelector('.t').textContent = done ? 'Safety tip of the day ✓' : 'Safety tip of the day';
+      tipBtn.hidden = !tip;
+      if (tip) tipBtn.classList.toggle('new', !isAck(tip.key));
     }
 
 
     // ---- mandatory training banner (assigned in the Training page; completed by passing the quiz in the Knowledge Base) ----
     var trnEl = document.createElement('section'); trnEl.className = 'trn'; trnEl.id = 'trnBanner';
     trnEl.innerHTML = '<h3>\uD83C\uDF93 Training required</h3><div></div>';
-    tipEl.parentNode.insertBefore(trnEl, tipEl);
+    dock.parentNode.insertBefore(trnEl, dock.nextSibling);
     var tAssign = [], tDone = {};
     function paintTrn() {
       var box = trnEl.querySelector('div'), p = tAssign.filter(function (a) { return !tDone[me + '_' + a.id]; });
@@ -1662,11 +1632,10 @@
     btn.addEventListener('click', function () { $('annBack').classList.add('show'); paintList(); });
     $('annClose').addEventListener('click', function () { $('annBack').classList.remove('show'); });
     $('annBack').addEventListener('click', function (e) { if (e.target === $('annBack')) $('annBack').classList.remove('show'); });
-    tipCb.addEventListener('change', function () { if (tipCb.checked && tip) ack(tip.key, 'tip'); });
     function newDay() {
       var t = T.todaysTip();
       if ((t && t.key) === (tip && tip.key)) return;
-      tip = t; tipEl.classList.remove('open'); tipH.setAttribute('aria-expanded', 'false'); paintTip(); paintAnn();
+      tip = t; paintTip(); paintAnn();
     }
     setInterval(newDay, 30 * 1000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) newDay(); });

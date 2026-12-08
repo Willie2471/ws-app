@@ -41,7 +41,7 @@ h1{margin:0;font-size:1.35rem;color:var(--gd)}
   var W = 800, SHOW_W = 440, TOP = 52, SHOW_H = 548, MIN_H = 700, BRAND_END = 170;
   var view = document.getElementById('view');
   var brand = document.getElementById('brand'), none = document.getElementById('none');
-  var frame = null, url = '', tries = 0;
+  var frame = null, url = '', tries = 0, closed = false;
 
   function fit() {
     if (!frame) return;
@@ -62,6 +62,13 @@ h1{margin:0;font-size:1.35rem;color:var(--gd)}
       if (++tries < 20) return setTimeout(load, 250);
       none.textContent = "The time clock isn't set up yet. The admin adds the link in Profile."; none.hidden = false; return;
     }
+    // Today's safety tip comes first: the app asks for it, then runs mount. No clock until then.
+    var ask = null;
+    try { ask = window.top.wsClockTip; } catch (e) {}
+    if (ask) ask(mount); else mount();
+  }
+  function mount() {
+    if (closed || frame) return;
     frame = document.createElement('iframe');
     frame.title = 'Service Autopilot time clock';
     frame.setAttribute('scrolling', 'no');
@@ -71,7 +78,9 @@ h1{margin:0;font-size:1.35rem;color:var(--gd)}
     fit();
   }
   // Called before leaving, so the clock's own page history doesn't swallow the Back step.
-  window.wsClockClose = function () { if (frame) { frame.remove(); frame = null; brand.hidden = true; } };
+  function leave() { closed = true; try { window.top.wsClockTipCancel(mount); } catch (e) {} }
+  window.wsClockClose = function () { leave(); if (frame) { frame.remove(); frame = null; brand.hidden = true; } };
+  window.addEventListener('pagehide', leave);
   window.addEventListener('resize', fit);
   if (window.ResizeObserver) new ResizeObserver(fit).observe(view);
   load();

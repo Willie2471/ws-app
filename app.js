@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.9.8";
+const VERSION = "1.9.9";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -65,7 +65,7 @@ onAuthStateChanged(auth, async user => {
   if (unsubMe) { unsubMe(); unsubMe = null; }
   trainUnsubs.forEach(u => u()); trainUnsubs = []; trainAssign = []; trainDone = {};
   clockUnsub(); clockUnsub = () => {}; clockCfg = {}; clockFilled = false;
-  tipUnsub(); tipUnsub = () => {}; tipAcks = {}; $("tipGate").hidden = true;
+  tipUnsub(); tipUnsub = () => {}; tipAcks = {}; tipWaiters = []; $("tipGate").hidden = true;
   if (!user) { me = null; $("app").hidden = true; $("login").hidden = false; setFrame($("homeFrame"), "about:blank"); return; }
   const ref = doc(db, "users", user.uid);
   // First sign-in: create the profile doc as STAFF. Rules block self-assigned roles;
@@ -75,10 +75,7 @@ onAuthStateChanged(auth, async user => {
     if (!s.exists()) await setDoc(ref, { name: user.displayName || (user.email || "Staff").split("@")[0], email: user.email || "", role: "staff", createdAt: serverTimestamp() });
   } catch (e) { console.warn(e); }
   unsubMe = onSnapshot(ref, snap => {
-      const first = !me;
       me = { uid: user.uid, ...(snap.data() || { role: "staff", name: user.displayName || "" }) }; render();
-      // an alert or link may have opened a screen before we knew who this was
-      if (first && tipStops($("app").dataset.page)) { if (location.hash === "#tool/time-clock") clockWaiting = Date.now(); goHome(); showTipGate(); }
     },
     err => { toast("Can't load your profile: " + nice(err)); });
   watchTraining(user.uid);
@@ -101,7 +98,7 @@ const pages = { home: "pHome", tool: "pTool", profile: "pProfile" };   // "train
 let depth = 0;                                   // how many screens deep we are from Home
 function go(route) {
   let [name, arg] = route.split("/");
-  if (tipStops(name)) { if (name === "tool" && arg === "time-clock") clockWaiting = Date.now(); name = "home"; arg = ""; showTipGate(); }
+  if ($("tipGate").dataset.mode === "read") $("tipGate").hidden = true;
   const lock = lockedTraining();                 // someone has a "must finish first" training: nothing else opens until it is passed
   if (lock && !(name === "training" && arg === lock.id) && name !== "profile" && !(name === "tool" && arg === "time-clock")) { name = "training"; arg = lock.id; }
   if (name === "training" && !openTraining(arg)) name = "home";
@@ -119,7 +116,7 @@ function go(route) {
   markNav(r); closeNav();
   history.replaceState({ n: depth }, "", "#" + r);
 }
-function nav(route) { if (tipStops(route.split("/")[0])) return showTipGate(); history.pushState({ n: depth + 1 }, "", "#" + route); go(route); }
+function nav(route) { history.pushState({ n: depth + 1 }, "", "#" + route); go(route); }
 function goHome() {
   const onClock = location.hash === "#tool/time-clock";
   dropClockFrame(); if (depth > 0) history.go(-depth); else go("home");
@@ -129,13 +126,12 @@ function goHome() {
 // Avatar: on Home it opens Profile; on every other screen it goes back to Home (as the old SuiteDash avatar did).
 $("avatarBtn").addEventListener("click", () => { if ($("app").dataset.page === "home") nav("profile"); else goHome(); });
 // Switching between screens from the side menu replaces the current one, so Back / the avatar always return Home in one step.
-function navTo(route) { if (tipStops(route.split("/")[0])) return showTipGate(); if ($("app").dataset.page === "home") return nav(route); dropClockFrame(); history.replaceState({ n: depth }, "", "#" + route); go(route); }
+function navTo(route) { if ($("app").dataset.page === "home") return nav(route); dropClockFrame(); history.replaceState({ n: depth }, "", "#" + route); go(route); }
 window.addEventListener("hashchange", () => { if (auth.currentUser) go(location.hash.slice(1) || "home"); });
 function startRoute() {                          // first screen after sign-in; deep links still have Home underneath
   const first = location.hash.slice(1) || (new URLSearchParams(location.search).get("channel") ? "tool/staff-hub" : "home");
   history.replaceState({ n: 0 }, "", "#home"); depth = 0;
   if (first === "home") go("home");
-  else if (tipStops(first.split("/")[0])) { if (first === "tool/time-clock") clockWaiting = Date.now(); go("home"); showTipGate(); }
   else nav(first);                                    // alert taps open ./?channel=field
 }
 
@@ -214,42 +210,56 @@ $("tiGo").addEventListener("click", () => {
   $("trainIntro").hidden = true;
 });
 
-/* ---------- daily safety tip: everyone, admin included, must acknowledge it (Monday to Saturday) before opening anything else ---------- */
-let tipAcks = {}, tipUnsub = () => {};
-// A request for the Time Clock (reminder tap or link) that the tip holds up carries on once the tip is cleared.
-// "Cleared" also covers an acknowledgement made on another device, which arrives a moment after the app opens.
-let clockWaiting = 0;
-function resumeClock() {
-  if (!clockWaiting || pendingTip()) return;
-  const fresh = Date.now() - clockWaiting < 10 * 60000; clockWaiting = 0;
-  if (fresh) setTimeout(() => nav("tool/time-clock"), 600);      // let the step back to Home finish first
-}
+/* ---------- daily safety tip (Monday to Saturday): asked for at the Time Clock, before anyone can punch in ---------- */
+// Everyone, admin included. The rest of the app is never held up. Reading and acknowledging it early (Home shield
+// button or the side menu) means the Time Clock doesn't ask again that day.
+let tipAcks = {}, tipUnsub = () => {}, tipWaiters = [];
 const localAcks = () => { try { return JSON.parse(localStorage.getItem("ws_acks") || "{}"); } catch { return {}; } };
 function pendingTip() {
   if (!me) return null;
   const t = todaysTip();
   return t && !tipAcks[t.key] && !localAcks()[t.key] ? t : null;
 }
-// A "must finish first" training comes before the tip; the tip is asked for as soon as the training is done.
-const tipStops = name => name !== "home" && name !== "training" && !!pendingTip() && !lockedTraining();
-function showTipGate() {
-  const t = pendingTip(); if (!t) return;
-  const first = (me.name || "").trim().split(" ")[0] || "there";
-  $("tgHi").textContent = "Whoa there, " + first + "!";
+// required = the stop at the Time Clock; otherwise someone chose to read it.
+function showTip(required) {
+  const t = todaysTip(); if (!t) return;
+  const first = (me.name || "").trim().split(" ")[0] || "there", pending = !!pendingTip();
+  $("tgHi").textContent = required ? "Whoa there, " + first + "!" : "Safety tip of the day";
+  $("tgWhy").hidden = !required;
   $("tgText").textContent = t.text;
+  $("tgDone").hidden = pending;
+  $("tgOk").hidden = !pending;
+  $("tgClose").hidden = required;
   $("tipGate").dataset.key = t.key;
+  $("tipGate").dataset.mode = required ? "required" : "read";
   $("tipGate").hidden = false;
   closeNav();
-  $("tgOk").focus();
+  (pending ? $("tgOk") : $("tgClose")).focus();
 }
-window.wsTipGate = () => {                  // Home calls this on every tap outside the tip
-  if (!pendingTip() || lockedTraining()) return false;
-  showTipGate(); return true;
+function tipCleared() {
+  const waiting = tipWaiters; tipWaiters = [];
+  waiting.forEach(go => { try { go(); } catch {} });
+}
+// The Time Clock page calls this and only loads the clock once `go` runs.
+window.wsClockTip = go => {
+  tipWaiters.push(go);
+  (function ask() {
+    if (!tipWaiters.includes(go)) return;                 // left the clock in the meantime
+    if (!me) return setTimeout(ask, 200);                 // opened from a reminder: the profile is still loading
+    if (!pendingTip()) return tipCleared();
+    showTip(true);
+  })();
 };
+window.wsClockTipCancel = go => {                         // the clock was closed (Back) before acknowledging
+  tipWaiters = tipWaiters.filter(f => f !== go);
+  if (!tipWaiters.length && $("tipGate").dataset.mode === "required") $("tipGate").hidden = true;
+};
+window.wsSafetyTip = () => { if (!me) return; if (!todaysTip()) return toast("No safety tip today. Enjoy your day off."); showTip(false); };
 function watchTipAcks(uid) {
   tipUnsub = onSnapshot(query(collection(db, "acks"), where("uid", "==", uid)), snap => {
     tipAcks = {}; snap.forEach(d => { tipAcks[d.data().key] = 1; });
-    if (!pendingTip()) { $("tipGate").hidden = true; resumeClock(); }
+    // acknowledged on another device
+    if (me && !pendingTip()) { if ($("tipGate").dataset.mode === "required") $("tipGate").hidden = true; tipCleared(); }
   }, () => {});
 }
 $("tgOk").addEventListener("click", () => {
@@ -257,16 +267,17 @@ $("tgOk").addEventListener("click", () => {
   tipAcks[key] = 1;
   try { localStorage.setItem("ws_acks", JSON.stringify({ ...localAcks(), [key]: Date.now() })); } catch {}
   $("tipGate").hidden = true;
-  resumeClock();
+  tipCleared();
   setDoc(doc(db, "acks", me.uid + "_" + key), { uid: me.uid, name: me.name || "Staff", key, kind: "tip", at: serverTimestamp() }).catch(() => {});
 });
-// The app can stay open overnight: when it comes back on a new day, ask over whatever screen is up (nothing on it is lost).
+$("tgClose").addEventListener("click", () => { $("tipGate").hidden = true; });
+// The app can stay open overnight: a Time Clock left on screen is reloaded on the new day, so the new tip comes first.
 let tipDay = (todaysTip() || {}).key || "";
 function tipNewDay() {
   const k = (todaysTip() || {}).key || "";
   if (k === tipDay) return;
-  tipDay = k; $("tipGate").hidden = true;
-  if (me && $("app").dataset.page !== "home" && $("app").dataset.page !== "training" && !lockedTraining()) showTipGate();
+  tipDay = k; $("tipGate").hidden = true; tipWaiters = [];
+  if (me && location.hash === "#tool/time-clock") { setFrame($("toolFrame"), "about:blank"); setTimeout(() => openTool("time-clock"), 100); }
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) tipNewDay(); });
 setInterval(tipNewDay, 60 * 1000);
@@ -299,6 +310,7 @@ const ICONS = {
   calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01",
   lineup: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h8M8 18h5",
   "time-clock": "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
+  safety: "M12 2l9 4v6c0 5-3.8 8.6-9 10-5.2-1.4-9-5-9-10V6zM9 12l2 2 4-4",
   profile: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
 };
 const CHEV_L = "M11 17l-5-5 5-5M18 17l-5-5 5-5", CHEV_R = "M13 17l5-5-5-5M6 17l5-5-5-5";
@@ -308,6 +320,7 @@ let navTimer = 0;
 function buildNav() {
   if (!me) return;
   const items = visibleTools().map(t => ({ route: "tool/" + t.id, label: t.name, icon: ICONS[t.id] || ICONS.help }));
+  items.push({ route: "safety", label: "Safety Tip", icon: ICONS.safety });
   items.push({ route: "profile", label: "Profile", icon: ICONS.profile });
   $("navList").innerHTML = items.map(i => `<button class="nitem" type="button" data-route="${i.route}" title="${i.label}">${svg(i.icon)}<span class="nlbl">${i.label}</span></button>`).join("");
   const first = (me.name || "").trim().split(" ")[0] || "Staff";
@@ -354,7 +367,7 @@ $("menuTab").addEventListener("click", openNav);
 $("navBack").addEventListener("click", closeNav);
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeNav(); });
 $("navHome").addEventListener("click", () => { if (!navPinned()) setNav("mini"); goHome(); });
-$("navList").addEventListener("click", e => { const b = e.target.closest(".nitem"); if (b) { closeNav(); navTo(b.dataset.route); } });
+$("navList").addEventListener("click", e => { const b = e.target.closest(".nitem"); if (b) { closeNav(); if (b.dataset.route === "safety") window.wsSafetyTip(); else navTo(b.dataset.route); } });
 phoneMQ.addEventListener("change", () => { closeNav(); if (!navPinned()) setNav("mini"); else setToggleIcon(); });
 
 /* ---------- time clock (Service Autopilot wall clock) ----------
