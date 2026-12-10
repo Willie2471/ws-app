@@ -12,6 +12,10 @@ service cloud.firestore {
     function isOffice() {
       return signedIn() && get(/databases/$(database)/documents/users/$(me())).data.role in ['admin', 'office', 'lead'];
     }
+    // Who may put things on the Work Calendar: the admin and the office role only.
+    function canSchedule() {
+      return signedIn() && get(/databases/$(database)/documents/users/$(me())).data.role in ['admin', 'office'];
+    }
     function conv(cid) { return get(/databases/$(database)/documents/conversations/$(cid)).data; }
     function canAccess(cid) { return conv(cid).everyone == true || me() in conv(cid).members; }
 
@@ -77,11 +81,20 @@ service cloud.firestore {
 
     match /counters/{id} { allow read, write: if signedIn(); }
 
-    // Work Calendar: jobs added in the app (office roles add, edit and cancel; everyone reads).
+    // Work Calendar: jobs added in the app (admin and office add, edit and cancel; everyone reads).
     // The SA job list itself is config/calendar (written by the sync script); prices are in config/calendarMoney (office roles only).
     match /calendarJobs/{id} {
       allow read: if signedIn();
-      allow create, update, delete: if isOffice();
+      allow create, update, delete: if canSchedule();
+    }
+
+    // Private appointments: readable only by the person assigned and the person who entered it (admin included).
+    match /calendarEvents/{id} {
+      allow read: if signedIn() && (resource.data.assignedTo == me() || resource.data.createdBy == me());
+      allow create: if canSchedule() && request.resource.data.createdBy == me();
+      allow update: if canSchedule() && (resource.data.assignedTo == me() || resource.data.createdBy == me())
+        && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if canSchedule() && (resource.data.assignedTo == me() || resource.data.createdBy == me());
     }
 
     // Ticket categories etc. Only admins can change them.

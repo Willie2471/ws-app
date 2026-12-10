@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="WS Quick">
+<meta name="apple-mobile-web-app-title" content="Quick Add">
 <link rel="icon" type="image/png" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-192.png">
-<title>WS Quick Entry</title>
+<title>Quick Add</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{--gd:#2d6a2f;--gm:#3d8b40;--gl:#e8f5e9;--gb:#c8e6c9;--am:#e65100;--al:#fff3e0;--rd:#c62828;--rl:#ffebee;--bl:#1565c0;--gr:#546e7a;--grl:#eceff1;--wh:#fff;--br:#dde5dd}
@@ -109,7 +109,7 @@ summary{font-weight:800;color:var(--gd);font-size:14px;padding:8px 0;cursor:poin
 <header class="top">
   <button class="back" data-act="home">&#8592; Back</button>
   <div class="logo"><svg viewBox="0 0 512 512"><path d="M292 60 L128 292 H232 L206 452 L384 210 H274 Z" fill="#2d6a2f"/></svg></div>
-  <h1 id="ttl">WS Quick<small>Field entry - no login</small></h1>
+  <h1 id="ttl">Quick Add<small>Field entry - no login</small></h1>
   <button class="pill ok" id="pill" data-act="sync">Ready</button>
 </header>
 
@@ -118,7 +118,7 @@ summary{font-weight:800;color:var(--gd);font-size:14px;padding:8px 0;cursor:poin
   <!-- HOME -->
   <section class="view on" id="v-home">
     <div class="banner inst" id="inst" style="display:none">
-      <div class="grow">Add WS Quick to your home screen<small id="inst-sub">One tap to open, works even with no signal.</small></div>
+      <div class="grow">Add Quick Add to your home screen<small id="inst-sub">One tap to open, works even with no signal.</small></div>
       <button class="btn sm" id="inst-btn" data-act="install">Install</button>
     </div>
     <div class="banner wait" id="pend" style="display:none">
@@ -381,7 +381,7 @@ function apiPostPhoto(body, cb) {
 function show(name) {
   ['home', 'repair', 'supply', 'ticket'].forEach(function (v) { $('v-' + v).classList.toggle('on', v === name); });
   document.body.classList.toggle('sub', name !== 'home');
-  $('ttl').firstChild.nodeValue = name === 'repair' ? 'Repair' : name === 'supply' ? 'Supply' : name === 'ticket' ? 'Ticket' : 'WS Quick';
+  $('ttl').firstChild.nodeValue = name === 'repair' ? 'Repair' : name === 'supply' ? 'Supply' : name === 'ticket' ? 'Ticket' : 'Quick Add';
   $('ttl').querySelector('small').style.display = name === 'home' ? '' : 'none';
   window.scrollTo(0, 0);
   if (name === 'repair') prepRepair();
@@ -640,7 +640,7 @@ var deferred = null;
 function isStandalone() { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; }
 function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent); }
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; if (!isStandalone()) $('inst').style.display = 'flex'; });
-window.addEventListener('appinstalled', function () { $('inst').style.display = 'none'; deferred = null; toast('WS Quick installed'); });
+window.addEventListener('appinstalled', function () { $('inst').style.display = 'none'; deferred = null; toast('Quick Add installed'); });
 function doInstall() {
   if (deferred) { deferred.prompt(); deferred.userChoice.then(function () { deferred = null; $('inst').style.display = 'none'; }); }
   else if (isIOS()) alert('On iPhone: tap the Share button at the bottom of Safari, then "Add to Home Screen".');

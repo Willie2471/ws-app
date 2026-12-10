@@ -5,7 +5,7 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>WS Staff Hub</title>
+<title>Staff Hub</title>
 <meta name="theme-color" content="#21A348">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-192.png">
@@ -377,7 +377,7 @@ function renderLogin() {
   appEl.innerHTML = `
   <form class="login" id="lf">
     <img src="../icons/icon-192.png" alt="">
-    <h1>WS Staff Hub</h1>
+    <h1>Staff Hub</h1>
     <p class="tag">WS Lawn Care Services, LLC</p>
     <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
     <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
@@ -564,7 +564,7 @@ const openTicketCount = () => S.tickets.filter(t => t.status !== "closed" && t.s
 
 function updateTitle() {
   const n = Object.values(S.convs).filter(isUnread).length;
-  document.title = (n ? `(${n}) ` : "") + "WS Staff Hub";
+  document.title = (n ? `(${n}) ` : "") + "Staff Hub";
 }
 
 function renderSidebar() {
@@ -582,7 +582,7 @@ function renderSidebar() {
   const tNew = feedHidden(S.convs.tickets) && isUnread(S.convs.tickets);
 
   sb.innerHTML = `
-  <div class="sb-head"><img src="../icons/icon-192.png" alt=""><div><b>WS Staff Hub</b><small>You Grow It, We Mow It!®</small></div></div>
+  <div class="sb-head"><img src="../icons/icon-192.png" alt=""><div><b>Staff Hub</b><small>You Grow It, We Mow It!®</small></div></div>
   <div class="sb-scroll">
     <div class="sec" style="padding-top:10px">Support</div>
     <button class="row ${onTickets() ? "active" : ""} ${tNew ? "unread" : ""}" data-nav="tickets">
