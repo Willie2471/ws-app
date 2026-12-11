@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WS Lawn Care Start Page</title>
+<script>
+// Home belongs inside the app (it supplies the avatar, Profile and back links). Opened on its own, e.g. app.wslawncareservicesllc.com/home,
+// go to the app's Home instead. Previews (?effdemo=, ?holiday=) stay as they are.
+try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.search)) location.replace('/#home'); } catch (e) {}
+</script>
 <style>
   :root { --green:#21A348; --dark-green:#14702F; --ink:#14201A; --muted:#3C4A41; --bg:#F3F6F1; --tile:#DCEFE1; --line:#D5DED4; }
   * { box-sizing: border-box; }
