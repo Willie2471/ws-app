@@ -1,6 +1,8 @@
 /* Yesterday's efficiency on the Home page.
  *
  * Source: Firestore config/efficiency, written by WS-Calendar.gs from Service Autopilot's Completed Report (emailed ~9 PM).
+ * Efficiency = budgeted hours / the whole working day: 1 hour before the first clock-in to 1 hour after the last clock-out,
+ * so the driving between jobs counts. (The calendar's per-job chip is a separate, per-stop pace.)
  * Home shows the percentage for the most recent day before today that has completed jobs, in green when the goal was hit
  * and red when it was not. The first time a person opens Home on a new day, a one-time pop-up goes with it: a team
  * celebration (confetti and clapping hands) when the goal was hit, or encouragement and suggestions when it was not.
@@ -8,9 +10,7 @@
  *
  * To preview without data:  home.html?effdemo=win   or   home.html?effdemo=miss
  */
-export const GOAL = 110;      // percent. The goal is "hit" when the rounded percentage is at or above this.
-export const BASIS = 'clock'; // 'clock' = budgeted hours / clocked on-site time (the formula in SA's Completed Report "Efficiency Rate")
-                              // 'man'   = budgeted hours / man-hours (clocked x men; what the old "Yesterdays Efficiency Rate" PDF used)
+export const GOAL = 80;       // percent. The goal is "hit" when the rounded percentage is at or above this. (A starting point: adjust after a few weeks.)
 const TZ = 'America/New_York';
 const MAX_AGE_DAYS = 6;       // an older day than this is not shown (the reports have stopped coming)
 
@@ -22,27 +22,25 @@ export function pickDay(days, today) {
   const ok = (Array.isArray(days) ? days : []).filter(d => d && d.date < today && d.jobs > 0 && d.clocked > 0).sort((a, b) => a.date < b.date ? 1 : -1)[0];
   return ok && dayNo(today) - dayNo(ok.date) <= MAX_AGE_DAYS ? ok : null;
 }
-export function dayRate(d, basis = BASIS) {
-  const den = basis === 'man' ? (d.billable || d.clocked) : d.clocked;
+export function dayRate(d) {
+  const den = d.shift > 0 ? d.shift : d.clocked + 2;
   return den > 0 ? d.budget / den : 0;
 }
-export function dayPct(d, basis = BASIS) { return Math.round(dayRate(d, basis) * 100); }
-const vRate = (v, basis) => { const den = basis === 'man' ? v[2] * (v[3] || 1) : v[2]; return den > 0 ? v[1] / den : 0; };
+export function dayPct(d) { return Math.round(dayRate(d) * 100); }
 
-export function stats(d, basis = BASIS) {
-  const vs = (d.v || []).map(v => ({ client: v[0], budget: v[1], clocked: v[2], men: v[3] || 1, rate: vRate(v, basis) }));
-  const mult = v => basis === 'man' ? v.men : 1;
+export function stats(d) {
+  const vs = (d.v || []).map(v => ({ client: v[0], budget: v[1], clocked: v[2], rate: v[2] > 0 ? v[1] / v[2] : 0 }));
   const real = vs.filter(v => v.clocked >= 5 / 60);      // ignore stops under 5 minutes (a clock glitch, not a real time)
   const best = real.slice().sort((a, b) => b.rate - a.rate)[0] || null;
   const slow = real.filter(v => v.rate < 0.9).sort((a, b) => a.rate - b.rate).slice(0, 2);
+  const r1 = x => Math.round(x * 10) / 10, m = h => Math.round(h * 60);
   return {
-    pct: dayPct(d, basis), jobs: d.jobs, onPace: vs.filter(v => v.rate >= 1).length, total: vs.length,
-    saved: Math.round((d.budget - (basis === 'man' ? (d.billable || d.clocked) : d.clocked)) * 10) / 10,
-    best: best && { client: best.client, rate: Math.round(best.rate * 100), used: Math.round(best.clocked * mult(best) * 60), budget: Math.round(best.budget * 60) },
-    slow: slow.map(v => ({ client: v.client, rate: Math.round(v.rate * 100), used: Math.round(v.clocked * mult(v) * 60), budget: Math.round(v.budget * 60) }))
+    pct: dayPct(d), jobs: d.jobs, onPace: vs.filter(v => v.rate >= 1).length, total: vs.length,
+    budget: r1(d.budget), day: r1(d.shift > 0 ? d.shift : d.clocked + 2), onSite: r1(d.clocked),
+    best: best && { client: best.client, used: m(best.clocked), budget: m(best.budget) },
+    slow: slow.map(v => ({ client: v.client, used: m(v.clocked), budget: m(v.budget) }))
   };
 }
-const unit = basis => basis === 'man' ? 'man-min' : 'min';
 
 const TIPS = [
   'Stage the trailer and fuel the night before, so the first stop starts the minute the clock does.',
@@ -50,24 +48,26 @@ const TIPS = [
   'Do a quick walk-through first. Picking up sticks and toys before you start saves stopping mid-lawn.',
   'Keep the same crew on the same properties. They learn every gate and slope, and the time per stop drops.',
   'Keep blades sharp and the mower deck clean. A dull blade slows every pass.',
+  'Plan the route so each drive is short: group stops by street and avoid doubling back.',
   'If a property regularly runs over, tell the office. The budget may just be set too low.'
 ];
 
-export function pitch(d, basis = BASIS, goal = GOAL, seed = 0) {
-  const s = stats(d, basis), hit = s.pct >= goal, gap = goal - s.pct, u = unit(basis), lines = [];
+export function pitch(d, goal = GOAL, seed = 0) {
+  const s = stats(d), hit = s.pct >= goal, gap = goal - s.pct, lines = [];
+  const dayLine = s.budget + ' h of budgeted work in a ' + s.day + ' h day (' + s.onSite + ' h on site; the rest is driving and the hour at each end).';
   if (hit) {
+    lines.push(dayLine);
     if (s.onPace * 2 >= s.total) lines.push(s.onPace + ' of ' + s.total + ' stops came in at or under budget.');
-    if (s.best && s.best.rate > 100) lines.push('Top stop: ' + s.best.client + ' \u2014 ' + s.best.used + ' ' + u + ' on a ' + s.best.budget + ' ' + u + ' budget.');
-    if (s.saved > 0) lines.push('That saved about ' + s.saved + ' ' + (basis === 'man' ? 'man-hours' : 'hours') + ' against budget.');
+    if (s.best && s.best.budget > 0 && s.best.used < s.best.budget) lines.push('Top stop: ' + s.best.client + ' \u2014 ' + s.best.used + ' min on a ' + s.best.budget + ' min budget.');
     return { hit, pct: s.pct, title: 'Team win!', sub: (s.pct > goal ? 'Yesterday finished ' + (s.pct - goal) + ' point' + (s.pct - goal === 1 ? '' : 's') + ' above the ' + goal + '% goal.' : 'Yesterday hit the ' + goal + '% goal right on the mark.') + ' Great work, everybody.', lines, btn: 'Keep it rolling' };
   }
-  if (s.slow.length) lines.push('Slowest ' + (s.slow.length > 1 ? 'stops' : 'stop') + ': ' + s.slow.map(v => v.client + ' (' + v.used + ' ' + u + ' on a ' + v.budget + ' ' + u + ' budget)').join('; ') + '. What slowed it down? Tell the office so we can fix the budget or the plan.');
-  const a = seed % TIPS.length, b = (seed + 3) % TIPS.length;
-  lines.push(TIPS[a]); if (lines.length < 3) lines.push(TIPS[b]);
+  lines.push(dayLine);
+  if (s.slow.length) lines.push('Slowest ' + (s.slow.length > 1 ? 'stops' : 'stop') + ': ' + s.slow.map(v => v.client + ' (' + v.used + ' min on a ' + v.budget + ' min budget)').join('; ') + '. What slowed it down? Tell the office so we can fix the budget or the plan.');
+  lines.push(TIPS[seed % TIPS.length]); if (lines.length < 4) lines.push(TIPS[(seed + 3) % TIPS.length]);
   return {
     hit, pct: s.pct,
-    title: gap <= 10 ? 'So close!' : 'A fresh start today',
-    sub: (gap <= 10 ? 'Yesterday was just ' + gap + ' point' + (gap === 1 ? '' : 's') + ' short of the ' + goal + '% goal.' : 'Yesterday came in at ' + s.pct + '%, and the goal is ' + goal + '%.') + ' You can get it today.',
+    title: gap <= 8 ? 'So close!' : 'A fresh start today',
+    sub: (gap <= 8 ? 'Yesterday was just ' + gap + ' point' + (gap === 1 ? '' : 's') + ' short of the ' + goal + '% goal.' : 'Yesterday came in at ' + s.pct + '%, and the goal is ' + goal + '%.') + ' You can get it today.',
     lines, btn: "Let's do it"
   };
 }
@@ -166,15 +166,15 @@ async function start() {
     try { if (!demo && localStorage.getItem(key) === day.date) return; } catch (e) {}
     shown = true;
     try { if (!demo) localStorage.setItem(key, day.date); } catch (e) {}
-    overlay(pitch(day, BASIS, GOAL, dayNo(day.date)));
+    overlay(pitch(day, GOAL, dayNo(day.date)));
   };
 
   const demo = new URLSearchParams(location.search).get('effdemo');
   if (demo === 'win' || demo === 'miss') {
     const y = new Date(Date.now() - 864e5).toLocaleDateString('en-CA', { timeZone: TZ });
     paint.days = [demo === 'win'
-      ? { date: y, jobs: 6, budget: 6.5, clocked: 5.4, billable: 10.8, v: [['Cogar, Lisa', 0.5, 0.23, 2], ['Charles, James', 0.5, 0.45, 2], ['Hoffmann, Michael', 1, 0.7, 2], ['Napper, Glenn', 0.5, 0.62, 1], ['Lydon, Maureen', 0.5, 0.4, 1], ['Schwartz, Lewis', 3.5, 3, 2]] }
-      : { date: y, jobs: 5, budget: 5, clocked: 5.6, billable: 11.2, v: [['Meland, Greg', 0.75, 1.07, 2], ['Zoller, Walter', 0.5, 0.9, 2], ['Stone, Ralph', 0.5, 0.38, 1], ['Napper, Glenn', 1.25, 1.25, 2], ['Lydon, Maureen', 2, 1.99, 2]] }];
+      ? { date: y, jobs: 6, budget: 6.5, clocked: 5.4, first: '07:00', last: '13:30', shift: 8.5, v: [['Cogar, Lisa', 0.5, 0.23, 2], ['Charles, James', 0.5, 0.45, 2], ['Hoffmann, Michael', 1, 0.7, 2], ['Napper, Glenn', 0.5, 0.62, 1], ['Lydon, Maureen', 0.5, 0.4, 1], ['Schwartz, Lewis', 3.5, 3, 2]] }
+      : { date: y, jobs: 5, budget: 5, clocked: 5.6, first: '07:00', last: '13:00', shift: 8, v: [['Meland, Greg', 0.75, 1.07, 2], ['Zoller, Walter', 0.5, 0.9, 2], ['Stone, Ralph', 0.5, 0.38, 1], ['Napper, Glenn', 1.25, 1.25, 2], ['Lydon, Maureen', 2, 1.99, 2]] }];
     paint(); maybeShow(true); return;
   }
 

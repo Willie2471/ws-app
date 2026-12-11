@@ -182,7 +182,7 @@ function jobCard(j) {
     (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
     '<div class="meta">' + (when ? "<span>🕒 " + esc(when) + "</span>" : "") + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") +
     (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") + (isDone(j) && j.clocked > 0 ? "<span>" + j.clocked + " h clocked</span>" : "") +
-    (isDone(j) && j.clocked > 0 && j.hours > 0 ? '<span class="ef ' + (j.hours / j.clocked >= 1 ? "ok" : "lo") + '">' + Math.round(j.hours / j.clocked * 100) + "% efficiency</span>" : "") +
+    (isDone(j) && j.clocked > 0 && j.hours > 0 ? '<span class="ef ' + (j.hours / j.clocked >= 1 ? "ok" : "lo") + '">' + "pace " + Math.round(j.hours / j.clocked * 100) + "%</span>" : "") +
     (j.amount ? '<span class="amt">' + money(j.amount) + "</span>" : "") +
     (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div>" +
     (j.note ? '<div class="nt">' + esc(j.note) + "</div>" : "") +

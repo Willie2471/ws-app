@@ -124,6 +124,10 @@ SA lists a 2-man job on two rows; they are merged into one visit. The calendar k
 **Setup:** paste the new `WS-Calendar.gs` over the old one in the push-relay project, run `testCalendar` once, approve the permissions. Needs the Drive API (v3) service (the Lineup script already uses it).
 
 ## Yesterday's efficiency on Home (`efficiency.js`)
-Home shows the newest finished day's efficiency, green at or above the goal, red below. The first time someone opens Home on a new day, a pop-up goes with it: confetti and clapping hands for a win, encouragement and suggestions for a miss. After that, the percentage only. It starts over the next day.
-Settings at the top of `efficiency.js`: `GOAL` (110) and `BASIS` (`'clock'` = budgeted / clocked on-site time, as SA's Completed Report computes it; `'man'` = budgeted / man-hours, as the old PDF did).
+Efficiency = budgeted hours / the whole working day: 1 hour before the first job's clock-in to 1 hour after the last job's clock-out, so the driving between jobs counts (`WS-Calendar.gs` sets the 1 hour as `CMP_PAD_HOURS`).
+Home shows the newest finished day's percentage, green at or above `GOAL` (80, a starting point), red below. The first time someone opens Home on a new day, a pop-up goes with it: confetti and clapping hands for a win, encouragement and suggestions for a miss. After that, the percentage only. It starts over the next day.
+The calendar's per-job "pace" chip is separate: budgeted hours / clocked time for that one stop.
 Preview: `home.html?effdemo=win` or `?effdemo=miss`. Data: Firestore `config/efficiency`.
+
+## WS Lawn Wiz chat (Home)
+The search bar is gone. A round Lawn Wiz button at the bottom right opens the same chat sheet as before (same Apps Script answer service, same sign-in check).

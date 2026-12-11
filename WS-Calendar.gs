@@ -3,7 +3,7 @@
  * Publishes the "WS Master Job List" Google Sheet (built by the "WS Dispatch Calendar Sync" project) to the app:
  *   Firestore config/calendar       -> job list for the Work Calendar (no prices)
  *   Firestore config/calendarMoney  -> prices, office roles only (rules enforce it)
- *   Firestore config/efficiency     -> daily on-site totals from the Completed Report (Home's efficiency card)
+ *   Firestore config/efficiency     -> daily budget vs. full-day hours from the Completed Report (Home's efficiency card)
  * Uses the relay's own FS and api_ helpers, the same way lineupTick does.
  *
  * COMPLETED JOBS: SA's "Completed Report" (emailed ~9 PM, label NEED TO SEE/Completed Jobs) is read on every run.
@@ -241,14 +241,24 @@ function cmpApply_(jobs, money, visits) {
   });
 }
 
-// Per day totals for Home. Home picks the formula (on-site time or man-hours) and the goal, so both sums are kept.
+// Per day totals for Home. The day is measured from CMP_PAD_HOURS before the first job's clock-in to CMP_PAD_HOURS after the last
+// job's clock-out, so drive time between stops (and loading up / cleaning up) counts against the budgeted hours.
+var CMP_PAD_HOURS = 1;
+function cmpHM_(t) { var p = String(t).split(':'); return p.length < 2 ? NaN : (+p[0]) + (+p[1]) / 60; }
 function cmpEfficiency_(visits) {
   var by = {};
   visits.forEach(function (v) {
     if (!/^complete/i.test(v.status) || !(v.clocked > 0)) return;
-    var d = by[v.date] || (by[v.date] = { date: v.date, jobs: 0, budget: 0, clocked: 0, billable: 0, v: [] });
-    d.jobs++; d.budget += v.budget; d.clocked += v.clocked; d.billable += v.billable || v.clocked * v.men;
+    var d = by[v.date] || (by[v.date] = { date: v.date, jobs: 0, budget: 0, clocked: 0, first: '', last: '', v: [] });
+    d.jobs++; d.budget += v.budget; d.clocked += v.clocked;
+    if (v.start && (!d.first || v.start < d.first)) d.first = v.start;
+    if (v.end && v.end > d.last) d.last = v.end;
     d.v.push([v.client, cmpR_(v.budget), cmpR_(v.clocked), v.men]);
   });
-  return Object.keys(by).sort().slice(-14).map(function (k) { var d = by[k]; d.budget = cmpR_(d.budget); d.clocked = cmpR_(d.clocked); d.billable = cmpR_(d.billable); return d; });
+  return Object.keys(by).sort().slice(-14).map(function (k) {
+    var d = by[k], span = cmpHM_(d.last) - cmpHM_(d.first);
+    if (!(span > 0)) span = d.clocked;                       // no usable times: fall back to the clocked time
+    d.budget = cmpR_(d.budget); d.clocked = cmpR_(d.clocked); d.shift = cmpR_(span + 2 * CMP_PAD_HOURS);
+    return d;
+  });
 }
