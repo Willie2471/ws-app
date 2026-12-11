@@ -114,3 +114,16 @@ Menu > **Work Calendar**: month, week and day views of every job. Jobs come from
 **Roles:** `admin`, `office` and `lead` see prices and can **Add a job** (and edit or cancel jobs added in the app, which are marked "Added in app"). Plain `staff` can view only.
 **How it works:** the "WS Dispatch Calendar Sync" Apps Script reads both Gmail labels every 15 minutes into the "WS Master Job List" Google Sheet (tabs Jobs and Changes). `WS-Calendar.gs` (a third file in the push-relay project) publishes that sheet to Firestore `config/calendar` (jobs) and `config/calendarMoney` (prices, office roles only). Jobs added in the app live in the `calendarJobs` collection.
 After merging, publish the updated `firestore.rules` (collection `calendarJobs`, document `calendarMoney`).
+
+## Completed jobs on the Work Calendar (v1.11.0)
+SA's **Completed Report** (emailed about 9 PM, Gmail label `NEED TO SEE/Completed Jobs`) is read by `WS-Calendar.gs` every 15 minutes.
+Each visit is saved on a new **Completed** tab of the master sheet, matched to the calendar job (date + client + address) and shown as **Completed** with the real start/end, time clocked and a per-job efficiency chip.
+Stages on every SA job: **Pending dispatch** (future), **Dispatched**, **Completed**, **Not completed** (a past day we hold a report for, job not on it), plus the existing Overdue / Moved tags.
+Days before the first report show **Dispatched**, not Completed: run the Completed Report in SA for those dates and email it to the same label to backfill.
+SA lists a 2-man job on two rows; they are merged into one visit. The calendar keeps 31 days (was 7).
+**Setup:** paste the new `WS-Calendar.gs` over the old one in the push-relay project, run `testCalendar` once, approve the permissions. Needs the Drive API (v3) service (the Lineup script already uses it).
+
+## Yesterday's efficiency on Home (`efficiency.js`)
+Home shows the newest finished day's efficiency, green at or above the goal, red below. The first time someone opens Home on a new day, a pop-up goes with it: confetti and clapping hands for a win, encouragement and suggestions for a miss. After that, the percentage only. It starts over the next day.
+Settings at the top of `efficiency.js`: `GOAL` (110) and `BASIS` (`'clock'` = budgeted / clocked on-site time, as SA's Completed Report computes it; `'man'` = budgeted / man-hours, as the old PDF did).
+Preview: `home.html?effdemo=win` or `?effdemo=miss`. Data: Firestore `config/efficiency`.
