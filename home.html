@@ -27,13 +27,13 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
   .date { font-size: 20px; font-weight: 500; margin-top: 4px; }
   .weather { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 16px; color: var(--muted); }
   .weather strong { color: var(--ink); font-weight: 600; }
-  .soil { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 15px; color: var(--muted); }
-  .soil .sc { line-height: 1.35; }
+  .soil { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 15px; color: var(--muted); }
+  .soil .sc { line-height: 1.25; }
   .soil[hidden] { display: none; }
   .soil .lbl { font-weight: 600; color: var(--ink); }
   .soil .pt { white-space: nowrap; }
   .soil .pt b { color: #21A348; font-weight: 700; }
-  .soil .st { font-size: 13px; }
+  .soil .st { font-size: 13px; font-weight: 400; margin-left: 4px; }
   .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 8px; margin-top: 36px; }
   /* Grass strip along the bottom edge (decorative; sits behind everything) */
   /* Desktop / tablet: use the whole page (phone layout above is unchanged) */
@@ -89,9 +89,8 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
     <div class="soil" id="soil" hidden>
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#21A348" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>
       <div class="sc">
-        <div><span class="lbl">Today's soil temps</span></div>
+        <div><span class="lbl">Today's soil temps</span><span class="st" id="soilSt"></span></div>
         <div><span class="pt">Titusville <b id="soilT">--°</b></span> &nbsp;·&nbsp; <span class="pt">Mims <b id="soilM">--°</b></span></div>
-        <div class="st" id="soilSt"></div>
       </div>
     </div>
   </div>
@@ -279,8 +278,8 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
       document.getElementById('soilT').textContent = t + '°F';
       document.getElementById('soilM').textContent = m + '°F';
       var avg = (t + m) / 2;
-      document.getElementById('soilSt').textContent = avg >= 70 ? 'Warm-season turf: active growth' :
-        avg >= 60 ? 'Warm-season turf: growth slowing' : 'Warm-season turf: near dormant';
+      document.getElementById('soilSt').textContent = avg >= 70 ? '· active growth' :
+        avg >= 60 ? '· growth slowing' : '· near dormant';
       document.getElementById('soil').hidden = false;
     }).catch(function () { document.getElementById('soil').hidden = true; });
   }
