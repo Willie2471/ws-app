@@ -27,6 +27,13 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
   .date { font-size: 20px; font-weight: 500; margin-top: 4px; }
   .weather { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 16px; color: var(--muted); }
   .weather strong { color: var(--ink); font-weight: 600; }
+  .soil { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 15px; color: var(--muted); }
+  .soil .sc { line-height: 1.35; }
+  .soil[hidden] { display: none; }
+  .soil .lbl { font-weight: 600; color: var(--ink); }
+  .soil .pt { white-space: nowrap; }
+  .soil .pt b { color: #21A348; font-weight: 700; }
+  .soil .st { font-size: 13px; }
   .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 8px; margin-top: 36px; }
   /* Grass strip along the bottom edge (decorative; sits behind everything) */
   /* Desktop / tablet: use the whole page (phone layout above is unchanged) */
@@ -78,6 +85,14 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
         <button type="button" id="tipBtn" aria-label="Safety tip of the day" title="Safety tip of the day" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l9 4v6c0 5-3.8 8.6-9 10-5.2-1.4-9-5-9-10V6z"/><path d="M9 12l2 2 4-4"/></svg><i class="dot"></i></button>
         <a href="/#tool/help" target="_top" aria-label="Knowledge Base" title="Knowledge Base"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg></a>
       </span>
+    </div>
+    <div class="soil" id="soil" hidden>
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#21A348" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/></svg>
+      <div class="sc">
+        <div><span class="lbl">Today's soil temps</span></div>
+        <div><span class="pt">Titusville <b id="soilT">--°</b></span> &nbsp;·&nbsp; <span class="pt">Mims <b id="soilM">--°</b></span></div>
+        <div class="st" id="soilSt"></div>
+      </div>
     </div>
   </div>
 
@@ -252,6 +267,24 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
     });
   }
   weather(); setInterval(weather, 15 * 60 * 1000);
+
+  // ---- Today's soil temps (Open-Meteo model, ~2.4 in / 6 cm deep = lawn root zone; Titusville + Mims) ----
+  function soil() {
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=28.6122,28.6633&longitude=-80.8076,-80.8445' +
+      '&current=soil_temperature_6cm&temperature_unit=fahrenheit&timezone=America%2FNew_York';
+    fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+      var a = Array.isArray(j) ? j : [j];
+      var t = Math.round(a[0].current.soil_temperature_6cm), m = Math.round(a[1].current.soil_temperature_6cm);
+      if (isNaN(t) || isNaN(m)) throw 0;
+      document.getElementById('soilT').textContent = t + '°F';
+      document.getElementById('soilM').textContent = m + '°F';
+      var avg = (t + m) / 2;
+      document.getElementById('soilSt').textContent = avg >= 70 ? 'Warm-season turf: active growth' :
+        avg >= 60 ? 'Warm-season turf: growth slowing' : 'Warm-season turf: near dormant';
+      document.getElementById('soil').hidden = false;
+    }).catch(function () { document.getElementById('soil').hidden = true; });
+  }
+  soil(); setInterval(soil, 30 * 60 * 1000);
 })();
 </script>
 
