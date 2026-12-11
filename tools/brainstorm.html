@@ -182,6 +182,47 @@ button, input, textarea { font: inherit; color: inherit; }
 .zoombar .zfit { margin-left: 2px; font-size: 12.5px; border-left: 1px solid var(--line); border-radius: 0 7px 7px 0; }
 .tidying .note { transition: left .45s ease, top .45s ease, box-shadow .15s, transform .15s, opacity .2s; }
 
+
+/* Whiteboard: the second mode of the Mind map tab. Strokes are vectors, so they stay sharp at any zoom. */
+.wblayer { position: absolute; left: 0; top: 0; width: 2800px; height: 100%; z-index: 1; display: none; touch-action: none; cursor: crosshair; }
+.app.inwb .wblayer { display: block; }
+.wblayer[data-tool="hand"] { pointer-events: none; }
+.wblayer[data-tool="eraser"] { cursor: cell; }
+.wblayer path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.app.inwb .maplayer { visibility: hidden; pointer-events: none; }
+.app.inwb .mmonly, .app.inwb .mpanel, .app.inwb #undoBtn, .app.inwb #redoBtn, .app.inwb #clearBtn, .app.inwb #priChips, .app.inwb #priLbl, .app.inwb #hint { display: none !important; }
+.wbbar {
+  position: absolute; z-index: 6; left: 12px; top: 10px; display: none; flex-direction: column; gap: 6px;
+  max-width: calc(100% - 24px); padding: 6px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.2); touch-action: manipulation;
+}
+.app.inmap .wbbar { display: flex; }
+.stage .mpanel:not([hidden]) ~ .wbbar { left: 242px; }
+.wbrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.wbtools { display: flex; flex-direction: column; gap: 6px; }
+.wbtools[hidden], .wbbar.collapsed .wbtools { display: none; }
+#wbCollapse[hidden] { display: none; }
+.wbseg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; align-self: flex-start; }
+.wbseg button, .wbtool {
+  height: 32px; padding: 0 11px; border: 0; background: var(--bg); color: var(--fg); cursor: pointer;
+  font: 600 12.5px var(--font-ui); white-space: nowrap;
+}
+.wbseg button + button { border-left: 1px solid var(--line); }
+.wbseg button[aria-pressed="true"], .wbtool[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.wbtool { border: 1px solid var(--line); border-radius: 8px; padding: 0 9px; }
+.wbtool:disabled { opacity: .4; cursor: default; }
+.wbdot { width: 26px; height: 26px; padding: 0; border-radius: 50%; cursor: pointer; border: 2px solid rgba(0,0,0,.22); }
+.wbdot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--fg); }
+.wbsz { width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.wbsz i { display: block; border-radius: 50%; background: var(--fg); }
+.wbsz[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); background: var(--panel); }
+@media (max-width: 820px) { .stage .mpanel:not([hidden]) ~ .wbbar { left: 202px; } }
+@media (max-width: 700px) {
+  .wbseg button, .wbtool { height: 38px; }
+  .wbdot { width: 30px; height: 30px; }
+  .wbsz { width: 38px; height: 38px; }
+}
+
 /* Mind map layer */
 .maplayer { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .links { position: absolute; left: 0; top: 0; width: 2800px; height: 2400px; overflow: visible; pointer-events: none; }
@@ -238,8 +279,15 @@ button, input, textarea { font: inherit; color: inherit; }
 .note.dim { opacity: .22; }
 .kcard.dim { opacity: .25; }
 .app.inkb .zoombar { top: 6px; }
-.quickpri { height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font: 600 13px var(--font-ui); max-width: 168px; }
-.quickpri.need, .katt select.need { border-color: #B3261E; box-shadow: 0 0 0 2px rgba(179,38,30,.25); }
+.pribox { display: flex; align-items: center; gap: 6px; }
+.pri-sw {
+  min-width: 28px; height: 24px; padding: 0 6px; border-radius: 7px; cursor: pointer;
+  border: 2px solid rgba(0,0,0,.22); color: #fff; font: 800 11px/1 var(--font-ui); letter-spacing: .02em;
+  text-shadow: 0 1px 1px rgba(0,0,0,.35);
+}
+.pri-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--fg); }
+.priname { min-width: 40px; font-size: 12.5px; color: var(--muted); }
+.katt select.need { border-color: #B3261E; box-shadow: 0 0 0 2px rgba(179,38,30,.25); }
 .katt select { margin-top: 6px; height: 32px; padding: 0 6px; border: 1px solid rgba(0,0,0,.3); border-radius: 6px; background: #fff; font: 600 12px var(--font-ui); color: #2A2616; max-width: 100%; }
 .kcoll { border: 0; background: transparent; padding: 0; cursor: pointer; font: 700 13px var(--font-ui); color: inherit; letter-spacing: .02em; }
 .kcoll:hover { color: var(--brand); }
@@ -611,7 +659,9 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
   .quick .btn.primary { order: 1; flex: none; height: 44px; padding: 0 14px; }
   .quick .swatches { order: 2; flex: none; }
   .quick .swname { display: none; }
-  .quick .quickpri { order: 3; flex: 1 1 110px; max-width: none; height: 40px; font-size: 14px; }
+  .quick .pribox { order: 3; flex: none; }
+  .quick .pri-sw { min-width: 40px; height: 36px; font-size: 13px; }
+  .quick .priname { display: none; }
   .tools { order: 4; }
   .app.intt #toolsToggle { display: none; }
   .avatar { top: 8px; right: 12px; width: 36px; height: 36px; }
@@ -667,18 +717,19 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
       <input id="quickText" type="text" maxlength="600" placeholder="Type a thought and press Enter">
       <div class="swatches" id="swatches" role="group" aria-label="Category for new notes"></div>
       <span class="swname" id="swatchName" aria-live="polite"></span>
-      <select id="quickPri" class="quickpri" aria-required="true" aria-label="Priority (required)"></select>
+      <div class="pribox" id="quickPri" role="group" aria-label="Priority (optional)"></div>
+      <span class="priname" id="priName" aria-live="polite"></span>
       <button class="btn primary" type="submit">Add note</button>
     </form>
     <button type="button" id="toolsToggle" aria-expanded="false">Tools &amp; filters ▾</button>
     <div class="tools">
       <button class="btn small" type="button" id="undoBtn" disabled title="Undo the last change (Ctrl+Z). Keeps the last 5 steps.">Undo</button>
       <button class="btn small" type="button" id="redoBtn" disabled title="Redo (Ctrl+Y)">Redo</button>
-      <span class="sep maponly" aria-hidden="true"></span>
-      <button class="btn small accent maponly" type="button" id="mapBtn" title="Start a new mind map with a central topic">New mind map</button>
-      <button class="btn small maponly" type="button" id="arrangeBtn" title="Neatly lay out every mind map, side by side, and put moved branches back in their tidy spots">Arrange maps</button>
+      <span class="sep maponly mmonly" aria-hidden="true"></span>
+      <button class="btn small accent maponly mmonly" type="button" id="mapBtn" title="Start a new mind map with a central topic">New mind map</button>
+      <button class="btn small maponly mmonly" type="button" id="arrangeBtn" title="Neatly lay out every mind map, side by side, and put moved branches back in their tidy spots">Arrange maps</button>
       <span class="sep boardonly" aria-hidden="true"></span>
-      <button class="btn small maponly" type="button" id="folderBtn" aria-haspopup="true" aria-expanded="false" title="Mind maps you moved out of view">Map folder <span id="folderCnt"></span></button>
+      <button class="btn small maponly mmonly" type="button" id="folderBtn" aria-haspopup="true" aria-expanded="false" title="Mind maps you moved out of view">Map folder <span id="folderCnt"></span></button>
       <button class="btn small boardonly" type="button" id="tidyBtn" title="Line the sticky notes up in columns by category">Group notes</button>
       <button class="btn small" type="button" id="copyBtn" title="Copy everything as a plain list">Copy as list</button>
       <button class="btn small" type="button" id="exportBtn" title="Download a backup file">Backup</button>
@@ -705,7 +756,7 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
     <div class="chips" id="priChips" role="group" aria-labelledby="priLbl"></div>
 
 
-    <button class="btn small maponly" type="button" id="mpToggle" aria-expanded="false" title="Show your sticky notes so you can drag one onto a topic">Add from notes</button>
+    <button class="btn small maponly mmonly" type="button" id="mpToggle" aria-expanded="false" title="Show your sticky notes so you can drag one onto a topic">Add from notes</button>
     <button class="btn small" type="button" id="catEditBtn" title="Rename or recolor the note categories">Edit labels</button>
     <div class="meta">
       <span class="hint" id="hint" hidden>Tab adds a branch &middot; Enter adds a sibling &middot; Esc when done</span>
@@ -728,6 +779,7 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
       <div class="maplayer" id="maplayer">
         <svg class="links" id="links" width="2800" height="2400" aria-hidden="true"></svg>
       </div>
+      <svg class="wblayer" id="wbLayer" data-tool="pen" role="img" aria-label="Whiteboard drawing area"></svg>
     </div>
     </div>
   </main>
@@ -736,6 +788,27 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
     <button type="button" id="zoomLbl" class="zlbl" title="Reset to 100%">100%</button>
     <button type="button" id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
     <button type="button" id="zoomFit" class="zfit" title="Fit everything on screen">Fit</button>
+  </div>
+  <div class="wbbar" id="wbBar" role="toolbar" aria-label="Mind map or whiteboard">
+    <div class="wbrow">
+      <div class="wbseg" role="group" aria-label="Switch between mind map and whiteboard">
+        <button type="button" id="modeMind" aria-pressed="true">Mind map</button>
+        <button type="button" id="modeWb" aria-pressed="false">Whiteboard</button>
+      </div>
+      <button type="button" class="wbtool" id="wbCollapse" aria-expanded="true" hidden>Hide tools</button>
+    </div>
+    <div class="wbtools" id="wbTools" hidden>
+      <div class="wbrow" id="wbToolRow" role="group" aria-label="Drawing tool"></div>
+      <div class="wbrow">
+        <div class="wbrow" id="wbColors" role="group" aria-label="Ink color"></div>
+        <div class="wbrow" id="wbSizes" role="group" aria-label="Line thickness"></div>
+      </div>
+      <div class="wbrow">
+        <button type="button" class="wbtool" id="wbUndoBtn" disabled>Undo</button>
+        <button type="button" class="wbtool" id="wbRedoBtn" disabled>Redo</button>
+        <button type="button" class="wbtool" id="wbClearBtn">Clear</button>
+      </div>
+    </div>
   </div>
   <section class="kb" id="kb" hidden aria-label="5 Components of Growth">
     <aside class="inbox" id="inbox">
@@ -2161,7 +2234,7 @@ PC9odG1sPgo=
 
   function emptyUi() {
     var none = view === 'map' ? !state.nodes.some(function (n) { return !n.arch && !n.p; }) : view === 'kb' ? false : state.notes.filter(onBoard).length === 0;
-    emptyEl.hidden = !(loadedOnce && none);
+    emptyEl.hidden = !(loadedOnce && none) || (view === 'map' && mapMode === 'wb');
     emptyEl.innerHTML = view === 'map'
       ? '<strong>No mind map yet.</strong> Press New mind map to start one, then press Tab to add branches.'
       : '<strong>No sticky notes yet.</strong> Type a thought above and press Enter. Double-click anywhere on the board to drop a note there.';
@@ -3412,52 +3485,44 @@ PC9odG1sPgo=
     });
   }
 
-  var quickPri = $('#quickPri');
-  function fillPriSelect(sel, first) {
-    sel.textContent = '';
-    var o = document.createElement('option');
-    o.value = ''; o.textContent = first || 'Priority\u2026 (required)';
-    sel.appendChild(o);
-    PRIS.forEach(function (p) { var x = document.createElement('option'); x.value = p.id; x.textContent = p.label; sel.appendChild(x); });
+  // Priority is optional: three small color-coded chips (tap again to clear), like the category dots.
+  var quickPri = $('#quickPri'), priName = $('#priName'), quickPriVal = '';
+  var PRI_LETTER = { hi: 'H', mod: 'M', low: 'L' };
+  function markQuickPri() {
+    quickPri.querySelectorAll('.pri-sw').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.pri === quickPriVal ? 'true' : 'false');
+    });
+    var p = priById(quickPriVal);
+    priName.textContent = p ? p.short : '';
   }
-  fillPriSelect(quickPri);
-  quickPri.addEventListener('change', function () { quickPri.classList.remove('need'); });
+  PRIS.forEach(function (p) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'pri-sw'; b.style.background = p.color;
+    b.title = p.label; b.dataset.pri = p.id; b.textContent = PRI_LETTER[p.id] || p.short.charAt(0);
+    b.setAttribute('aria-label', p.label + ' priority');
+    b.addEventListener('click', function () { quickPriVal = quickPriVal === p.id ? '' : p.id; markQuickPri(); quickText.focus(); });
+    quickPri.appendChild(b);
+  });
+  markQuickPri();
   quick.addEventListener('submit', function (e) {
     e.preventDefault();
-    if (!priById(quickPri.value)) {
-      quickPri.classList.add('need');
-      quickPri.focus();
-      toast('Choose a priority first so this gets the right urgency.');
-      return;
-    }
     var t = quickText.value.trim();
     var el = addNote(t, activeCat);
     var nn = state.notes[state.notes.length - 1];
-    nn.pr = quickPri.value;
+    if (priById(quickPriVal)) nn.pr = quickPriVal;
     paint(nn, el);
     save();
     quickText.value = '';
-    quickPri.value = '';   // every note gets its own deliberate choice
+    quickPriVal = ''; markQuickPri();   // every note gets its own choice (or none)
     if (!t) el.querySelector('.txt').focus(); else quickText.focus();
   });
-  // A creation that has no form (double-click on the board, + Add task) asks for the priority first.
-  var priAnchor2 = null;
-  function askPriority(anchor, title, cb) {
-    openListMenu(anchor, title, PRIS.map(function (p) { return { id: p.id, label: p.label, color: p.color }; }), cb, '');
-  }
 
-  // Double-click empty board space to drop a note right there.
+  // Double-click empty board space to drop a note right there (priority is optional: set it later from the note).
   canvas.addEventListener('dblclick', function (e) {
     if (e.target !== canvas || view === 'map') return;
-    var r = canvas.getBoundingClientRect(), cx = e.clientX, cy = e.clientY;
-    if (!priAnchor2) { priAnchor2 = document.createElement('div'); priAnchor2.style.cssText = 'position:fixed;width:1px;height:1px;pointer-events:none'; document.body.appendChild(priAnchor2); }
-    priAnchor2.style.left = cx + 'px'; priAnchor2.style.top = cy + 'px';
-    askPriority(priAnchor2, 'Priority for the new note', function (pr) {
-      var el = addNote('', activeCat, { x: (cx - r.left) / zoom - NOTE_W / 2, y: (cy - r.top) / zoom - 20 });
-      var nn = state.notes[state.notes.length - 1];
-      nn.pr = pr; paint(nn, el); save();
-      el.querySelector('.txt').focus();
-    });
+    var r = canvas.getBoundingClientRect();
+    var el = addNote('', activeCat, { x: (e.clientX - r.left) / zoom - NOTE_W / 2, y: (e.clientY - r.top) / zoom - 20 });
+    el.querySelector('.txt').focus();
   });
 
   $('#mapBtn').addEventListener('click', addRoot);
@@ -4093,6 +4158,7 @@ PC9odG1sPgo=
     var t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     e.preventDefault();
+    if (view === 'map' && mapMode === 'wb') { if (k === 'y' || e.shiftKey) wbRedoOp(); else wbUndoOp(); return; }
     if (k === 'y' || e.shiftKey) redo(); else undo();
   });
 
@@ -4184,7 +4250,9 @@ PC9odG1sPgo=
       minX = Math.min(minX, x); minY = Math.min(minY, y);
       maxX = Math.max(maxX, x + w); maxY = Math.max(maxY, y + h);
     }
-    if (view !== 'board') state.nodes.forEach(function (n) {
+    var wbOn = view === 'map' && mapMode === 'wb';
+    if (wbOn) wb.strokes.forEach(function (st) { var b = wbBox(st); take(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); });
+    if (view !== 'board' && !wbOn) state.nodes.forEach(function (n) {
       var el = nodeEls.get(n.id);
       if (el && !el.hidden) take(n.x, n.y, el.offsetWidth, el.offsetHeight + 14);
     });
@@ -4245,6 +4313,8 @@ PC9odG1sPgo=
   try { stepsOff = localStorage.getItem(STEPS_KEY) === '1'; } catch (e) { /* ignore */ }
   var KZ_KEY = 'ws-brainstorm-room-kzoom', kzoom = 1;
   try { var kz0 = parseFloat(localStorage.getItem(KZ_KEY)); if (kz0 >= 0.5 && kz0 <= 1.6) kzoom = kz0; } catch (e) { /* ignore */ }
+  var mapMode = 'mind';   // the Mind map tab shows either the mind map or the whiteboard
+  try { if (localStorage.getItem('ws-brainstorm-room-mapmode') === 'wb') mapMode = 'wb'; } catch (e) { /* ignore */ }
   var view = 'board', kbDirty = false, kbDragging = false, boardScroll = { l: 0, t: 0 }, laneOpen = {};
 
   function h(tag, cls, text) {
@@ -4287,8 +4357,9 @@ PC9odG1sPgo=
     var p = freeSpot(), now = Date.now();
     var n = {
       id: uid(), text: '', cat: activeCat, x: p.x, y: p.y, z: ++zTop, ts: now,
-      lane: l.id, stat: 'todo', kord: notesIn(l.id, 'todo').length, st: now, pr: pr
+      lane: l.id, stat: 'todo', kord: notesIn(l.id, 'todo').length, st: now
     };
+    if (priById(pr)) n.pr = pr;
     state.notes.push(n);
     canvas.appendChild(makeNote(n));
     counts();
@@ -4850,7 +4921,7 @@ PC9odG1sPgo=
         if (s.id === 'todo') {
           var add = h('button', 'kadd', '+ Add task');
           add.type = 'button';
-          add.addEventListener('click', function () { askPriority(add, 'Priority for the new task', function (pr) { addTask(l, pr); }); });
+          add.addEventListener('click', function () { addTask(l); });
           cell.appendChild(add);
         }
         kgrid.appendChild(cell);
@@ -5180,6 +5251,7 @@ PC9odG1sPgo=
     tabDash.setAttribute('aria-selected', d ? 'true' : 'false');
     quickText.placeholder = k ? 'Type a task and press Enter (it lands in the inbox)' : 'Type a thought and press Enter';
     mpUi();
+    wbUi();
     emptyUi();
   }
   function setView(v) {
@@ -5202,6 +5274,305 @@ PC9odG1sPgo=
   tabKb.addEventListener('click', function () { setView('kb'); });
   tabTime.addEventListener('click', function () { setView('time'); });
   tabDash.addEventListener('click', function () { setView('dash'); });
+
+  /* ---------- Whiteboard (second mode of the Mind map tab) ----------
+     Free drawing on the same zoomable canvas. Strokes are stored as vectors on this device
+     (they are not part of the shared board sync). */
+  var WB_KEY = 'ws-brainstorm-room-whiteboard-v1', WB_MODE_KEY = 'ws-brainstorm-room-mapmode';
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var wbSvg = $('#wbLayer'), wbTools = $('#wbTools'), modeMind = $('#modeMind'), modeWb = $('#modeWb');
+  var wbUndoBtn = $('#wbUndoBtn'), wbRedoBtn = $('#wbRedoBtn'), wbClearBtn = $('#wbClearBtn');
+  var WB_COLORS = [
+    { id: 'ink', label: 'Black / white ink', css: 'var(--fg)' },
+    { id: '#D43C3C', label: 'Red', css: '#D43C3C' },
+    { id: '#F0932B', label: 'Orange', css: '#F0932B' },
+    { id: '#21A348', label: 'Green', css: '#21A348' },
+    { id: '#1F6FB2', label: 'Blue', css: '#1F6FB2' },
+    { id: '#C2428B', label: 'Pink', css: '#C2428B' }
+  ];
+  var WB_SIZES = [{ w: 2, label: 'Fine', dot: 4 }, { w: 4, label: 'Medium', dot: 8 }, { w: 9, label: 'Bold', dot: 14 }];
+  var WB_TOOLS = [
+    { id: 'pen', label: 'Pen', tip: 'Draw' },
+    { id: 'marker', label: 'Marker', tip: 'Highlighter' },
+    { id: 'eraser', label: 'Eraser', tip: 'Tap or drag over a line to remove it' },
+    { id: 'hand', label: 'Move', tip: 'Scroll around the board without drawing' }
+  ];
+  var wb = { strokes: [] }, wbTool = 'pen', wbColor = 'ink', wbW = 4;
+  var wbUndoStack = [], wbRedoStack = [], wbSaveT = 0, wbWarned = false;
+  var wbPtrs = {}, wbPtrCount = 0, wbBlocked = false, wbCur = null, wbEraseBatch = null;
+
+  function wbCss(c) { for (var i = 0; i < WB_COLORS.length; i++) if (WB_COLORS[i].id === c) return WB_COLORS[i].css; return 'var(--fg)'; }
+  function wbClean(st) {
+    if (!st || typeof st !== 'object' || !Array.isArray(st.pts) || !st.pts.length) return null;
+    var pts = [];
+    for (var i = 0; i < st.pts.length && i < 6000; i++) {
+      var q = st.pts[i];
+      if (Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])) pts.push([clamp(+q[0], 0, CANVAS_W), clamp(+q[1], 0, CANVAS_CAP)]);
+    }
+    if (!pts.length) return null;
+    var c = 'ink';
+    for (var k = 0; k < WB_COLORS.length; k++) if (WB_COLORS[k].id === st.c) c = st.c;
+    var o = { id: String(st.id || uid()), c: c, w: clamp(num(st.w, 4), 1, 24), pts: pts };
+    if (st.h) o.h = 1;
+    return o;
+  }
+  function wbLoad() {
+    try {
+      var d = JSON.parse(localStorage.getItem(WB_KEY) || 'null');
+      if (d && Array.isArray(d.strokes)) wb.strokes = d.strokes.map(wbClean).filter(Boolean);
+    } catch (e) { /* start empty */ }
+  }
+  function wbSave() {
+    clearTimeout(wbSaveT);
+    wbSaveT = setTimeout(function () {
+      try { localStorage.setItem(WB_KEY, JSON.stringify({ v: 1, strokes: wb.strokes })); }
+      catch (e) {
+        if (!wbWarned) { wbWarned = true; toast('The whiteboard is too big to save on this device. Clear some of it.'); }
+      }
+    }, 300);
+  }
+  window.addEventListener('pagehide', function () {
+    if (!wbSaveT) return;
+    clearTimeout(wbSaveT); wbSaveT = 0;
+    try { localStorage.setItem(WB_KEY, JSON.stringify({ v: 1, strokes: wb.strokes })); } catch (e) { /* ignore */ }
+  });
+
+  function wbPathD(pts) {
+    var p = pts;
+    if (p.length === 1) return 'M' + p[0][0] + ' ' + p[0][1] + 'l0.01 0';
+    var d = 'M' + p[0][0] + ' ' + p[0][1];
+    for (var i = 1; i < p.length - 1; i++) {
+      d += 'Q' + p[i][0] + ' ' + p[i][1] + ' ' + ((p[i][0] + p[i + 1][0]) / 2).toFixed(1) + ' ' + ((p[i][1] + p[i + 1][1]) / 2).toFixed(1);
+    }
+    var l = p[p.length - 1];
+    return d + 'L' + l[0] + ' ' + l[1];
+  }
+  function wbStyle(el, st) {
+    el.setAttribute('stroke', wbCss(st.c));
+    el.setAttribute('stroke-width', st.h ? st.w * 4 : st.w);
+    if (st.h) el.setAttribute('stroke-opacity', '0.35');
+    else el.removeAttribute('stroke-opacity');
+  }
+  function wbEl(st) {
+    var el = document.createElementNS(SVGNS, 'path');
+    el.setAttribute('d', wbPathD(st.pts));
+    wbStyle(el, st);
+    el.dataset.id = st.id;
+    return el;
+  }
+  function wbRenderAll() {
+    wbSvg.textContent = '';
+    wb.strokes.forEach(function (st) { wbSvg.appendChild(wbEl(st)); });
+  }
+  function wbElOf(id) {
+    var list = wbSvg.children;
+    for (var i = 0; i < list.length; i++) if (list[i].dataset.id === id) return list[i];
+    return null;
+  }
+  function wbBox(st) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    st.pts.forEach(function (q) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; });
+    var pad = (st.h ? st.w * 4 : st.w) / 2;
+    return { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
+  }
+
+  // Undo / redo: each step adds or removes whole strokes (the last 30 steps are kept).
+  function wbPush(op) {
+    wbUndoStack.push(op);
+    if (wbUndoStack.length > 30) wbUndoStack.shift();
+    wbRedoStack = [];
+    wbBtns();
+  }
+  function wbApply(op, undoing) {
+    var add = (op.t === 'add') !== !!undoing;   // add forward or delete backward => put strokes back
+    if (add) {
+      op.list.forEach(function (st) {
+        if (wb.strokes.some(function (x) { return x.id === st.id; })) return;
+        wb.strokes.push(st); wbSvg.appendChild(wbEl(st));
+      });
+    } else {
+      op.list.forEach(function (st) {
+        var i = -1;
+        for (var k = 0; k < wb.strokes.length; k++) if (wb.strokes[k].id === st.id) { i = k; break; }
+        if (i >= 0) wb.strokes.splice(i, 1);
+        var el = wbElOf(st.id); if (el) el.remove();
+      });
+    }
+    wbSave();
+  }
+  function wbUndoOp() {
+    var op = wbUndoStack.pop();
+    if (!op) { toast('Nothing to undo'); return; }
+    wbApply(op, true); wbRedoStack.push(op); wbBtns();
+  }
+  function wbRedoOp() {
+    var op = wbRedoStack.pop();
+    if (!op) { toast('Nothing to redo'); return; }
+    wbApply(op, false); wbUndoStack.push(op); wbBtns();
+  }
+  function wbBtns() {
+    wbUndoBtn.disabled = !wbUndoStack.length;
+    wbRedoBtn.disabled = !wbRedoStack.length;
+  }
+
+  // Pointer position in canvas units (the canvas is scaled by the zoom).
+  function wbPoint(e) {
+    var r = wbSvg.getBoundingClientRect();
+    return [Math.round(clamp((e.clientX - r.left) / zoom, 0, CANVAS_W) * 10) / 10, Math.round(clamp((e.clientY - r.top) / zoom, 0, canvasH) * 10) / 10];
+  }
+  function segDist(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    var x = ax + t * dx, y = ay + t * dy;
+    return Math.sqrt((px - x) * (px - x) + (py - y) * (py - y));
+  }
+  function wbErase(pt) {
+    var r = 12 / zoom;   // a fingertip-sized target at any zoom
+    for (var i = wb.strokes.length - 1; i >= 0; i--) {
+      var st = wb.strokes[i], reach = r + (st.h ? st.w * 4 : st.w) / 2, b = wbBox(st);
+      if (pt[0] < b.x0 - r || pt[0] > b.x1 + r || pt[1] < b.y0 - r || pt[1] > b.y1 + r) continue;
+      var hit = false;
+      if (st.pts.length === 1) hit = Math.abs(pt[0] - st.pts[0][0]) <= reach && Math.abs(pt[1] - st.pts[0][1]) <= reach;
+      for (var k = 1; k < st.pts.length && !hit; k++) {
+        if (segDist(pt[0], pt[1], st.pts[k - 1][0], st.pts[k - 1][1], st.pts[k][0], st.pts[k][1]) <= reach) hit = true;
+      }
+      if (hit) {
+        wb.strokes.splice(i, 1);
+        var el = wbElOf(st.id); if (el) el.remove();
+        wbEraseBatch.push(st);
+      }
+    }
+  }
+
+  function wbDrop() {   // abandon a stroke in progress (second finger, cancelled touch)
+    if (wbCur && wbCur.el) wbCur.el.remove();
+    wbCur = null;
+    if (wbEraseBatch && wbEraseBatch.length) { wbPush({ t: 'del', list: wbEraseBatch }); wbSave(); }
+    wbEraseBatch = null;
+  }
+  wbSvg.addEventListener('pointerdown', function (e) {
+    if (wbTool === 'hand') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    wbPtrs[e.pointerId] = 1; wbPtrCount++;
+    if (wbPtrCount > 1) { wbBlocked = true; wbDrop(); return; }   // two fingers: leave it to pinch-zoom
+    wbBlocked = false;
+    e.preventDefault();
+    try { wbSvg.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+    var pt = wbPoint(e);
+    if (wbTool === 'eraser') { wbEraseBatch = []; wbErase(pt); return; }
+    wbCur = { id: uid(), c: wbColor, w: wbW, pts: [pt] };
+    if (wbTool === 'marker') wbCur.h = 1;
+    wbCur.el = wbEl(wbCur);
+    wbSvg.appendChild(wbCur.el);
+  });
+  wbSvg.addEventListener('pointermove', function (e) {
+    if (!wbPtrs[e.pointerId] || wbBlocked) return;
+    var evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
+    if (!evs.length) evs = [e];
+    for (var i = 0; i < evs.length; i++) {
+      var pt = wbPoint(evs[i]);
+      if (wbEraseBatch) { wbErase(pt); continue; }
+      if (!wbCur) return;
+      var last = wbCur.pts[wbCur.pts.length - 1];
+      if (Math.abs(pt[0] - last[0]) + Math.abs(pt[1] - last[1]) < 1.5 / zoom) continue;
+      wbCur.pts.push(pt);
+    }
+    if (wbCur) wbCur.el.setAttribute('d', wbPathD(wbCur.pts));
+  });
+  function wbEnd(e, cancelled) {
+    if (!wbPtrs[e.pointerId]) return;
+    delete wbPtrs[e.pointerId]; wbPtrCount = Math.max(0, wbPtrCount - 1);
+    if (wbPtrCount === 0) wbBlocked = false;
+    if (wbBlocked) return;
+    if (cancelled) { wbDrop(); return; }
+    if (wbEraseBatch) {
+      if (wbEraseBatch.length) { wbPush({ t: 'del', list: wbEraseBatch }); wbSave(); }
+      wbEraseBatch = null;
+      return;
+    }
+    if (wbCur) {
+      var st = { id: wbCur.id, c: wbCur.c, w: wbCur.w, pts: wbCur.pts };
+      if (wbCur.h) st.h = 1;
+      wbCur.el.dataset.id = st.id;
+      wb.strokes.push(st);
+      wbCur = null;
+      wbPush({ t: 'add', list: [st] });
+      wbSave();
+    }
+  }
+  wbSvg.addEventListener('pointerup', function (e) { wbEnd(e, false); });
+  wbSvg.addEventListener('pointercancel', function (e) { wbEnd(e, true); });
+  wbSvg.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  wbClearBtn.addEventListener('click', function () {
+    if (!wb.strokes.length) { toast('The whiteboard is already empty'); return; }
+    var all = wb.strokes.slice();
+    wb.strokes = [];
+    wbSvg.textContent = '';
+    wbPush({ t: 'del', list: all });
+    wbSave();
+    toast('Whiteboard cleared', 'Undo', wbUndoOp);
+  });
+  wbUndoBtn.addEventListener('click', wbUndoOp);
+  wbRedoBtn.addEventListener('click', wbRedoOp);
+
+  // Tool, color and thickness pickers
+  function wbMark() {
+    $('#wbToolRow').querySelectorAll('.wbtool').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.tool === wbTool ? 'true' : 'false'); });
+    $('#wbColors').querySelectorAll('.wbdot').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.c === wbColor ? 'true' : 'false'); });
+    $('#wbSizes').querySelectorAll('.wbsz').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.w === wbW ? 'true' : 'false'); });
+    wbSvg.dataset.tool = wbTool;
+  }
+  WB_TOOLS.forEach(function (t) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'wbtool'; b.dataset.tool = t.id; b.textContent = t.label; b.title = t.tip;
+    b.addEventListener('click', function () { wbTool = t.id; wbMark(); });
+    $('#wbToolRow').appendChild(b);
+  });
+  WB_COLORS.forEach(function (c) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'wbdot'; b.dataset.c = c.id; b.style.background = c.css; b.title = c.label;
+    b.setAttribute('aria-label', c.label);
+    b.addEventListener('click', function () { wbColor = c.id; if (wbTool === 'eraser' || wbTool === 'hand') wbTool = 'pen'; wbMark(); });
+    $('#wbColors').appendChild(b);
+  });
+  WB_SIZES.forEach(function (z) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'wbsz'; b.dataset.w = z.w; b.title = z.label; b.setAttribute('aria-label', z.label + ' line');
+    var i = document.createElement('i'); i.style.width = i.style.height = z.dot + 'px';
+    b.appendChild(i);
+    b.addEventListener('click', function () { wbW = z.w; wbMark(); });
+    $('#wbSizes').appendChild(b);
+  });
+
+  // The switch between the two modes
+  function wbUi() {
+    var on = view === 'map' && mapMode === 'wb';
+    appRoot.classList.toggle('inwb', on);
+    modeMind.setAttribute('aria-pressed', mapMode === 'wb' ? 'false' : 'true');
+    modeWb.setAttribute('aria-pressed', mapMode === 'wb' ? 'true' : 'false');
+    wbTools.hidden = !on;
+    $('#wbCollapse').hidden = !on;
+    wbMark(); wbBtns();
+  }
+  function setMapMode(m) {
+    if (m === mapMode) return;
+    wbDrop();
+    mapMode = m;
+    try { localStorage.setItem(WB_MODE_KEY, m); } catch (e) { /* ignore */ }
+    applyView();
+    if (m === 'mind') mapSettle();
+  }
+  $('#wbCollapse').addEventListener('click', function () {
+    var bar = $('#wbBar'), c = !bar.classList.contains('collapsed');
+    bar.classList.toggle('collapsed', c);
+    this.textContent = c ? 'Show tools' : 'Hide tools';
+    this.setAttribute('aria-expanded', c ? 'false' : 'true');
+  });
+  modeMind.addEventListener('click', function () { setMapMode('mind'); });
+  modeWb.addEventListener('click', function () { setMapMode('wb'); });
+  wbLoad();
+  wbRenderAll();
 
   /* ---------- fit the board to the space the page really has ----------
      Inside a portal the page often starts well below the top of the window, so a full-window

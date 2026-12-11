@@ -49,6 +49,7 @@ html, body {
   gap: 8px;
 }
 .dash-title span { font-size: 20px; }
+.dash-ref { margin: 4px 0 0 30px; font-size: 14px; font-weight: 600; color: #15803d; }
 .dash-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .dash-btn {
   display: flex; align-items: center; gap: 6px;
@@ -331,6 +332,7 @@ td .duration-pill {
     <div class="dash-header">
       <div>
         <div class="dash-title"><span>📊</span> Activity Dashboard</div>
+        <div class="dash-ref" id="dashRef" aria-live="polite"></div>
       </div>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
         <!-- Dash Filter -->
@@ -470,10 +472,29 @@ function fmtTime(ts) {
 
 
 // ══ FILTER HELPERS ══
+// Monday 12:00am of the week that contains the given date (weeks run Monday through Sunday)
+function weekStart(date) {
+  const w = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  w.setDate(w.getDate() - ((w.getDay() + 6) % 7));
+  return w;
+}
+// The date this view covers, shown under the title: today's date, Mon–Sun range, month, or year
+function periodRefText() {
+  const now = new Date(), f = (d, o) => d.toLocaleDateString('en-US', o);
+  if (dashFilter === 'day') return f(now, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  if (dashFilter === 'week') {
+    const a = weekStart(now), b = new Date(a); b.setDate(b.getDate() + 6);
+    const sameYear = a.getFullYear() === b.getFullYear();
+    return f(a, { weekday: 'short', month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' }) + ' – ' +
+           f(b, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  if (dashFilter === 'month') return f(now, { month: 'long', year: 'numeric' });
+  return String(now.getFullYear());
+}
 function sessionInFilter(sess, filter) {
   const d = new Date(sess.start), now = new Date();
   if (filter === 'day')   return d.toDateString() === now.toDateString();
-  if (filter === 'week')  { const w = new Date(); w.setDate(now.getDate()-7); return d >= w; }
+  if (filter === 'week')  { const w = weekStart(now), e = new Date(w); e.setDate(e.getDate()+7); return d >= w && d < e; }
   if (filter === 'month') return d.getMonth()===now.getMonth() && d.getFullYear()===now.getFullYear();
   if (filter === 'year')  return d.getFullYear()===now.getFullYear();
   return false;
@@ -515,6 +536,7 @@ function renderDashboard() {
   // KPIs
   document.getElementById('kpiTotal').textContent = formatHM(totalSec);
   document.getElementById('kpiPeriodLabel').textContent = labels[dashFilter];
+  document.getElementById('dashRef').textContent = periodRefText();
   document.getElementById('kpiSessions').textContent = sessions.length;
   const avgSec = sessions.length ? Math.round(totalSec/sessions.length) : 0;
   document.getElementById('kpiAvg').textContent = sessions.length ? formatHM(avgSec) : '—';
@@ -573,9 +595,9 @@ function getBuckets(sessions) {
     const mn = hours.length ? Math.min(...hours) : 6, mx = hours.length ? Math.max(...hours) : 18;
     for (let h = mn; h <= mx; h++) { labels.push((h % 12 || 12) + (h < 12 ? 'am' : 'pm')); data.push(hrs(byHour[h])); }
   } else if (dashFilter === 'week') {
-    title = 'Hours by Day (Last 7 Days)';
-    const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], byDay = {};
-    sessions.forEach(s => { const d = new Date(s.start).getDay(); byDay[d] = (byDay[d] || 0) + s.seconds; });
+    title = 'Hours by Day (This Week, Mon–Sun)';
+    const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], byDay = {};
+    sessions.forEach(s => { const d = (new Date(s.start).getDay() + 6) % 7; byDay[d] = (byDay[d] || 0) + s.seconds; });
     for (let i = 0; i < 7; i++) { labels.push(days[i]); data.push(hrs(byDay[i])); }
   } else if (dashFilter === 'month') {
     title = 'Hours by Week (This Month)';
@@ -898,10 +920,10 @@ function periodInfo() {
   if (dashFilter === 'day')
     return { label: f(now, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }), name: 'Today', prev: null };
   if (dashFilter === 'week') {
-    const w = new Date(now); w.setDate(w.getDate() - 7);
-    const w2 = new Date(w);  w2.setDate(w2.getDate() - 7);
-    return { label: `${f(w, { month: 'short', day: 'numeric' })} – ${f(now, { month: 'short', day: 'numeric', year: 'numeric' })}`,
-             name: 'Last 7 days', prev: [w2.getTime(), w.getTime()], prevName: 'the 7 days before' };
+    const w = weekStart(now), e = new Date(w); e.setDate(e.getDate() + 6);
+    const w2 = new Date(w); w2.setDate(w2.getDate() - 7);
+    return { label: `${f(w, { month: 'short', day: 'numeric' })} – ${f(e, { month: 'short', day: 'numeric', year: 'numeric' })}`,
+             name: 'This week (Mon–Sun)', prev: [w2.getTime(), w2.getTime() + (now.getTime() - w.getTime())], prevName: 'the same stretch of last week' };
   }
   const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
   if (dashFilter === 'month')

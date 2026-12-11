@@ -764,7 +764,7 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
     <label class="sr" for="pnText">Note</label>
     <textarea id="pnText" maxlength="600" placeholder="Type a thought…"></textarea>
     <div class="pn-row"><div id="pnSw" style="display:flex;gap:8px" role="group" aria-label="Category"></div><span class="pn-name" id="pnCat"></span></div>
-    <div class="pn-row"><select id="pnPri" aria-label="Priority (required)"></select></div>
+    <div class="pn-row"><select id="pnPri" aria-label="Priority (optional)"></select></div>
     <div class="pn-row"><button class="pn-btn" id="pnCancel" type="button">Cancel</button><button class="pn-btn go" id="pnAdd" type="button">Add note</button></div>
     <div class="pn-msg" id="pnMsg" role="status"></div>
   </div>
@@ -817,7 +817,7 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
   function reset() {
     $('pnText').value = ''; $('pnMsg').textContent = '';
     var s = $('pnPri'); s.classList.remove('need');
-    s.innerHTML = '<option value="">Priority… (required)</option>' +
+    s.innerHTML = '<option value="">Priority… (optional)</option>' +
       PRIS.map(function (p) { return '<option value="' + p.id + '">' + p.label + '</option>'; }).join('');
     drawSw();
   }
@@ -866,10 +866,10 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
   function save() {
     var text = $('pnText').value.trim(), pr = $('pnPri').value, msg = $('pnMsg');
     if (!text) { msg.textContent = 'Type the note first.'; $('pnText').focus(); return; }
-    if (!pr) { $('pnPri').classList.add('need'); msg.textContent = 'Choose a priority.'; $('pnPri').focus(); return; }
     var p = freeSpot(), btn = $('pnAdd');
     var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    var data = { text: text, cat: cat, x: p.x, y: p.y, z: p.z, pr: pr, ts: Date.now() };
+    var data = { text: text, cat: cat, x: p.x, y: p.y, z: p.z, ts: Date.now() };
+    if (pr) data.pr = pr;
     btn.disabled = true; msg.textContent = 'Saving…';
     fetch(SYNC_URL, {
       method: 'POST',
