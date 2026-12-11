@@ -131,3 +131,8 @@ Preview: `home.html?effdemo=win` or `?effdemo=miss`. Data: Firestore `config/eff
 
 ## WS Lawn Wiz chat (Home)
 The search bar is gone. A round Lawn Wiz button at the bottom right opens the same chat sheet as before (same Apps Script answer service, same sign-in check).
+
+## Payroll hours (`WS-Payroll.gs`, relay file #5)
+- SA's Completed Report now has an "Assigned Resources" line (a group line like "William, Willie" above the jobs it covers). `WS-Calendar.gs` reads it (new `Resources` column on the Completed tab) and `payAdd_` adds one row per person per day with completed jobs to the **Payroll** tab (Date, Name, 8 hours). The script only adds rows from reports it has not read; edit or delete rows freely, and add Dec 7-10 by hand (no crew on those reports).
+- Pay periods: two weeks Mon-Sun from Dec 7, 2026 (Dec 7-20, Dec 21 - Jan 3, ...). `payTick` runs daily at 5 AM and, the Monday after a period ends, makes the PDF (Drive folder "WS Payroll Records"), logs it on the **Payroll Periods** tab, and opens a Support Ticket (Schedule / Payroll, assigned to Sandra) through Firestore plus a ticket-feed note, which is what triggers the usual alert.
+- Setup: add the file, run `setupPayroll` once. `payPreview` shows the current period's PDF; `payRunFor('2026-12-07')` redoes a finished period.

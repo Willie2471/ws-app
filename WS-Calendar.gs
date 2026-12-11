@@ -94,7 +94,7 @@ function calTick(force) {
  */
 var CMP_LABEL = 'NEED TO SEE/Completed Jobs';
 var CMP_TAB = 'Completed';
-var CMP_COLS = ['Key', 'Date', 'Client', 'Address', 'Budget', 'Amount', 'Start', 'End', 'Clocked', 'Men', 'Billable', 'SA Rate', 'Type', 'Status', 'Report'];
+var CMP_COLS = ['Key', 'Date', 'Client', 'Address', 'Budget', 'Amount', 'Start', 'End', 'Clocked', 'Men', 'Billable', 'SA Rate', 'Type', 'Status', 'Report', 'Resources'];
 
 function cmpNorm_(s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, ''); }
 function cmpAddr_(s) {
@@ -113,20 +113,33 @@ function cmpParse_(values, fd, ft) {
   for (var i = 0; i < values.length; i++) { if (String(values[i][0]).trim() === 'Date') { hi = i; break; } }
   if (hi < 0) return [];
   var H = {}; values[hi].forEach(function (n, k) { H[String(n).trim()] = k; });
-  var rows = [];
+  var rows = [], group = [];
   values.slice(hi + 1).forEach(function (r) {
     function g(n) { var v = r[H[n]]; return v === undefined || v === null ? '' : v; }
-    var d = g('Date'); if (!(d instanceof Date)) return;
+    var d = g('Date');
+    // SA groups the report by "Assigned Resources": a line with only that column filled (e.g. "William, Willie") starts a group,
+    // and the job rows under it belong to those people. A job row that carries its own value uses that instead.
+    if (!(d instanceof Date)) { var gr = cmpNames_(g('Assigned Resources')); if (gr.length) group = gr; return; }
     var wt = String(g('Work Type')).trim();
     if (wt && !/^work$/i.test(wt)) return;                       // only on-site work counts
     rows.push({
       date: fd(d), client: String(g('Client Name')).replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim(), address: String(g('Service Address 1')).trim(),
       budget: Number(g('Budgeted Hours')) || 0, amount: Number(g('Job Amount')) || 0, start: g('Start Time') instanceof Date ? ft(g('Start Time')) : '',
       end: g('End Time') instanceof Date ? ft(g('End Time')) : '', clocked: Number(g('Clocked Time')) || 0, men: Number(g('Number of Men')) || 1,
-      billable: Number(g('Billable Hours')) || 0, rate: Number(g('Efficiency Rate')) || 0, type: String(g('Job Type')).trim(), status: String(g('Job Status')).trim()
+      billable: Number(g('Billable Hours')) || 0, rate: Number(g('Efficiency Rate')) || 0, type: String(g('Job Type')).trim(), status: String(g('Job Status')).trim(),
+      resources: cmpNames_(g('Assigned Resources')).length ? cmpNames_(g('Assigned Resources')) : group.slice()
     });
   });
   return cmpDedupe_(rows);
+}
+// "William, Willie" -> ['William', 'Willie'] (trimmed, no repeats, A-Z)
+function cmpNames_(s) {
+  var seen = {}, out = [];
+  String(s == null ? '' : s).split(/[,;\n]+/).forEach(function (n) {
+    n = n.replace(/\s+/g, ' ').trim();
+    if (n && !seen[n.toLowerCase()]) { seen[n.toLowerCase()] = 1; out.push(n); }
+  });
+  return out.sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
 }
 function cmpDedupe_(rows) {
   var groups = {}, order = [], out = [];
@@ -144,6 +157,7 @@ function cmpDedupe_(rows) {
       for (var p in c[0]) v[p] = c[0][p];
       v.start = c.map(function (x) { return x.start; }).filter(String).sort()[0] || '';
       v.end = c.map(function (x) { return x.end; }).filter(String).sort().pop() || '';
+      v.resources = cmpNames_(c.map(function (x) { return (x.resources || []).join(','); }).join(','));
       v.key = g + '|' + v.start;
       out.push(v);
     });
@@ -181,7 +195,8 @@ function cmpIngest_(ss, props) {
   if (!fresh.length) return '';
   fresh.sort(function (a, b) { return a.msg.getDate() - b.msg.getDate(); });
   var fd = function (d) { return Utilities.formatDate(d, CAL_TZ, 'yyyy-MM-dd'); }, ft = function (d) { return Utilities.formatDate(d, CAL_TZ, 'HH:mm'); };
-  var tab = cmpTab_(ss), have = {}, rows = [];
+  var tab = cmpTab_(ss), have = {}, rows = [], pairs = [];
+  tab.getRange(1, 1, 1, CMP_COLS.length).setValues([CMP_COLS]).setFontWeight('bold');   // picks up columns added later (Resources)
   if (tab.getLastRow() > 1) tab.getRange(2, 1, tab.getLastRow() - 1, CMP_COLS.length).getValues().forEach(function (r) { if (r[0]) { have[r[0]] = rows.length; rows.push(r); } });
   var days = []; try { days = JSON.parse(props.getProperty('CMP_DAYS') || '[]'); } catch (e) {}
   var n = 0, ids = Object.keys(done);
@@ -189,7 +204,8 @@ function cmpIngest_(ss, props) {
     var visits = cmpParse_(cmpSheetValues_(f.blob), fd, ft), rep = fd(f.msg.getDate()), lo = rep, hi = rep;
     visits.forEach(function (v) {
       if (v.date < lo) lo = v.date; if (v.date > hi) hi = v.date;
-      var row = [v.key, v.date, v.client, v.address, cmpR_(v.budget), v.amount, v.start, v.end, cmpR_(v.clocked, 4), v.men, cmpR_(v.billable), cmpR_(v.rate, 4), v.type, v.status, rep];
+      var row = [v.key, v.date, v.client, v.address, cmpR_(v.budget), v.amount, v.start, v.end, cmpR_(v.clocked, 4), v.men, cmpR_(v.billable), cmpR_(v.rate, 4), v.type, v.status, rep, (v.resources || []).join(', ')];
+      if (/^complete/i.test(v.status)) (v.resources || []).forEach(function (nm) { pairs.push([v.date, nm, rep]); });
       if (v.key in have) rows[have[v.key]] = row; else { have[v.key] = rows.length; rows.push(row); }
       n++;
     });
@@ -200,9 +216,11 @@ function cmpIngest_(ss, props) {
   rows.sort(function (a, b) { return a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : String(a[2]).localeCompare(String(b[2])); });
   tab.getRange(2, 1, Math.max(tab.getLastRow(), 2), CMP_COLS.length).clearContent();
   if (rows.length) tab.getRange(2, 1, rows.length, CMP_COLS.length).setValues(rows);
+  var payNote = '';
+  try { if (typeof payAdd_ === 'function') payNote = payAdd_(ss, pairs); } catch (e) { payNote = ' Payroll not updated: ' + e; Logger.log(payNote); }   // never blocks the calendar
   props.setProperty('CMP_DONE', JSON.stringify(ids.slice(-150)));
   props.setProperty('CMP_DAYS', JSON.stringify(days.sort().slice(-300)));
-  return 'Read ' + fresh.length + ' completed report(s), ' + n + ' visit(s).';
+  return 'Read ' + fresh.length + ' completed report(s), ' + n + ' visit(s).' + payNote;
 }
 
 function cmpLoad_(ss, cutoff) {
