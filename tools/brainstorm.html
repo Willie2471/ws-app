@@ -3988,6 +3988,7 @@ PC9odG1sPgo=
   function computeDiff() {
     var cur = collect(), ups = [], dels = [], k, tc = ttCur();
     if (tc) Object.keys(tc).forEach(function (id) { cur[id] = tc[id]; });
+    wbCollect(cur);
     Object.keys(cur).forEach(function (id) {
       if (synced[id] !== cur[id].json) ups.push({ id: id, type: cur[id].type, data: cur[id].data, json: cur[id].json });
     });
@@ -4075,7 +4076,10 @@ PC9odG1sPgo=
   function applyBatch(items, full) {
     var ttIts = items.filter(function (it) { return isTT(String(it.id)); });
     items = items.filter(function (it) { return !isTT(String(it.id)); });
+    var wbIts = items.filter(function (it) { return /^wb:/.test(String(it.id)); });
+    items = items.filter(function (it) { return !/^wb:/.test(String(it.id)); });
     ttApply(ttIts, full);
+    wbApplyRemote(wbIts, full);
     if (items.length) closeEntry();   // changes from other devices end the current undo step
     var notesTouched = false, nodesTouched = false, serverIds = {};
     items.forEach(function (it) {
@@ -5458,7 +5462,7 @@ PC9odG1sPgo=
       if (!s.trim()) return null;
       var tc = 'ink';
       for (var j = 0; j < WB_COLORS.length; j++) if (WB_COLORS[j].id === st.c) tc = st.c;
-      return { id: String(st.id || uid()), tx: 1, c: tc, x: clamp(num(st.x, 0), 0, CANVAS_W), y: clamp(num(st.y, 0), 0, CANVAS_CAP), s: s, fs: clamp(num(st.fs, 28), 10, 160) };
+      return { id: String(st.id || uid()), tx: 1, c: tc, x: clamp(num(st.x, 0), 0, CANVAS_W), y: clamp(num(st.y, 0), 0, CANVAS_CAP), s: s, fs: clamp(num(st.fs, 28), 10, 160), t: num(st.t, 0) };
     }
     if (!st || typeof st !== 'object' || !Array.isArray(st.pts) || !st.pts.length) return null;
     var pts = [];
@@ -5469,7 +5473,7 @@ PC9odG1sPgo=
     if (!pts.length) return null;
     var c = 'ink';
     for (var k = 0; k < WB_COLORS.length; k++) if (WB_COLORS[k].id === st.c) c = st.c;
-    var o = { id: String(st.id || uid()), c: c, w: clamp(num(st.w, 4), 1, 24), pts: pts };
+    var o = { id: String(st.id || uid()), c: c, w: clamp(num(st.w, 4), 1, 24), pts: pts, t: num(st.t, 0) };
     if (st.h) o.h = 1;
     return o;
   }
@@ -5479,9 +5483,11 @@ PC9odG1sPgo=
       if (d && Array.isArray(d.strokes)) wb.strokes = d.strokes.map(wbClean).filter(Boolean);
     } catch (e) { /* start empty */ }
   }
-  function wbSave() {
+  function wbSave(local) {
     clearTimeout(wbSaveT);
     wbSaveT = setTimeout(function () {
+      wbSaveT = 0;
+      if (SYNC_ON && !local) schedulePush(1200);   // drawings and text are shared like notes and topics
       try { localStorage.setItem(WB_KEY, JSON.stringify({ v: 1, strokes: wb.strokes })); }
       catch (e) {
         if (!wbWarned) { wbWarned = true; toast('The whiteboard is too big to save on this device. Clear some of it.'); }
@@ -5543,6 +5549,80 @@ PC9odG1sPgo=
     for (var i = 0; i < list.length; i++) if (list[i].dataset.id === id) return list[i];
     return null;
   }
+  /* ---------- sharing the whiteboard ----------
+     One item per line or piece of text (id "wb:<id>"), sent with the notes and topics. Points are whole numbers. */
+  function wbData(st) {
+    if (st.tx) return { tx: 1, c: st.c, x: Math.round(st.x), y: Math.round(st.y), s: st.s, fs: st.fs, t: st.t || 0 };
+    var n = st.pts.length, step = Math.max(1, Math.ceil(n / 2000)), d;
+    for (;;) {
+      var p = [], lx = null, ly = null;
+      for (var i = 0; i < n; i += step) {
+        var x = Math.round(st.pts[i][0]), y = Math.round(st.pts[i][1]);
+        if (x === lx && y === ly) continue;
+        p.push(x, y); lx = x; ly = y;
+      }
+      var e = st.pts[n - 1], ex = Math.round(e[0]), ey = Math.round(e[1]);
+      if (lx !== ex || ly !== ey) p.push(ex, ey);
+      d = { c: st.c, w: st.w, p: p, t: st.t || 0 };
+      if (st.h) d.h = 1;
+      if (JSON.stringify(d).length < 30000 || step >= n) return d;
+      step = Math.ceil(step * 1.5);   // far too big for one sheet cell: thin the line out
+    }
+  }
+  function wbFromData(id, d) {
+    if (!d || typeof d !== 'object') return null;
+    if (d.tx) return wbClean({ id: id, tx: 1, c: d.c, x: d.x, y: d.y, s: d.s, fs: d.fs, t: d.t });
+    var pts = [], p = Array.isArray(d.p) ? d.p : [];
+    for (var i = 0; i + 1 < p.length; i += 2) pts.push([p[i], p[i + 1]]);
+    return wbClean({ id: id, c: d.c, w: d.w, h: d.h, pts: pts, t: d.t });
+  }
+  function wbCollect(cur) {
+    if (!wb || !wb.strokes) return;
+    wb.strokes.forEach(function (st) {
+      var d = wbData(st);
+      cur['wb:' + st.id] = { type: 'wb', data: d, json: JSON.stringify(d) };
+    });
+  }
+  function wbIndex(id) {
+    for (var i = 0; i < wb.strokes.length; i++) if (wb.strokes[i].id === id) return i;
+    return -1;
+  }
+  // What other devices changed. A line is never edited after it is drawn (text edits replace it), so merging is simple.
+  function wbApplyRemote(its, full) {
+    var changed = false, seen = {};
+    function drop(i) {
+      var st = wb.strokes[i];
+      wb.strokes.splice(i, 1);
+      var el = wbElOf(st.id); if (el) el.remove();
+      changed = true;
+    }
+    its.forEach(function (it) {
+      var key = String(it.id), id = key.slice(3), i = wbIndex(id);
+      if (it.del) {
+        if (i >= 0 && (!(key in synced) || JSON.stringify(wbData(wb.strokes[i])) === synced[key])) drop(i);
+        delete synced[key];
+        return;
+      }
+      seen[key] = 1;
+      if (i >= 0) { synced[key] = JSON.stringify(wbData(wb.strokes[i])); return; }
+      var st = wbFromData(id, it.data);
+      if (!st) return;
+      wb.strokes.push(st); wbSvg.appendChild(wbEl(st));
+      synced[key] = JSON.stringify(wbData(st));
+      changed = true;
+    });
+    if (full) {   // on a full load, a line we knew was shared but is gone now was erased by someone else
+      wb.strokes.slice().forEach(function (st) {
+        var key = 'wb:' + st.id;
+        if (!seen[key] && (key in synced)) {
+          if (JSON.stringify(wbData(st)) === synced[key]) drop(wbIndex(st.id));
+          delete synced[key];
+        }
+      });
+    }
+    if (changed) wbSave(true);
+  }
+
   function wbBox(st) {
     if (st.tx) {
       var ls = st.s.split('\n'), mx = 0;
@@ -5686,12 +5766,23 @@ PC9odG1sPgo=
       return;
     }
     if (wbCur) {
-      var st = { id: wbCur.id, c: wbCur.c, w: wbCur.w, pts: wbCur.pts };
+      var st = { id: wbCur.id, c: wbCur.c, w: wbCur.w, pts: wbCur.pts, t: Date.now() };
       if (wbCur.h) st.h = 1;
       wbCur.el.dataset.id = st.id;
-      wb.strokes.push(st);
+      var parts = [st];
+      if (st.pts.length > 1000) {   // a very long line is stored as several pieces so each piece stays small enough to share
+        parts = [];
+        for (var a = 0; a < st.pts.length - 1; a += 900) {
+          var pc = { id: a ? uid() : st.id, c: st.c, w: st.w, pts: st.pts.slice(a, a + 901), t: st.t };
+          if (st.h) pc.h = 1;
+          parts.push(pc);
+        }
+        wbCur.el.remove();
+        parts.forEach(function (pc) { wbSvg.appendChild(wbEl(pc)); });
+      }
+      parts.forEach(function (pc) { wb.strokes.push(pc); });
       wbCur = null;
-      wbPush({ t: 'add', list: [st] });
+      wbPush({ t: 'add', list: parts });
       wbSave();
     }
   }
@@ -5710,11 +5801,11 @@ PC9odG1sPgo=
     if (ed.old) {
       if (!s) { var dop = { t: 'del', list: [ed.old] }; wbApply(dop, false); wbPush(dop); }
       else if (s !== ed.old.s) {
-        var nw = { id: uid(), tx: 1, c: ed.old.c, x: ed.old.x, y: ed.old.y, s: s.slice(0, 2000), fs: ed.old.fs };
+        var nw = { id: uid(), tx: 1, c: ed.old.c, x: ed.old.x, y: ed.old.y, s: s.slice(0, 2000), fs: ed.old.fs, t: ed.old.t || Date.now() };
         var sop = { t: 'swap', from: [ed.old], to: [nw] }; wbApply(sop, false); wbPush(sop);
       }
     } else if (s) {
-      var st = { id: uid(), tx: 1, c: ed.c, x: ed.x, y: ed.y, s: s.slice(0, 2000), fs: ed.fs };
+      var st = { id: uid(), tx: 1, c: ed.c, x: ed.x, y: ed.y, s: s.slice(0, 2000), fs: ed.fs, t: Date.now() };
       wb.strokes.push(st); wbSvg.appendChild(wbEl(st));
       wbPush({ t: 'add', list: [st] }); wbSave();
     }
