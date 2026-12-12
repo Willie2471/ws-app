@@ -198,6 +198,9 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .app.inmap .wbbar { display: flex; }
 .stage .mpanel:not([hidden]) ~ .wbbar { left: 242px; }
+.wbgrip { height: 32px; width: 30px; padding: 0; border: 1px dashed var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); cursor: grab; font: 700 15px/1 var(--font-ui); touch-action: none; letter-spacing: -2px; }
+.wbgrip:active { cursor: grabbing; }
+.wbbar.moved { max-width: none; }
 .wbrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .wbtools { display: flex; flex-direction: column; gap: 6px; }
 .wbtools[hidden], .wbbar.collapsed .wbtools { display: none; }
@@ -810,6 +813,7 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
   </div>
   <div class="wbbar" id="wbBar" role="toolbar" aria-label="Mind map or whiteboard">
     <div class="wbrow">
+      <button type="button" class="wbgrip" id="wbGrip" title="Drag to move the tools out of the way (double-tap to put back)" aria-label="Move tools">⠿</button>
       <div class="wbseg" role="group" aria-label="Switch between mind map and whiteboard">
         <button type="button" id="modeMind" aria-pressed="true">Mind map</button>
         <button type="button" id="modeWb" aria-pressed="false">Whiteboard</button>
@@ -5915,6 +5919,35 @@ PC9odG1sPgo=
     this.textContent = c ? 'Show tools' : 'Hide tools';
     this.setAttribute('aria-expanded', c ? 'false' : 'true');
   });
+  // The tools can be dragged anywhere over the board so they never sit on top of what is being drawn.
+  (function () {
+    var bar = $('#wbBar'), grip = $('#wbGrip'), KEY = 'ws-brainstorm-room-wbpos', drag = null;
+    function place(x, y) {
+      var par = bar.offsetParent;   // null while the tools are hidden: then the size is unknown, so keep the saved spot
+      x = Math.max(4, par ? Math.min(x, par.clientWidth - 60) : x); y = Math.max(4, par ? Math.min(y, par.clientHeight - 40) : y);
+      bar.classList.add('moved'); bar.style.left = x + 'px'; bar.style.top = y + 'px';
+      return { x: x, y: y };
+    }
+    function reset() { bar.classList.remove('moved'); bar.style.left = ''; bar.style.top = ''; try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
+    try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv && typeof sv.x === 'number') place(sv.x, sv.y); } catch (e) { /* ignore */ }
+    grip.addEventListener('pointerdown', function (e) {
+      drag = { sx: e.clientX, sy: e.clientY, ox: bar.offsetLeft, oy: bar.offsetTop };
+      try { grip.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+      e.preventDefault();
+    });
+    grip.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var p = place(drag.ox + e.clientX - drag.sx, drag.oy + e.clientY - drag.sy);
+      drag.last = p;
+    });
+    function end() {
+      if (drag && drag.last) { try { localStorage.setItem(KEY, JSON.stringify(drag.last)); } catch (e) { /* ignore */ } }
+      drag = null;
+    }
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+    grip.addEventListener('dblclick', reset);
+  })();
   modeMind.addEventListener('click', function () { setMapMode('mind'); });
   modeWb.addEventListener('click', function () { setMapMode('wb'); });
   wbLoad();
