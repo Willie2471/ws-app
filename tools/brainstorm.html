@@ -165,8 +165,8 @@ button, input, textarea { font: inherit; color: inherit; }
   touch-action: pan-x pan-y;
 }
 /* The sizer gives the scroll area its zoomed size; the canvas inside is scaled to match. */
-.sizer { position: relative; width: 2800px; height: 2400px; }
-.canvas { position: absolute; left: 0; top: 0; width: 2800px; height: 2400px; transform-origin: 0 0; }
+.sizer { position: relative; width: 6000px; height: 2400px; }
+.canvas { position: absolute; left: 0; top: 0; width: 6000px; height: 2400px; transform-origin: 0 0; }
 .zoombar {
   position: absolute; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px;
   right: max(28px, calc(12px + env(safe-area-inset-right, 0px)));
@@ -184,10 +184,12 @@ button, input, textarea { font: inherit; color: inherit; }
 
 
 /* Whiteboard: the second mode of the Mind map tab. Strokes are vectors, so they stay sharp at any zoom. */
-.wblayer { position: absolute; left: 0; top: 0; width: 2800px; height: 100%; z-index: 1; display: none; touch-action: none; cursor: crosshair; }
+.wblayer { position: absolute; left: 0; top: 0; width: 6000px; height: 100%; z-index: 1; display: none; touch-action: none; cursor: crosshair; }
 .app.inwb .wblayer { display: block; }
 .wblayer[data-tool="hand"] { pointer-events: none; }
 .wblayer[data-tool="eraser"] { cursor: cell; }
+.wblayer[data-tool="select"] { cursor: move; }
+.wblayer[data-tool="line"], .wblayer[data-tool="arrow"] { cursor: crosshair; }
 .wblayer path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .app.inwb .maplayer { visibility: hidden; pointer-events: none; }
 .app.inwb .mmonly, .app.inwb .mpanel, .app.inwb #undoBtn, .app.inwb #redoBtn, .app.inwb #clearBtn, .app.inwb #priChips, .app.inwb #priLbl, .app.inwb #hint { display: none !important; }
@@ -228,7 +230,7 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* Mind map layer */
 .maplayer { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.links { position: absolute; left: 0; top: 0; width: 2800px; height: 2400px; overflow: visible; pointer-events: none; }
+.links { position: absolute; left: 0; top: 0; width: 6000px; height: 2400px; overflow: visible; pointer-events: none; }
 .links path { fill: none; stroke-width: 2.5; stroke-linecap: round; opacity: .9; }
 
 .node {
@@ -799,7 +801,7 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
     <div class="canvas" id="canvas">
       <div class="empty" id="empty" hidden></div>
       <div class="maplayer" id="maplayer">
-        <svg class="links" id="links" width="2800" height="2400" aria-hidden="true"></svg>
+        <svg class="links" id="links" width="6000" height="2400" aria-hidden="true"></svg>
       </div>
       <svg class="wblayer" id="wbLayer" data-tool="pen" role="img" aria-label="Whiteboard drawing area"></svg>
     </div>
@@ -1999,7 +2001,7 @@ PC9odG1sPgo=
     { id: 'money',    label: 'Money',    color: '#B7E08F' }
   ];
   var KEY = 'ws-brainstorm-room-v1';
-  var NOTE_W = 220, NOTE_H = 238, CANVAS_W = 2800, CANVAS_BASE = 2400, CANVAS_CAP = 16000, canvasH = CANVAS_BASE;
+  var NOTE_W = 220, NOTE_H = 238, CANVAS_W = 6000, CANVAS_BASE = 2400, CANVAS_CAP = 16000, canvasH = CANVAS_BASE;
 
   // The 5 Components of Growth board: each step is a swim lane, each status is a column.
   var LANES = [
@@ -2111,7 +2113,7 @@ PC9odG1sPgo=
       x: clamp(num(n.x, 40), 0, CANVAS_W - 100),
       y: clamp(num(n.y, 40), 0, CANVAS_CAP - 60),
       col: !!n.col,
-      ox: clamp(num(n.ox, 0), -2800, 2800),   // where the branch was moved by hand, relative to its tidy spot
+      ox: clamp(num(n.ox, 0), -6000, 6000),   // where the branch was moved by hand, relative to its tidy spot
       oy: clamp(num(n.oy, 0), -2400, 2400)
     };
     if (typeof n.ord === 'number' && isFinite(n.ord)) o.ord = n.ord; // order among siblings
@@ -5450,14 +5452,17 @@ PC9odG1sPgo=
   var WB_TOOLS = [
     { id: 'pen', label: 'Pen', tip: 'Draw' },
     { id: 'marker', label: 'Marker', tip: 'Highlighter' },
+    { id: 'line', label: 'Line', tip: 'Drag to draw a straight line' },
+    { id: 'arrow', label: 'Arrow', tip: 'Drag to draw an arrow' },
     { id: 'text', label: 'Text', tip: 'Tap the board and type. Tap text again to edit it.' },
     { id: 'eraser', label: 'Eraser', tip: 'Tap or drag over a line to remove it' },
-    { id: 'hand', label: 'Move', tip: 'Scroll around the board without drawing' }
+    { id: 'select', label: 'Select', tip: 'Drag any line, arrow or text to move it' },
+    { id: 'hand', label: 'Scroll', tip: 'Scroll around the board without drawing' }
   ];
   var WB_FS = { 2: 20, 4: 28, 9: 44 };   // text size follows the thickness buttons
   var wb = { strokes: [] }, wbTool = 'pen', wbColor = 'ink', wbW = 4, wbEditor = null, wbTextPt = null, wbTextTip = false;
   var wbUndoStack = [], wbRedoStack = [], wbSaveT = 0, wbWarned = false;
-  var wbPtrs = {}, wbPtrCount = 0, wbBlocked = false, wbCur = null, wbEraseBatch = null;
+  var wbMove = null, wbPtrs = {}, wbPtrCount = 0, wbBlocked = false, wbCur = null, wbEraseBatch = null;
 
   function wbCss(c) { for (var i = 0; i < WB_COLORS.length; i++) if (WB_COLORS[i].id === c) return WB_COLORS[i].css; return 'var(--fg)'; }
   function wbClean(st) {
@@ -5479,6 +5484,7 @@ PC9odG1sPgo=
     for (var k = 0; k < WB_COLORS.length; k++) if (WB_COLORS[k].id === st.c) c = st.c;
     var o = { id: String(st.id || uid()), c: c, w: clamp(num(st.w, 4), 1, 24), pts: pts, t: num(st.t, 0) };
     if (st.h) o.h = 1;
+    if (st.ln) o.ln = 1;
     return o;
   }
   function wbLoad() {
@@ -5504,8 +5510,13 @@ PC9odG1sPgo=
     try { localStorage.setItem(WB_KEY, JSON.stringify({ v: 1, strokes: wb.strokes })); } catch (e) { /* ignore */ }
   });
 
-  function wbPathD(pts) {
+  function wbPathD(pts, straight) {
     var p = pts;
+    if (straight && p.length > 1) {   // lines and arrows keep their sharp corners
+      var sd = 'M' + p[0][0] + ' ' + p[0][1];
+      for (var si = 1; si < p.length; si++) sd += 'L' + p[si][0] + ' ' + p[si][1];
+      return sd;
+    }
     if (p.length === 1) return 'M' + p[0][0] + ' ' + p[0][1] + 'l0.01 0';
     var d = 'M' + p[0][0] + ' ' + p[0][1];
     for (var i = 1; i < p.length - 1; i++) {
@@ -5539,7 +5550,7 @@ PC9odG1sPgo=
       return te;
     }
     var el = document.createElementNS(SVGNS, 'path');
-    el.setAttribute('d', wbPathD(st.pts));
+    el.setAttribute('d', wbPathD(st.pts, st.ln));
     wbStyle(el, st);
     el.dataset.id = st.id;
     return el;
@@ -5557,7 +5568,7 @@ PC9odG1sPgo=
      One item per line or piece of text (id "wb:<id>"), sent with the notes and topics. Points are whole numbers. */
   function wbData(st) {
     if (st.tx) return { tx: 1, c: st.c, x: Math.round(st.x), y: Math.round(st.y), s: st.s, fs: st.fs, t: st.t || 0 };
-    var n = st.pts.length, step = Math.max(1, Math.ceil(n / 2000)), d;
+    var n = st.pts.length, step = st.ln ? 1 : Math.max(1, Math.ceil(n / 2000)), d;
     for (;;) {
       var p = [], lx = null, ly = null;
       for (var i = 0; i < n; i += step) {
@@ -5569,6 +5580,7 @@ PC9odG1sPgo=
       if (lx !== ex || ly !== ey) p.push(ex, ey);
       d = { c: st.c, w: st.w, p: p, t: st.t || 0 };
       if (st.h) d.h = 1;
+      if (st.ln) d.ln = 1;
       if (JSON.stringify(d).length < 30000 || step >= n) return d;
       step = Math.ceil(step * 1.5);   // far too big for one sheet cell: thin the line out
     }
@@ -5578,7 +5590,7 @@ PC9odG1sPgo=
     if (d.tx) return wbClean({ id: id, tx: 1, c: d.c, x: d.x, y: d.y, s: d.s, fs: d.fs, t: d.t });
     var pts = [], p = Array.isArray(d.p) ? d.p : [];
     for (var i = 0; i + 1 < p.length; i += 2) pts.push([p[i], p[i + 1]]);
-    return wbClean({ id: id, c: d.c, w: d.w, h: d.h, pts: pts, t: d.t });
+    return wbClean({ id: id, c: d.c, w: d.w, h: d.h, ln: d.ln, pts: pts, t: d.t });
   }
   function wbCollect(cur) {
     if (!wb || !wb.strokes) return;
@@ -5720,8 +5732,44 @@ PC9odG1sPgo=
     }
   }
 
+  // Points of a straight line, or of an arrow (the line plus two short barbs at the tip).
+  function wbLinePts(a, b, arrow) {
+    var r = function (v) { return Math.round(v * 10) / 10; };
+    var pts = [[a[0], a[1]], [b[0], b[1]]];
+    if (arrow) {
+      var ang = Math.atan2(b[1] - a[1], b[0] - a[0]), hl = Math.min(10 + wbW * 4, Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.6));
+      var h1 = [r(b[0] - hl * Math.cos(ang - 0.5)), r(b[1] - hl * Math.sin(ang - 0.5))], h2 = [r(b[0] - hl * Math.cos(ang + 0.5)), r(b[1] - hl * Math.sin(ang + 0.5))];
+      pts = [[a[0], a[1]], [b[0], b[1]], h1, [b[0], b[1]], h2];
+    }
+    return pts;
+  }
+  // The top-most line or text under a point (what the Select tool and tapping text pick up).
+  function wbHit(pt, textOnly) {
+    var r = 12 / zoom;
+    for (var i = wb.strokes.length - 1; i >= 0; i--) {
+      var st = wb.strokes[i];
+      if (textOnly && !st.tx) continue;
+      var b = wbBox(st);
+      if (st.tx) { if (pt[0] >= b.x0 - 6 && pt[0] <= b.x1 + 6 && pt[1] >= b.y0 - 6 && pt[1] <= b.y1 + 6) return st; continue; }
+      var reach = r + (st.h ? st.w * 4 : st.w) / 2;
+      if (pt[0] < b.x0 - r || pt[0] > b.x1 + r || pt[1] < b.y0 - r || pt[1] > b.y1 + r) continue;
+      if (st.pts.length === 1 && Math.abs(pt[0] - st.pts[0][0]) <= reach && Math.abs(pt[1] - st.pts[0][1]) <= reach) return st;
+      for (var k = 1; k < st.pts.length; k++) if (segDist(pt[0], pt[1], st.pts[k - 1][0], st.pts[k - 1][1], st.pts[k][0], st.pts[k][1]) <= reach) return st;
+    }
+    return null;
+  }
+  // A moved copy gets a new id, so other devices see it as the old one removed and a new one added.
+  function wbMoved(st, dx, dy) {
+    var o = JSON.parse(JSON.stringify(st));
+    o.id = uid(); o.t = st.t || Date.now();
+    if (o.tx) { o.x = Math.round((o.x + dx) * 10) / 10; o.y = Math.round((o.y + dy) * 10) / 10; }
+    else o.pts = o.pts.map(function (q) { return [Math.round((q[0] + dx) * 10) / 10, Math.round((q[1] + dy) * 10) / 10]; });
+    return o;
+  }
+
   function wbDrop() {   // abandon a stroke in progress (second finger, cancelled touch)
     wbTextPt = null;
+    if (wbMove) { if (wbMove.el) wbMove.el.removeAttribute('transform'); wbMove = null; }
     if (wbCur && wbCur.el) wbCur.el.remove();
     wbCur = null;
     if (wbEraseBatch && wbEraseBatch.length) { wbPush({ t: 'del', list: wbEraseBatch }); wbSave(); }
@@ -5736,11 +5784,18 @@ PC9odG1sPgo=
     e.preventDefault();
     try { wbSvg.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
     var pt = wbPoint(e);
-    if (wbTool === 'text') { wbTextPt = pt; return; }   // opens the text box when the finger or mouse lifts
+    if (wbTool === 'select' || wbTool === 'text') {   // pick up what is under the finger; text still opens for editing on a plain tap
+      var grab = wbHit(pt, wbTool === 'text');
+      if (grab) { wbMove = { st: grab, el: wbElOf(grab.id), sx: pt[0], sy: pt[1], dx: 0, dy: 0, moved: false, pt: pt }; return; }
+      if (wbTool === 'text') wbTextPt = pt;   // opens the text box when the finger or mouse lifts
+      return;
+    }
     if (wbTool === 'eraser') { wbEraseBatch = []; wbErase(pt); return; }
     wbCur = { id: uid(), c: wbColor, w: wbW, pts: [pt] };
     if (wbTool === 'marker') wbCur.h = 1;
+    if (wbTool === 'line' || wbTool === 'arrow') { wbCur.ln = 1; wbCur.a = pt; wbCur.arrow = wbTool === 'arrow'; wbCur.pts = wbLinePts(pt, pt, false); }
     wbCur.el = wbEl(wbCur);
+    if (wbCur.ln) wbCur.el.setAttribute('d', wbPathD([pt, [pt[0] + 0.01, pt[1]]], true));
     wbSvg.appendChild(wbCur.el);
   });
   wbSvg.addEventListener('pointermove', function (e) {
@@ -5750,12 +5805,22 @@ PC9odG1sPgo=
     for (var i = 0; i < evs.length; i++) {
       var pt = wbPoint(evs[i]);
       if (wbEraseBatch) { wbErase(pt); continue; }
+      if (wbMove) {
+        var mdx = pt[0] - wbMove.sx, mdy = pt[1] - wbMove.sy;
+        if (!wbMove.moved && Math.hypot(mdx, mdy) * zoom < 6) continue;   // a plain tap is not a drag
+        var mb = wbBox(wbMove.st);
+        wbMove.moved = true;
+        wbMove.dx = clamp(mdx, -mb.x0, CANVAS_W - mb.x1); wbMove.dy = clamp(mdy, -mb.y0, CANVAS_CAP - mb.y1);
+        if (wbMove.el) wbMove.el.setAttribute('transform', 'translate(' + wbMove.dx + ' ' + wbMove.dy + ')');
+        continue;
+      }
       if (!wbCur) return;
+      if (wbCur.ln) { wbCur.pts = wbLinePts(wbCur.a, pt, wbCur.arrow); continue; }
       var last = wbCur.pts[wbCur.pts.length - 1];
       if (Math.abs(pt[0] - last[0]) + Math.abs(pt[1] - last[1]) < 1.5 / zoom) continue;
       wbCur.pts.push(pt);
     }
-    if (wbCur) wbCur.el.setAttribute('d', wbPathD(wbCur.pts));
+    if (wbCur) wbCur.el.setAttribute('d', wbPathD(wbCur.pts, wbCur.ln));
   });
   function wbEnd(e, cancelled) {
     if (!wbPtrs[e.pointerId]) return;
@@ -5763,15 +5828,25 @@ PC9odG1sPgo=
     if (wbPtrCount === 0) wbBlocked = false;
     if (wbBlocked) return;
     if (cancelled) { wbDrop(); return; }
+    if (wbMove) {
+      var mv = wbMove; wbMove = null;
+      if (mv.el) mv.el.removeAttribute('transform');
+      if (!mv.moved) { if (wbTool === 'text' && mv.st.tx) wbTextOpen(mv.pt); return; }   // tapped text: edit it
+      var nm = wbMoved(mv.st, mv.dx, mv.dy), mop = { t: 'swap', from: [mv.st], to: [nm] };
+      wbApply(mop, false); wbPush(mop);
+      return;
+    }
     if (wbTextPt) { var tp = wbTextPt; wbTextPt = null; wbTextOpen(tp); return; }
     if (wbEraseBatch) {
       if (wbEraseBatch.length) { wbPush({ t: 'del', list: wbEraseBatch }); wbSave(); }
       wbEraseBatch = null;
       return;
     }
+    if (wbCur && wbCur.ln && Math.hypot(wbCur.pts[1][0] - wbCur.a[0], wbCur.pts[1][1] - wbCur.a[1]) * zoom < 6) { wbCur.el.remove(); wbCur = null; return; }   // a tap, not a line
     if (wbCur) {
       var st = { id: wbCur.id, c: wbCur.c, w: wbCur.w, pts: wbCur.pts, t: Date.now() };
       if (wbCur.h) st.h = 1;
+      if (wbCur.ln) st.ln = 1;
       wbCur.el.dataset.id = st.id;
       var parts = [st];
       if (st.pts.length > 1000) {   // a very long line is stored as several pieces so each piece stays small enough to share
@@ -5882,7 +5957,7 @@ PC9odG1sPgo=
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'wbdot'; b.dataset.c = c.id; b.style.background = c.css; b.title = c.label;
     b.setAttribute('aria-label', c.label);
-    b.addEventListener('click', function () { wbColor = c.id; if (wbTool === 'eraser' || wbTool === 'hand') wbTool = 'pen'; wbMark(); });
+    b.addEventListener('click', function () { wbColor = c.id; if (wbTool === 'eraser' || wbTool === 'hand' || wbTool === 'select') wbTool = 'pen'; wbMark(); });
     $('#wbColors').appendChild(b);
   });
   WB_SIZES.forEach(function (z) {
