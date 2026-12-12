@@ -297,6 +297,24 @@ button, input, textarea { font: inherit; color: inherit; }
 .kgrid.steps-off .klane h3, .kgrid.steps-off .klane .ksub, .kgrid.steps-off .klane .prog, .kgrid.steps-off .klane details { display: none; }
 .kgrid.steps-off .klane .step { font-size: 10px; letter-spacing: .04em; }
 .kcard.attover { outline: 3px dashed var(--brand); outline-offset: 2px; }
+/* topic notes */
+.nb.tnote { left: 8px; bottom: -14px; width: 24px; height: 24px; font-size: 12px; border-color: var(--line); }
+.node.hasnote .nb.tnote { opacity: 1; pointer-events: auto; background: #FFF3B8; border-color: #C9A400; }
+.notepop { position: fixed; z-index: 60; width: 300px; max-width: calc(100vw - 16px); background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px -8px rgba(0,0,0,.45); padding: 10px 12px 12px; }
+.notepop .nh { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font: 700 13px/1.2 var(--font-ui); }
+.notepop .nh span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notepop .nh button, .notepop .nf button { border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 8px; min-height: 32px; padding: 0 10px; font: 600 12px var(--font-ui); cursor: pointer; }
+.notepop textarea { display: block; width: 100%; box-sizing: border-box; min-height: 130px; max-height: 50vh; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #FFFBE0; color: #1C2B21; font: 500 14px/1.4 var(--font-ui); }
+.notepop .nf { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.notepop .nf span { flex: 1; }
+/* left-to-right layout */
+.node.hz .nb.add { left: auto; right: -14px; bottom: auto; top: 50%; transform: translateY(-50%); }
+.node.hz .nb.fold { right: auto; left: 50%; top: auto; bottom: -14px; margin: 0; transform: translateX(-50%); }
+.node.hz .nb.tnote { left: auto; right: 8px; bottom: auto; top: -14px; }
+/* whiteboard text */
+.wblayer text { white-space: pre; user-select: none; -webkit-user-select: none; }
+.wblayer[data-tool="text"] { cursor: text; }
+.wbtext { position: absolute; z-index: 3; margin: 0; padding: 0; border: 0; outline: 2px dashed var(--brand); outline-offset: 3px; background: transparent; resize: none; overflow: hidden; white-space: pre; font-family: 'Kalam', var(--font-ui), sans-serif; line-height: 1.25; min-width: 120px; }
 .nb.arch { right: -9px; top: -11px; width: 22px; height: 22px; font-size: 12px; border-color: var(--line); }
 .node:not(.root) .nb.arch { display: none; }
 .att {
@@ -727,6 +745,7 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
       <button class="btn small" type="button" id="redoBtn" disabled title="Redo (Ctrl+Y)">Redo</button>
       <span class="sep maponly mmonly" aria-hidden="true"></span>
       <button class="btn small accent maponly mmonly" type="button" id="mapBtn" title="Start a new mind map with a central topic">New mind map</button>
+      <button class="btn small maponly mmonly" type="button" id="dirBtn" title="Switch every mind map between top-down and left-to-right">Layout: Vertical</button>
       <button class="btn small maponly mmonly" type="button" id="arrangeBtn" title="Neatly lay out every mind map, side by side, and put moved branches back in their tidy spots">Arrange maps</button>
       <span class="sep boardonly" aria-hidden="true"></span>
       <button class="btn small maponly mmonly" type="button" id="folderBtn" aria-haspopup="true" aria-expanded="false" title="Mind maps you moved out of view">Map folder <span id="folderCnt"></span></button>
@@ -2006,6 +2025,9 @@ PC9odG1sPgo=
     } catch (e) { return new Date(ms).toString(); }
   }
   var HG = 28, VG = 64, BRANCH_COLORS = 6;
+  var HH = 72, HV = 16;   // left-to-right layout: gap between columns, minimum gap between rows
+  var HZ_KEY = 'ws-brainstorm-room-mapdir', hz = false;   // the layout chosen with the Layout button; each map remembers its own (root.hz)
+  try { hz = localStorage.getItem(HZ_KEY) === 'h'; } catch (e) { /* ignore */ }
   var SVGNS = 'http://www.w3.org/2000/svg';
 
   var $ = function (s) { return document.querySelector(s); };
@@ -2091,6 +2113,8 @@ PC9odG1sPgo=
     if (typeof n.ord === 'number' && isFinite(n.ord)) o.ord = n.ord; // order among siblings
     if (typeof n.c === 'number') o.c = clamp(Math.round(n.c), 0, BRANCH_COLORS - 1);
     if (n.arch && !o.p) o.arch = 1;   // a mind map moved to the folder
+    if (n.hz && !o.p) o.hz = 1;   // this mind map is laid out left to right
+    if (typeof n.note === 'string' && n.note.trim()) o.note = n.note.slice(0, 2000);   // side note for this topic
     return o;
   }
   // Drop links to topics that don't exist and break any loops.
@@ -2335,6 +2359,13 @@ PC9odG1sPgo=
       fold.title = n.col ? 'Show branches' : 'Hide branches';
     }
     el.querySelector('.ntxt').setAttribute('data-ph', n.p ? 'Topic' : 'Central topic');
+    el.classList.toggle('hz', !!rootOf(n).hz);
+    var nb = el.querySelector('.nb.tnote');
+    if (nb) {
+      el.classList.toggle('hasnote', !!n.note);
+      var tip = n.note ? 'Note: ' + n.note.replace(/\s+/g, ' ').slice(0, 140) + ' (click to edit)' : 'Add a note to this topic';
+      nb.title = tip; nb.setAttribute('aria-label', n.note ? 'Edit this topic\u2019s note' : 'Add a note to this topic');
+    }
   }
 
   function caretEnd(node) {
@@ -2390,6 +2421,15 @@ PC9odG1sPgo=
         linksSvg.appendChild(path);
         linkEls.set(n.id, path);
       }
+      if (rootOf(n).hz) {   // from the parent's right edge to the child's left edge
+        var hx1 = par.x + pe.offsetWidth, hy1 = par.y + pe.offsetHeight / 2;
+        var hx2 = n.x, hy2 = n.y + ne.offsetHeight / 2;
+        var hdx = Math.max(24, Math.abs(hx2 - hx1) * 0.5);
+        path.setAttribute('d', 'M' + hx1 + ' ' + hy1 + ' C' + (hx1 + hdx) + ' ' + hy1 + ' ' + (hx2 - hdx) + ' ' + hy2 + ' ' + hx2 + ' ' + hy2);
+        path.style.stroke = colorVar(n);
+        path.style.display = '';
+        return;
+      }
       var x1 = par.x + pe.offsetWidth / 2, y1 = par.y + pe.offsetHeight;
       var x2 = n.x + ne.offsetWidth / 2, y2 = n.y;
       var dy = Math.max(24, Math.abs(y2 - y1) * 0.5);
@@ -2406,6 +2446,7 @@ PC9odG1sPgo=
     syncVisibility();
     if (!mapReady()) { layWait[rootId] = { left: leftOverride }; return 0; }
     var rootEl = nodeEls.get(rootId);
+    if (root.hz) return layoutTreeH(root, rootEl, leftOverride);
     var anchor = root.x + rootEl.offsetWidth / 2;
     var widths = {}, depthH = [];
     function sub(n, d) {
@@ -2437,14 +2478,48 @@ PC9odG1sPgo=
     drawLinks();
     return W;
   }
+  /* Left-to-right layout: the central topic on the left, branches in columns to the right. Returns the tree's height. */
+  function layoutTreeH(root, rootEl, topOverride) {
+    var heights = {}, depthW = [];
+    function sub(n, d) {
+      var el = nodeEls.get(n.id);
+      depthW[d] = Math.max(depthW[d] || 0, el.offsetWidth);
+      var total = 0;
+      (n.col ? [] : kids(n.id)).forEach(function (k) { total += sub(k, d + 1); });
+      heights[n.id] = Math.max(el.offsetHeight + HV, total);
+      return heights[n.id];
+    }
+    var H = sub(root, 0);
+    var top = topOverride !== undefined ? topOverride : Math.max(20, root.y + rootEl.offsetHeight / 2 - H / 2);
+    var xs = [root.x];
+    for (var i = 1; i < depthW.length; i++) xs[i] = xs[i - 1] + depthW[i - 1] + HH;
+    function place(n, t, d, ax, ay) {
+      var el = nodeEls.get(n.id), h = el.offsetHeight;
+      var ex = ax + (n.p ? (n.ox || 0) : 0), ey = ay + (n.p ? (n.oy || 0) : 0);
+      n.y = clamp(t + heights[n.id] / 2 - h / 2 + ey, 0, CANVAS_CAP - 60);
+      n.x = clamp(xs[d] + ex, 0, CANVAS_W - el.offsetWidth);
+      var ks = n.col ? [] : kids(n.id), tot = 0;
+      ks.forEach(function (k) { tot += heights[k.id]; });
+      var ct = t + (heights[n.id] - tot) / 2;
+      ks.forEach(function (k) { place(k, ct, d + 1, ex, ey); ct += heights[k.id]; });
+    }
+    place(root, top, 0, 0, 0);
+    subtreeAll(root).forEach(paintNode);
+    drawLinks();
+    return H;
+  }
   function layoutAll(resetMoved) {
     syncVisibility();
     if (resetMoved) state.nodes.forEach(function (n) { n.ox = 0; n.oy = 0; });
+    if (resetMoved) state.nodes.forEach(function (n) { if (!n.p) { if (hz) n.hz = 1; else delete n.hz; } });   // Arrange maps / Layout button: every map follows the chosen layout
     if (!mapReady()) { layAllWait = true; return; }
     var cursor = 40;
     state.nodes.filter(function (n) { return !n.p && !n.arch; })
-      .sort(function (a, b) { return a.x - b.x; })
-      .forEach(function (r) { cursor += layoutTree(r.id, cursor) + 60; });
+      .sort(function (a, b) { return hz ? a.y - b.y : a.x - b.x; })
+      .forEach(function (r) {
+        if (hz && resetMoved) r.x = 40;   // left-to-right maps start at the left edge and stack downward
+        cursor += layoutTree(r.id, cursor) + (hz ? 40 : 60);
+      });
   }
   function relayoutAround(n) { if (n) layoutTree(rootOf(n).id); }
 
@@ -2511,6 +2586,7 @@ PC9odG1sPgo=
       id: uid(), text: '', p: null, col: false,
       x: 0, y: 0
     };
+    if (hz) n.hz = 1;
     var at = freeRootSpot();
     n.x = clamp(at.x, 0, CANVAS_W - 200);
     n.y = clamp(at.y, 0, CANVAS_CAP - 80);
@@ -2648,12 +2724,13 @@ PC9odG1sPgo=
   var SNAP = 24;
   function placeBranch(n, dx, dy) {
     var el = nodeEls.get(n.id);
-    var cx = dx + el.offsetWidth / 2;
+    var hzb = !!rootOf(n).hz;
+    var cx = hzb ? dy + el.offsetHeight / 2 : dx + el.offsetWidth / 2;
     var sibs = kids(n.p).filter(function (s) { return s !== n; });
     var at = 0;
     sibs.forEach(function (s) {
       var se = nodeEls.get(s.id);
-      if (se && !se.hidden && s.x + se.offsetWidth / 2 < cx) at++;
+      if (se && !se.hidden && (hzb ? s.y + se.offsetHeight / 2 : s.x + se.offsetWidth / 2) < cx) at++;
     });
     sibs.splice(at, 0, n);
     sibs.forEach(function (s, i) { s.ord = i; });
@@ -2664,6 +2741,55 @@ PC9odG1sPgo=
     if (Math.abs(offy) < SNAP) offy = 0;
     n.ox = Math.round(offx); n.oy = Math.round(offy);
     layoutTree(rootOf(n).id);
+  }
+
+  /* ---------- a side note on a topic ---------- */
+  var noteEl = null, noteAnchor = null;
+  function closeNote() {
+    if (!noteEl) return;
+    noteEl.parentNode && noteEl.parentNode.removeChild(noteEl);
+    noteEl = null; noteAnchor = null;
+    document.removeEventListener('pointerdown', noteOutside, true);
+    document.removeEventListener('keydown', noteKey, true);
+  }
+  function noteOutside(e) { if (noteEl && !noteEl.contains(e.target) && !(noteAnchor && noteAnchor.contains(e.target))) closeNote(); }
+  function noteKey(e) { if (e.key === 'Escape') { var a = noteAnchor; closeNote(); if (a) a.focus(); } }
+  function openNote(n, anchor) {
+    if (noteEl && noteAnchor === anchor) { closeNote(); return; }
+    closeNote();
+    var m = h('div', 'notepop');
+    m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Note for this topic');
+    var head = h('div', 'nh'), ttl = h('span', '', 'Note \u00B7 ' + (n.text || 'Topic')), x = h('button', '', 'Done');
+    x.type = 'button'; x.addEventListener('click', closeNote);
+    head.appendChild(ttl); head.appendChild(x);
+    var ta = document.createElement('textarea');
+    ta.maxLength = 2000; ta.value = n.note || '';
+    ta.placeholder = 'A note to yourself about this topic. It stays with the topic and you can edit it any time.';
+    ta.setAttribute('aria-label', 'Note text');
+    var foot = h('div', 'nf'), st = h('span', '', n.note ? 'Saved' : ''), del = h('button', '', 'Delete note');
+    del.type = 'button';
+    foot.appendChild(st); foot.appendChild(del);
+    m.appendChild(head); m.appendChild(ta); m.appendChild(foot);
+    document.body.appendChild(m);
+    ta.addEventListener('input', function () {
+      pushUndo('note:' + n.id);
+      if (ta.value.trim()) n.note = ta.value; else delete n.note;
+      paintNode(n); save(); st.textContent = 'Saved';
+    });
+    del.addEventListener('click', function () {
+      if (!n.note) { closeNote(); return; }
+      pushUndo(); delete n.note; paintNode(n); save(); closeNote();
+      toast('Note deleted', 'Undo', undo);
+    });
+    var r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+    var left = Math.max(8, Math.min(r.left - 8, window.innerWidth - mw - 8));
+    var top = r.bottom + 8;
+    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 8);
+    m.style.left = left + 'px'; m.style.top = top + 'px';
+    noteEl = m; noteAnchor = anchor;
+    document.addEventListener('pointerdown', noteOutside, true);
+    document.addEventListener('keydown', noteKey, true);
+    ta.focus();
   }
 
   function hintShow(on) { hintEl.hidden = !on; }
@@ -2702,6 +2828,8 @@ PC9odG1sPgo=
     var rmB = mkBtn('rm', 'Delete topic and its branches', '×');
     var arB = mkBtn('arch', 'Move this mind map to the folder (out of view)', '\uD83D\uDCC1');
     arB.addEventListener('click', function () { archiveMap(n); });
+    var noteB = mkBtn('tnote', 'Add a note to this topic', '\uD83D\uDCDD');
+    noteB.addEventListener('click', function (e) { e.stopPropagation(); openNote(n, noteB); });
 
     addB.addEventListener('click', function () { addNode(n.id); });
     foldB.addEventListener('click', function () { pushUndo(); n.col = !n.col; layoutTree(rootOf(n).id); save(); });
@@ -3527,6 +3655,22 @@ PC9odG1sPgo=
 
   $('#mapBtn').addEventListener('click', addRoot);
 
+  var dirBtn = $('#dirBtn');
+  function setDir(horizontal, relayout) {
+    hz = !!horizontal;
+    try { localStorage.setItem(HZ_KEY, hz ? 'h' : 'v'); } catch (e) { /* ignore */ }
+    dirBtn.textContent = 'Layout: ' + (hz ? 'Horizontal' : 'Vertical');
+    dirBtn.setAttribute('aria-pressed', hz ? 'true' : 'false');
+    if (relayout) {
+      if (!state.nodes.length) return;
+      pushUndo(); layoutAll(true); save();
+      board.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+      toast(hz ? 'Mind maps laid out left to right' : 'Mind maps laid out top down', 'Undo', undo);
+    }
+  }
+  dirBtn.addEventListener('click', function () { setDir(!hz, true); });
+  (function () { var rs = state.nodes.filter(function (n) { return !n.p && !n.arch; }); if (rs.length) hz = rs.every(function (r) { return !!r.hz; }); setDir(hz, false); })();
+
   $('#arrangeBtn').addEventListener('click', function () {
     if (!state.nodes.length) { toast('No mind maps yet. Click New mind map to start one.'); return; }
     pushUndo();
@@ -3816,6 +3960,8 @@ PC9odG1sPgo=
     if (n.ox) o.ox = Math.round(n.ox);
     if (n.oy) o.oy = Math.round(n.oy);
     if (n.arch && !n.p) o.arch = 1;
+    if (n.hz && !n.p) o.hz = 1;
+    if (n.note) o.note = n.note;
     return o;
   }
   function withId(data, id) {
@@ -4022,6 +4168,8 @@ PC9odG1sPgo=
     if (o.ord !== undefined) m.ord = o.ord; else delete m.ord;
     if (o.c !== undefined) m.c = o.c; else delete m.c;
     if (o.arch) m.arch = 1; else delete m.arch;
+    if (o.hz) m.hz = 1; else delete m.hz;
+    if (o.note) m.note = o.note; else delete m.note;
   }
 
   /* ---------- undo and redo ----------
@@ -5294,15 +5442,24 @@ PC9odG1sPgo=
   var WB_TOOLS = [
     { id: 'pen', label: 'Pen', tip: 'Draw' },
     { id: 'marker', label: 'Marker', tip: 'Highlighter' },
+    { id: 'text', label: 'Text', tip: 'Tap the board and type. Tap text again to edit it.' },
     { id: 'eraser', label: 'Eraser', tip: 'Tap or drag over a line to remove it' },
     { id: 'hand', label: 'Move', tip: 'Scroll around the board without drawing' }
   ];
-  var wb = { strokes: [] }, wbTool = 'pen', wbColor = 'ink', wbW = 4;
+  var WB_FS = { 2: 20, 4: 28, 9: 44 };   // text size follows the thickness buttons
+  var wb = { strokes: [] }, wbTool = 'pen', wbColor = 'ink', wbW = 4, wbEditor = null, wbTextPt = null, wbTextTip = false;
   var wbUndoStack = [], wbRedoStack = [], wbSaveT = 0, wbWarned = false;
   var wbPtrs = {}, wbPtrCount = 0, wbBlocked = false, wbCur = null, wbEraseBatch = null;
 
   function wbCss(c) { for (var i = 0; i < WB_COLORS.length; i++) if (WB_COLORS[i].id === c) return WB_COLORS[i].css; return 'var(--fg)'; }
   function wbClean(st) {
+    if (st && typeof st === 'object' && st.tx) {   // a piece of typed text
+      var s = String(st.s == null ? '' : st.s).slice(0, 2000);
+      if (!s.trim()) return null;
+      var tc = 'ink';
+      for (var j = 0; j < WB_COLORS.length; j++) if (WB_COLORS[j].id === st.c) tc = st.c;
+      return { id: String(st.id || uid()), tx: 1, c: tc, x: clamp(num(st.x, 0), 0, CANVAS_W), y: clamp(num(st.y, 0), 0, CANVAS_CAP), s: s, fs: clamp(num(st.fs, 28), 10, 160) };
+    }
     if (!st || typeof st !== 'object' || !Array.isArray(st.pts) || !st.pts.length) return null;
     var pts = [];
     for (var i = 0; i < st.pts.length && i < 6000; i++) {
@@ -5353,7 +5510,24 @@ PC9odG1sPgo=
     if (st.h) el.setAttribute('stroke-opacity', '0.35');
     else el.removeAttribute('stroke-opacity');
   }
+  function wbTextFill(el, st) {
+    el.textContent = '';
+    el.setAttribute('x', st.x); el.setAttribute('y', st.y);
+    el.setAttribute('dominant-baseline', 'text-before-edge');
+    el.style.fontFamily = "'Kalam', sans-serif"; el.style.fontSize = st.fs + 'px'; el.setAttribute('fill', wbCss(st.c));
+    st.s.split('\n').forEach(function (ln, i) {
+      var t = document.createElementNS(SVGNS, 'tspan');
+      t.setAttribute('x', st.x); t.setAttribute('dy', i ? '1.25em' : '0');
+      t.textContent = ln === '' ? '\u00A0' : ln;
+      el.appendChild(t);
+    });
+  }
   function wbEl(st) {
+    if (st.tx) {
+      var te = document.createElementNS(SVGNS, 'text');
+      wbTextFill(te, st); te.dataset.id = st.id;
+      return te;
+    }
     var el = document.createElementNS(SVGNS, 'path');
     el.setAttribute('d', wbPathD(st.pts));
     wbStyle(el, st);
@@ -5370,6 +5544,11 @@ PC9odG1sPgo=
     return null;
   }
   function wbBox(st) {
+    if (st.tx) {
+      var ls = st.s.split('\n'), mx = 0;
+      ls.forEach(function (l) { if (l.length > mx) mx = l.length; });
+      return { x0: st.x, y0: st.y, x1: st.x + Math.max(20, mx * st.fs * 0.56), y1: st.y + ls.length * st.fs * 1.25 };
+    }
     var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     st.pts.forEach(function (q) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; });
     var pad = (st.h ? st.w * 4 : st.w) / 2;
@@ -5384,6 +5563,19 @@ PC9odG1sPgo=
     wbBtns();
   }
   function wbApply(op, undoing) {
+    if (op.t === 'swap') {   // an edited piece of text: out with one version, in with the other
+      var out = undoing ? op.to : op.from, inn = undoing ? op.from : op.to;
+      out.forEach(function (st) {
+        for (var q = 0; q < wb.strokes.length; q++) if (wb.strokes[q].id === st.id) { wb.strokes.splice(q, 1); break; }
+        var oe = wbElOf(st.id); if (oe) oe.remove();
+      });
+      inn.forEach(function (st) {
+        if (wb.strokes.some(function (x) { return x.id === st.id; })) return;
+        wb.strokes.push(st); wbSvg.appendChild(wbEl(st));
+      });
+      wbSave();
+      return;
+    }
     var add = (op.t === 'add') !== !!undoing;   // add forward or delete backward => put strokes back
     if (add) {
       op.list.forEach(function (st) {
@@ -5429,11 +5621,11 @@ PC9odG1sPgo=
   function wbErase(pt) {
     var r = 12 / zoom;   // a fingertip-sized target at any zoom
     for (var i = wb.strokes.length - 1; i >= 0; i--) {
-      var st = wb.strokes[i], reach = r + (st.h ? st.w * 4 : st.w) / 2, b = wbBox(st);
+      var st = wb.strokes[i], reach = st.tx ? 0 : r + (st.h ? st.w * 4 : st.w) / 2, b = wbBox(st);
       if (pt[0] < b.x0 - r || pt[0] > b.x1 + r || pt[1] < b.y0 - r || pt[1] > b.y1 + r) continue;
-      var hit = false;
-      if (st.pts.length === 1) hit = Math.abs(pt[0] - st.pts[0][0]) <= reach && Math.abs(pt[1] - st.pts[0][1]) <= reach;
-      for (var k = 1; k < st.pts.length && !hit; k++) {
+      var hit = !!st.tx;   // text is removed whole when the eraser touches it
+      if (!st.tx && st.pts.length === 1) hit = Math.abs(pt[0] - st.pts[0][0]) <= reach && Math.abs(pt[1] - st.pts[0][1]) <= reach;
+      for (var k = 1; !st.tx && k < st.pts.length && !hit; k++) {
         if (segDist(pt[0], pt[1], st.pts[k - 1][0], st.pts[k - 1][1], st.pts[k][0], st.pts[k][1]) <= reach) hit = true;
       }
       if (hit) {
@@ -5445,6 +5637,7 @@ PC9odG1sPgo=
   }
 
   function wbDrop() {   // abandon a stroke in progress (second finger, cancelled touch)
+    wbTextPt = null;
     if (wbCur && wbCur.el) wbCur.el.remove();
     wbCur = null;
     if (wbEraseBatch && wbEraseBatch.length) { wbPush({ t: 'del', list: wbEraseBatch }); wbSave(); }
@@ -5459,6 +5652,7 @@ PC9odG1sPgo=
     e.preventDefault();
     try { wbSvg.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
     var pt = wbPoint(e);
+    if (wbTool === 'text') { wbTextPt = pt; return; }   // opens the text box when the finger or mouse lifts
     if (wbTool === 'eraser') { wbEraseBatch = []; wbErase(pt); return; }
     wbCur = { id: uid(), c: wbColor, w: wbW, pts: [pt] };
     if (wbTool === 'marker') wbCur.h = 1;
@@ -5485,6 +5679,7 @@ PC9odG1sPgo=
     if (wbPtrCount === 0) wbBlocked = false;
     if (wbBlocked) return;
     if (cancelled) { wbDrop(); return; }
+    if (wbTextPt) { var tp = wbTextPt; wbTextPt = null; wbTextOpen(tp); return; }
     if (wbEraseBatch) {
       if (wbEraseBatch.length) { wbPush({ t: 'del', list: wbEraseBatch }); wbSave(); }
       wbEraseBatch = null;
@@ -5504,7 +5699,63 @@ PC9odG1sPgo=
   wbSvg.addEventListener('pointercancel', function (e) { wbEnd(e, true); });
   wbSvg.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
+  // Typed text: tap the board, type, tap anywhere else to finish. Tap a piece of text to edit it.
+  function wbTextClose() {
+    var ed = wbEditor;
+    if (!ed) return;
+    wbEditor = null;
+    var s = ed.ta.value.replace(/\s+$/, '');
+    if (ed.ta.parentNode) ed.ta.parentNode.removeChild(ed.ta);
+    if (ed.old) { var oe = wbElOf(ed.old.id); if (oe) oe.style.visibility = ''; }
+    if (ed.old) {
+      if (!s) { var dop = { t: 'del', list: [ed.old] }; wbApply(dop, false); wbPush(dop); }
+      else if (s !== ed.old.s) {
+        var nw = { id: uid(), tx: 1, c: ed.old.c, x: ed.old.x, y: ed.old.y, s: s.slice(0, 2000), fs: ed.old.fs };
+        var sop = { t: 'swap', from: [ed.old], to: [nw] }; wbApply(sop, false); wbPush(sop);
+      }
+    } else if (s) {
+      var st = { id: uid(), tx: 1, c: ed.c, x: ed.x, y: ed.y, s: s.slice(0, 2000), fs: ed.fs };
+      wb.strokes.push(st); wbSvg.appendChild(wbEl(st));
+      wbPush({ t: 'add', list: [st] }); wbSave();
+    }
+  }
+  function wbTextOpen(pt) {
+    wbTextClose();
+    var hit = null;
+    for (var i = wb.strokes.length - 1; i >= 0 && !hit; i--) {
+      var st = wb.strokes[i];
+      if (!st.tx) continue;
+      var b = wbBox(st);
+      if (pt[0] >= b.x0 - 6 && pt[0] <= b.x1 + 6 && pt[1] >= b.y0 - 6 && pt[1] <= b.y1 + 6) hit = st;
+    }
+    var fs = hit ? hit.fs : (WB_FS[wbW] || 28);
+    var x = hit ? hit.x : clamp(pt[0], 0, CANVAS_W - 160), y = hit ? hit.y : Math.max(0, pt[1] - fs * 0.6);
+    var ta = document.createElement('textarea');
+    ta.className = 'wbtext'; ta.rows = 1; ta.spellcheck = true;
+    ta.setAttribute('aria-label', 'Whiteboard text');
+    ta.style.left = x + 'px'; ta.style.top = y + 'px';
+    ta.style.fontSize = fs + 'px'; ta.style.color = wbCss(hit ? hit.c : wbColor);
+    ta.value = hit ? hit.s : '';
+    function fit() {
+      ta.style.height = '0'; ta.style.width = '0';
+      ta.style.height = Math.max(fs * 1.25, ta.scrollHeight) + 'px';
+      ta.style.width = Math.max(120, ta.scrollWidth + 4) + 'px';
+    }
+    ta.addEventListener('input', fit);
+    ta.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); ta.blur(); }
+    });
+    ta.addEventListener('blur', function () { if (wbEditor && wbEditor.ta === ta) wbTextClose(); });
+    canvas.appendChild(ta);
+    if (hit) { var he = wbElOf(hit.id); if (he) he.style.visibility = 'hidden'; }
+    wbEditor = { ta: ta, old: hit, x: x, y: y, fs: fs, c: wbColor };
+    fit(); ta.focus();
+    if (hit) { try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { /* ignore */ } }
+  }
+
   wbClearBtn.addEventListener('click', function () {
+    wbTextClose();
     if (!wb.strokes.length) { toast('The whiteboard is already empty'); return; }
     var all = wb.strokes.slice();
     wb.strokes = [];
@@ -5526,7 +5777,10 @@ PC9odG1sPgo=
   WB_TOOLS.forEach(function (t) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'wbtool'; b.dataset.tool = t.id; b.textContent = t.label; b.title = t.tip;
-    b.addEventListener('click', function () { wbTool = t.id; wbMark(); });
+    b.addEventListener('click', function () {
+      wbTool = t.id; wbMark();
+      if (t.id === 'text' && !wbTextTip) { wbTextTip = true; toast('Tap the board and type. Tap anywhere else when you are done.'); }
+    });
     $('#wbToolRow').appendChild(b);
   });
   WB_COLORS.forEach(function (c) {
@@ -5557,6 +5811,7 @@ PC9odG1sPgo=
   }
   function setMapMode(m) {
     if (m === mapMode) return;
+    wbTextClose();
     wbDrop();
     mapMode = m;
     try { localStorage.setItem(WB_MODE_KEY, m); } catch (e) { /* ignore */ }

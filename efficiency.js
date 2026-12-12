@@ -75,7 +75,7 @@ export function pitch(d, goal = GOAL, seed = 0) {
 /* ---------- Home page UI (browser only) ---------- */
 const CSS = `
 .eff{display:flex;align-items:baseline;gap:8px;margin-top:8px;font-size:16px;color:var(--muted,#5F6F65)}
-.eff b{font-size:20px;font-weight:700;letter-spacing:-.01em}.eff b.ok{color:#178A3C}.eff b.lo{color:#C62828}
+.eff b{font-size:20px;font-weight:700;letter-spacing:-.01em}.eff b.ok{color:#178A3C}.eff b.lo{color:#C62828}.eff .gl{font-size:14px;color:var(--muted,#5F6F65);white-space:nowrap}
 .eff-ov{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(20,32,26,.62);animation:effIn .25s ease-out}
 .eff-ov canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .eff-card{position:relative;width:100%;max-width:380px;max-height:92vh;max-height:92dvh;overflow-y:auto;background:#fff;border-radius:24px;padding:26px 22px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:effPop .45s cubic-bezier(.2,1.4,.4,1)}
@@ -147,7 +147,7 @@ async function start() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const anchor = document.querySelector('.weather'); if (!anchor) return;
   const pill = document.createElement('div'); pill.className = 'eff'; pill.hidden = true;
-  const lb = document.createElement('span'), pc = document.createElement('b'); pill.appendChild(lb); pill.appendChild(pc);
+  const lb = document.createElement('span'), pc = document.createElement('b'), gl = document.createElement('span'); gl.className = 'gl'; pill.appendChild(lb); pill.appendChild(pc); pill.appendChild(gl);
   anchor.parentNode.insertBefore(pill, anchor.nextSibling);
 
   let day = null, uid = '', shown = false;
@@ -155,7 +155,7 @@ async function start() {
     const today = todayET(); day = pickDay(paint.days, today);
     pill.hidden = !day; if (!day) return;
     const p = dayPct(day); lb.textContent = label(day, today);
-    pc.textContent = p + '%'; pc.className = p >= GOAL ? 'ok' : 'lo';
+    pc.textContent = p + '%'; pc.className = p >= GOAL ? 'ok' : 'lo'; gl.textContent = '\u00B7 Goal ' + GOAL + '%';
     pill.setAttribute('aria-label', lb.textContent + ' ' + p + ' percent. Goal ' + GOAL + ' percent.');
   };
   paint.days = [];
