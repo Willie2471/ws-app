@@ -757,7 +757,8 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
       <button class="btn small boardonly" type="button" id="tidyBtn" title="Line the sticky notes up in columns by category">Group notes</button>
       <button class="btn small" type="button" id="copyBtn" title="Copy everything as a plain list">Copy as list</button>
       <button class="btn small" type="button" id="exportBtn" title="Download a backup file">Backup</button>
-      <button class="btn small" type="button" id="importBtn" title="Add items from a backup file">Restore</button>
+      <button class="btn small" type="button" id="importBtn" title="Add items from a backup file (anything already on the board is skipped)">Restore</button>
+      <button class="btn small" type="button" id="dupBtn" title="Find notes, tasks and topics that are exact copies of each other and remove the extras">Remove copies</button>
       <button class="btn small" type="button" id="clearBtn">Clear board</button>
       <input type="file" id="fileIn" accept=".json,application/json" hidden>
     </div>
@@ -3802,46 +3803,109 @@ PC9odG1sPgo=
         var narr = !Array.isArray(d) && Array.isArray(d.nodes) ? d.nodes : [];
         if (!Array.isArray(arr)) throw new Error('bad');
         pushUndo();
-        var k = 0, m = 0;
+        var k = 0, m = 0, skipped = 0, fresh = {};
+        // Items keep their own ids, so restoring the same file twice (or onto a board that already has it) adds nothing new.
         arr.forEach(function (raw) {
           var n = cleanNote(raw);
           if (!n) return;
-          n.id = uid();
+          if (noteBy(n.id)) { skipped++; return; }
           n.z = ++zTop;
           state.notes.push(n);
           canvas.appendChild(makeNote(n));
+          fresh[n.id] = 1;
           k++;
         });
-        var idmap = {}, added = [];
+        var added = [];
         narr.forEach(function (raw) {
           var n = cleanNode(raw);
           if (!n) return;
-          idmap[n.id] = uid();
-          n._old = n.id;
+          if (byId(n.id)) { skipped++; return; }
           added.push(n);
         });
-        added.forEach(function (n) {
-          n.p = n.p && idmap[n.p] ? idmap[n.p] : null;
-          n.id = idmap[n._old];
-          delete n._old;
-        });
+        var have = {};
+        added.forEach(function (n) { have[n.id] = 1; });
+        added.forEach(function (n) { if (n.p && !have[n.p] && !byId(n.p)) n.p = null; });
         repairNodes(added);
         added.forEach(function (n) {
           state.nodes.push(n);
           maplayer.appendChild(makeNodeEl(n));
+          fresh[n.id] = 1;
           m++;
         });
+        // Copies of things already on the board (same words, same place in the map) are dropped, the older one stays.
+        var cp = findCopies(fresh);
+        var cn = cp.nodes.reduce(function (t, r) { return t + subtreeAll(r).length; }, 0);
+        cp.notes.forEach(removeNoteLocal);
+        cp.nodes.forEach(function (r) { subtreeAll(r).forEach(removeNodeLocal); });
+        k -= cp.notes.length; m -= cn; skipped += cp.notes.length + cn;
+        kbRefresh();
         ensureOrd();
         if (m) layoutAll();
         counts();
         save();
-        toast('Added ' + k + ' notes and ' + m + ' topics from the backup', 'Undo', undo);
+        toast('Added ' + Math.max(0, k) + ' notes and ' + Math.max(0, m) + ' topics from the backup' + (skipped ? ' (' + skipped + ' already on the board, skipped)' : ''), 'Undo', undo);
       } catch (e) {
         toast('That file isn’t a Brainstorm Room backup');
       }
       fileIn.value = '';
     };
     r.readAsText(f);
+  });
+
+  // Exact copies: notes and tasks with the same words in the same place, and topics with the same words and the same branches.
+  // Of each set the oldest stays. When `fresh` (ids just added) is given, only those are ever removed.
+  function idTime(id) { var t = /^[0-9a-z]{9,}$/.test(id) ? parseInt(id.slice(0, 8), 36) : NaN; return isFinite(t) ? t : Infinity; }   // ids start with the time they were made
+  function idOlder(a, b) { var x = idTime(a.id), y = idTime(b.id); return x === y ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : (x < y ? -1 : 1); }
+  function findCopies(fresh) {
+    function pri(x) { return fresh && fresh[x.id] ? 1 : 0; }
+    function order(a, b) { return pri(a) - pri(b) || idOlder(a, b); }
+    var notes = [], groups = {};
+    state.notes.forEach(function (n) {
+      var t = String(n.text || '').trim().toLowerCase();
+      if (!t) return;
+      var key = n.att ? 'a|' + n.att + '|' + t : n.lane ? 'l|' + n.lane + '|' + n.cat + '|' + t : 'n|' + n.cat + '|' + t;
+      (groups[key] = groups[key] || []).push(n);
+    });
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k];
+      if (g.length < 2) return;
+      g.sort(order);
+      g.slice(1).forEach(function (x) { if (!fresh || fresh[x.id]) notes.push(x); });
+    });
+    var sg = {}, gone = {}, nodes = [];
+    function sigOf(n) {
+      if (sg[n.id] !== undefined) return sg[n.id];
+      sg[n.id] = '';   // guards against a loop
+      return (sg[n.id] = String(n.text || '').trim().toLowerCase() + '(' + kids(n.id).map(sigOf).sort().join('|') + ')');
+    }
+    function visit(list) {
+      var gs = {};
+      list.forEach(function (n) { var k = sigOf(n); (gs[k] = gs[k] || []).push(n); });
+      Object.keys(gs).forEach(function (k) {
+        var g = gs[k];
+        if (g.length > 1 && k !== '()') {   // blank topics are never treated as copies
+          g.sort(order);
+          g.slice(1).forEach(function (x) { if (!fresh || fresh[x.id]) { gone[x.id] = 1; nodes.push(x); } });
+        }
+        g.forEach(function (n) { if (!gone[n.id]) visit(kids(n.id)); });
+      });
+    }
+    visit(state.nodes.filter(function (n) { return !n.p || !byId(n.p); }));
+    return { notes: notes, nodes: nodes };
+  }
+  $('#dupBtn').addEventListener('click', function () {
+    var cp = findCopies(null);
+    var nn = cp.nodes.reduce(function (t, r) { return t + subtreeAll(r).length; }, 0);
+    if (!cp.notes.length && !nn) { toast('No copies found. Every note, task and topic is different.'); return; }
+    toast('Found ' + cp.notes.length + ' copied notes or tasks and ' + nn + ' copied topics. The oldest of each stays. Remove the extras?', 'Remove', function () {
+      pushUndo();
+      var again = findCopies(null);
+      again.notes.forEach(removeNoteLocal);
+      again.nodes.forEach(function (r) { subtreeAll(r).forEach(removeNodeLocal); });
+      ensureOrd(); syncVisibility(); state.nodes.forEach(paintNode); drawLinks();
+      kbRefresh(); counts(); save();
+      toast('Removed the copies', 'Undo', undo);
+    });
   });
 
   var clearArm;
