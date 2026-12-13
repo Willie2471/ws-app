@@ -222,7 +222,18 @@ button, input, textarea { font: inherit; color: inherit; }
 .wbarch .acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .wbrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .wbtools { display: flex; flex-direction: column; gap: 6px; }
-.wbtools[hidden], .wbbar.collapsed .wbtools { display: none; }
+.wbtools[hidden] { display: none; }
+.wbmore { display: flex; flex-direction: column; gap: 6px; }
+.wbbar.collapsed .wbmore { display: none; }
+.wbquick { flex-wrap: nowrap; gap: 3px; }
+.wbquick .wbtool { flex: 1 1 0; min-width: 0; height: 46px; padding: 3px 0 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; letter-spacing: .01em; }
+.wbquick .wbtool svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.wbbar > .wbrow:first-child { flex-wrap: nowrap; gap: 5px; }
+.wbbar > .wbrow:first-child .wbseg button { padding: 0 9px; }
+.wbbar > .wbrow:first-child .wbtool { flex: none; }
+.wbur { width: 30px; padding: 0 !important; font-size: 19px !important; line-height: 1; }
+.wbcur { display: inline-block; width: 11px; height: 11px; margin-right: 5px; border-radius: 50%; vertical-align: -1px; border: 1.5px solid rgba(0,0,0,.35); background: var(--fg); }
+#wbCollapse[aria-expanded="true"] { background: var(--accent); color: var(--accent-fg); }
 #wbCollapse[hidden] { display: none; }
 .wbseg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; align-self: flex-start; }
 .wbseg button, .wbtool {
@@ -838,19 +849,21 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
         <button type="button" id="modeMind" aria-pressed="true">Mind map</button>
         <button type="button" id="modeWb" aria-pressed="false">Whiteboard</button>
       </div>
-      <button type="button" class="wbtool" id="wbCollapse" aria-expanded="true" hidden>Hide tools</button>
+      <button type="button" class="wbtool wbur" id="wbUndoBtn" title="Undo" aria-label="Undo" disabled>↶</button>
+      <button type="button" class="wbtool wbur" id="wbRedoBtn" title="Redo" aria-label="Redo" disabled>↷</button>
+      <button type="button" class="wbtool" id="wbCollapse" aria-expanded="false" title="Colors, thickness, clear and the archive" hidden><i class="wbcur" id="wbCur"></i>More ▾</button>
     </div>
     <div class="wbtools" id="wbTools" hidden>
-      <div class="wbrow" id="wbToolRow" role="group" aria-label="Drawing tool"></div>
-      <div class="wbrow">
-        <div class="wbrow" id="wbColors" role="group" aria-label="Ink color"></div>
-        <div class="wbrow" id="wbSizes" role="group" aria-label="Line thickness"></div>
-      </div>
-      <div class="wbrow">
-        <button type="button" class="wbtool" id="wbUndoBtn" disabled>Undo</button>
-        <button type="button" class="wbtool" id="wbRedoBtn" disabled>Redo</button>
-        <button type="button" class="wbtool" id="wbClearBtn">Clear</button>
-        <button type="button" class="wbtool" id="wbArchBtn" title="Groups you saved away to look at later">Archive</button>
+      <div class="wbrow wbquick" id="wbToolRow" role="group" aria-label="Drawing tool"></div>
+      <div class="wbmore" id="wbMore">
+        <div class="wbrow">
+          <div class="wbrow" id="wbColors" role="group" aria-label="Ink color"></div>
+          <div class="wbrow" id="wbSizes" role="group" aria-label="Line thickness"></div>
+        </div>
+        <div class="wbrow">
+          <button type="button" class="wbtool" id="wbClearBtn">Clear</button>
+          <button type="button" class="wbtool" id="wbArchBtn" title="Groups you saved away to look at later">Archive</button>
+        </div>
       </div>
       <div class="wbrow wbsel" id="wbSelRow" hidden>
         <span class="wbselc" id="wbSelCount"></span>
@@ -5553,6 +5566,17 @@ PC9odG1sPgo=
     { id: 'select', label: 'Select', tip: 'Drag a box around items to pick them (then Group or Archive), or drag one item to move it' },
     { id: 'hand', label: 'Scroll', tip: 'Scroll around the board without drawing' }
   ];
+  var WB_ICONS = {
+    pen: '<svg viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>',
+    marker: '<svg viewBox="0 0 24 24"><path d="M5 19h7"/><path d="M8 15l-1 3 3-1 9-9-2-2z"/><path d="M14 7l3 3"/></svg>',
+    line: '<svg viewBox="0 0 24 24"><path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.4"/><circle cx="19" cy="5" r="1.4"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg>',
+    text: '<svg viewBox="0 0 24 24"><path d="M5 6V5h14v1"/><path d="M12 5v14"/><path d="M9 19h6"/></svg>',
+    eraser: '<svg viewBox="0 0 24 24"><path d="M4 16l9-9a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3l-6 6H8z"/><path d="M8 20h12"/><path d="M9 11l6 6"/></svg>',
+    select: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="11" height="11" rx="1.5" stroke-dasharray="3 2.5"/><path d="M13 13l7 3-3 1-1 3z"/></svg>',
+    hand: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>'
+  };
+  var WB_KEYS = { pen: 'p', marker: 'm', line: 'l', arrow: 'a', text: 't', eraser: 'e', select: 'v', hand: 'h' };
   var WB_FS = { 2: 20, 4: 28, 9: 44 };   // text size follows the thickness buttons
   var wb = { strokes: [], arch: {} }, wbTool = 'pen', wbColor = 'ink', wbW = 4, wbEditor = null, wbTextPt = null, wbTextTip = false;
   var wbUndoStack = [], wbRedoStack = [], wbSaveT = 0, wbWarned = false;
@@ -6265,10 +6289,12 @@ PC9odG1sPgo=
     $('#wbColors').querySelectorAll('.wbdot').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.c === wbColor ? 'true' : 'false'); });
     $('#wbSizes').querySelectorAll('.wbsz').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.w === wbW ? 'true' : 'false'); });
     wbSvg.dataset.tool = wbTool;
+    var cd = $('#wbCur'); if (cd) cd.style.background = wbCss(wbColor);
   }
   WB_TOOLS.forEach(function (t) {
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'wbtool'; b.dataset.tool = t.id; b.textContent = t.label; b.title = t.tip;
+    b.type = 'button'; b.className = 'wbtool'; b.dataset.tool = t.id; b.title = t.label + ': ' + t.tip + (WB_KEYS[t.id] ? ' (key ' + WB_KEYS[t.id].toUpperCase() + ')' : ''); b.setAttribute('aria-label', t.label);
+    b.innerHTML = (WB_ICONS[t.id] || '') + '<span>' + t.label + '</span>';
     b.addEventListener('click', function () {
       wbTool = t.id; wbMark();
       if (t.id === 'text' && !wbTextTip) { wbTextTip = true; toast('Tap the board and type. Tap anywhere else when you are done.'); }
@@ -6299,6 +6325,7 @@ PC9odG1sPgo=
     modeWb.setAttribute('aria-pressed', mapMode === 'wb' ? 'true' : 'false');
     wbTools.hidden = !on;
     $('#wbCollapse').hidden = !on;
+    wbUndoBtn.hidden = !on; wbRedoBtn.hidden = !on;
     wbMark(); wbBtns();
   }
   function setMapMode(m) {
@@ -6310,11 +6337,27 @@ PC9odG1sPgo=
     applyView();
     if (m === 'mind') mapSettle();
   }
-  $('#wbCollapse').addEventListener('click', function () {
-    var bar = $('#wbBar'), c = !bar.classList.contains('collapsed');
-    bar.classList.toggle('collapsed', c);
-    this.textContent = c ? 'Show tools' : 'Hide tools';
-    this.setAttribute('aria-expanded', c ? 'false' : 'true');
+  var WB_MORE_KEY = 'ws-brainstorm-room-wbmore';
+  function wbMoreSet(open) {
+    $('#wbBar').classList.toggle('collapsed', !open);
+    var b = $('#wbCollapse');
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    b.lastChild.textContent = open ? 'Less ▴' : 'More ▾';
+    try { localStorage.setItem(WB_MORE_KEY, open ? '1' : '0'); } catch (e) { /* ignore */ }
+  }
+  $('#wbCollapse').addEventListener('click', function () { wbMoreSet($('#wbBar').classList.contains('collapsed')); });
+  (function () { var o = false; try { o = localStorage.getItem(WB_MORE_KEY) === '1'; } catch (e) { /* ignore */ } wbMoreSet(o); })();
+  // Keys for the Chromebook: P pen, M marker, L line, A arrow, T text, E eraser, V select, H scroll. Hold Space to scroll for a moment.
+  var wbSpacePrev = null;
+  function wbTyping(e) { var t = e.target; return t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.isContentEditable); }
+  document.addEventListener('keydown', function (e) {
+    if (view !== 'map' || mapMode !== 'wb' || e.ctrlKey || e.metaKey || e.altKey || wbTyping(e) || wbArchEl) return;
+    var k = String(e.key || '').toLowerCase();
+    if (k === ' ' && !wbSpacePrev && !wbCur && !wbMove) { wbSpacePrev = wbTool; wbTool = 'hand'; wbMark(); e.preventDefault(); return; }
+    for (var id in WB_KEYS) if (WB_KEYS[id] === k) { wbTool = id; wbSpacePrev = null; wbMark(); e.preventDefault(); return; }
+  });
+  document.addEventListener('keyup', function (e) {
+    if (e.key === ' ' && wbSpacePrev) { wbTool = wbSpacePrev; wbSpacePrev = null; wbMark(); }
   });
   // The tools can be dragged anywhere over the board so they never sit on top of what is being drawn.
   (function () {

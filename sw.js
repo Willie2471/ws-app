@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(key);
-    const net = fetch(req).then(res => { if (res.ok && res.type === 'basic') cache.put(key, res.clone()); return res; });
+    const net = fetch(req, { cache: 'no-cache' }).then(res => { if (res.ok && res.type === 'basic') cache.put(key, res.clone()); return res; });
     if (!hit) return net;
     return Promise.race([net.catch(() => hit), new Promise(r => setTimeout(() => r(hit), 4000))]);
   })());
