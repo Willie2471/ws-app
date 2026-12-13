@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.11.0";
+const VERSION = "1.12.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -523,3 +523,40 @@ $("pushToggle").addEventListener("change", async e => {
   catch (err) { e.target.checked = !e.target.checked; say("pushMsg", nice(err), "err"); }
 });
 pushOK().then(ok => { if (ok) onMessage(getMessaging(app), p => { const d = p.data || p.notification || {}; toast((d.title || "WS") + (d.body ? ": " + d.body : "")); }); });
+
+/* ---------- new version reminder ----------
+   Looks at the live app.js now and then. When the version there is newer than the one running, a light banner
+   offers a refresh. Each new version is announced once only, and the banner waits until nothing else
+   (sign-in, safety tip, training) is on screen so it never sits on top of another notice. */
+const verNum = v => String(v).split(".").map(n => parseInt(n, 10) || 0);
+const verNewer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+let verPending = null, verLast = 0, verTimer = 0;
+function verBusy() {
+  return !me || !$("tipGate").hidden || !$("trainIntro").hidden || !$("trainBar").hidden;
+}
+function verShow() {
+  if (!verPending) return;
+  if (verBusy()) { clearTimeout(verTimer); verTimer = setTimeout(verShow, 4000); return; }
+  let seen = ""; try { seen = localStorage.getItem("wsVerSeen") || ""; } catch {}
+  if (seen === verPending) { verPending = null; return; }
+  try { localStorage.setItem("wsVerSeen", verPending); } catch {}   // announced: never again for this version
+  $("updVer").textContent = "v" + verPending;
+  $("updBar").hidden = false;
+  clearTimeout(verTimer); verTimer = setTimeout(() => { $("updBar").hidden = true; }, 20000);
+  verPending = null;
+}
+async function verCheck() {
+  if (document.visibilityState !== "visible" || Date.now() - verLast < 5 * 60 * 1000) return;
+  verLast = Date.now();
+  try {
+    const r = await fetch("app.js?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const m = (await r.text()).match(/const VERSION = "([\d.]+)"/);
+    if (m && verNewer(m[1], VERSION)) { verPending = m[1]; verShow(); }
+  } catch {}
+}
+$("updGo").addEventListener("click", () => location.reload());
+$("updX").addEventListener("click", () => { $("updBar").hidden = true; });
+setTimeout(verCheck, 20000);
+setInterval(verCheck, 10 * 60 * 1000);
+document.addEventListener("visibilitychange", verCheck);

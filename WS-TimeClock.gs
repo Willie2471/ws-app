@@ -4,8 +4,9 @@
  *
  * Everything is set in the app: Profile > Time clock (admin). Settings live in Firestore config/timeclock:
  *   url (wall clock link), remind (on/off), inTime, outTime ("HH:mm", Eastern), uids (who gets reminded).
- * Reminders go out only on days with jobs on the Work Calendar. SA cannot be read, so a reminder is sent
- * even if the person already punched.
+ * Reminders go out only on days that have DISPATCHED jobs (jobs on the Daily Dispatch report, which arrives about
+ * 3 AM, plus completed jobs). Jobs that are only Pending Dispatch do not count. SA cannot be read, so a reminder
+ * is sent even if the person already punched.
  *
  * SETUP: pick  setupTimeClock  and Run once. Then  testClockReminder  sends a sample to the admin's phone.
  * Uses the relay's own FS, api_, doc_, users_ and send_ helpers. No new permissions.
@@ -59,12 +60,16 @@ function clkConfig_() {
   if (r.code !== 200) throw new Error('timeclock settings ' + r.code + ' ' + r.body.slice(0, 200));
   return doc_(JSON.parse(r.body));
 }
-// Any live job today: from the SA list the Work Calendar publishes, or added in the app.
+// A dispatched job today: one that came in on the Daily Dispatch report (or is already completed), or one added by hand in the app.
+// Jobs that are only Pending Dispatch (the month-ahead list) do not count.
+function clkDispatched_(j) {
+  return j.source === 'Daily' || j.source === 'Completed' || j.done === 1 || /^dispatched/i.test(String(j.status || ''));
+}
 function clkHasJobs_(day) {
   var r = api_(FS + '/config/calendar');
   if (r.code === 200) {
     var jobs = JSON.parse(doc_(JSON.parse(r.body)).json || '[]');
-    if (jobs.some(function (j) { return j.date === day && j.flag !== 'Moved' && j.flag !== 'Dropped' && j.flag !== 'Cancelled'; })) return true;
+    if (jobs.some(function (j) { return j.date === day && clkDispatched_(j) && j.flag !== 'Moved' && j.flag !== 'Dropped' && j.flag !== 'Cancelled'; })) return true;
   } else console.error('calendar read ' + r.code + ' ' + r.body.slice(0, 200));
   var q = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: {
     from: [{ collectionId: 'calendarJobs' }],

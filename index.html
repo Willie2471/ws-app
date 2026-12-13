@@ -140,6 +140,13 @@ h2{margin:4px 0 12px;font-size:1.15rem}
 #tipGate .tgtip{margin:14px 0 6px;padding:12px 14px;text-align:left;background:#FFF8E6;border:1.5px solid #F2A900;border-radius:12px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:.9rem;opacity:0;pointer-events:none;transition:.25s;z-index:9}
 #toast.show{opacity:1}
+#updBar{position:fixed;left:10px;right:56px;top:calc(8px + env(safe-area-inset-top));z-index:25;max-width:420px;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #BFE3C8;border-left:4px solid #21A348;border-radius:12px;padding:7px 8px 7px 12px;box-shadow:0 2px 10px rgba(0,0,0,.16);font-size:.85rem;color:#14201A}
+#updBar[hidden]{display:none}
+#updBar span{flex:1;min-width:0}
+#updBar b{font-weight:700}
+#updBar button{border:0;border-radius:8px;padding:6px 11px;font:inherit;font-weight:700;cursor:pointer}
+#updGo{background:#21A348;color:#fff}
+#updX{background:transparent;color:#5C6F63;padding:6px 8px!important}
 </style>
 </head>
 <body>
@@ -213,7 +220,7 @@ h2{margin:4px 0 12px;font-size:1.15rem}
           <p class="hint">Admin only. The link is shared with signed-in staff.</p>
           <label class="f" for="clockUrl">Service Autopilot wall clock link</label>
           <input id="clockUrl" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
-          <div class="row" style="margin-top:14px"><div><strong>Punch reminders</strong><p class="hint">Only on days with jobs on the Work Calendar.</p></div>
+          <div class="row" style="margin-top:14px"><div><strong>Punch reminders</strong><p class="hint">Only on days with dispatched jobs (Pending Dispatch jobs don’t count).</p></div>
             <label class="sw"><input type="checkbox" id="clockRemind" aria-label="Punch reminders"><span></span></label></div>
           <label class="f" for="clockIn">Clock-in reminder</label><input id="clockIn" type="time">
           <label class="f" for="clockOut">Clock-out reminder</label><input id="clockOut" type="time">
@@ -237,6 +244,7 @@ h2{margin:4px 0 12px;font-size:1.15rem}
   <button id="avatarBtn" type="button" aria-label="Open my profile"></button>
   <button id="menuTab" type="button" aria-label="Open menu"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
 </div>
+<div id="updBar" role="status" hidden><span>New version <b id="updVer"></b> is ready. Refresh to update.</span><button id="updGo" type="button">Refresh</button><button id="updX" type="button" aria-label="Dismiss">✕</button></div>
 <div id="toast" role="status"></div>
 
 <script src="firebase-config.js"></script>

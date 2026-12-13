@@ -74,7 +74,9 @@ export function pitch(d, goal = GOAL, seed = 0) {
 
 /* ---------- Home page UI (browser only) ---------- */
 const CSS = `
-.eff{display:flex;align-items:baseline;gap:8px;margin-top:8px;font-size:16px;color:var(--muted,#5F6F65)}
+.eff{display:flex;align-items:baseline;gap:8px;margin-top:8px;font-size:16px;color:var(--muted,#5F6F65);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.eff::after{content:'\u203A';font-size:20px;line-height:1;color:var(--muted,#5F6F65)}
+.eff:focus-visible{outline:2px solid #21A348;outline-offset:3px;border-radius:6px}
 .eff b{font-size:20px;font-weight:700;letter-spacing:-.01em}.eff b.ok{color:#178A3C}.eff b.lo{color:#C62828}.eff .gl{font-size:14px;color:var(--muted,#5F6F65);white-space:nowrap}
 .eff-ov{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(20,32,26,.62);animation:effIn .25s ease-out}
 .eff-ov canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -91,6 +93,15 @@ const CSS = `
 .eff-card.miss li::before{background:#E08A00}
 .eff-btn{margin-top:18px;width:100%;height:52px;border:0;border-radius:999px;background:#21A348;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 .eff-fl{position:absolute;bottom:-40px;font-size:30px;pointer-events:none;animation:effUp 3.2s ease-out forwards}
+.eff-sum .eff-card{text-align:left}
+.eff-sum h2{margin:0;font-size:20px;color:#14201A}.eff-sum .dt{margin:2px 0 0;font-size:14px;color:#5F6F65}
+.eff-sum .eff-big{text-align:center;margin-top:8px}.eff-sum .gl2{text-align:center;margin:0 0 4px;font-size:15px;font-weight:600}.gl2.ok{color:#178A3C}.gl2.lo{color:#C62828}
+.eff-kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:12px 0 0;padding:12px;background:#F3F6F1;border-radius:12px;font-size:15px}.eff-kv span{color:#3C4A41}.eff-kv b{text-align:right;color:#14201A}
+.eff-sum h3{margin:16px 0 0;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:#5F6F65}
+.eff-sum ul{margin:8px 0 0}.eff-sum li{align-items:center;justify-content:space-between;margin-top:6px;padding:8px 12px}.eff-sum li::before{display:none}
+.eff-sum li i{flex:none;width:9px;height:9px;border-radius:50%;background:#21A348;margin-right:2px}.eff-sum li i.slow{background:#E08A00}
+.eff-sum li span{flex:1;min-width:0}.eff-sum li em{font-style:normal;font-size:13px;color:#5F6F65;white-space:nowrap}
+.eff-msg{margin-top:12px;padding:12px;border-radius:12px;background:#EAF6EC;font-size:15px;line-height:1.4;color:#14201A}.eff-msg.miss{background:#FFF3E0}.eff-msg b{display:block;margin-bottom:2px}
 @keyframes effIn{from{opacity:0}to{opacity:1}}
 @keyframes effPop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
 @keyframes effClap{0%,100%{transform:scale(1) rotate(0)}30%{transform:scale(1.28) rotate(-10deg)}60%{transform:scale(1.28) rotate(10deg)}}
@@ -139,6 +150,43 @@ function overlay(p) {
   document.body.appendChild(el); btn.focus({ preventScroll: true });
 }
 
+const t12 = h => { const m = /^(\d{1,2}):(\d{2})/.exec(h || ''); if (!m) return ''; const n = +m[1]; return ((n + 11) % 12 + 1) + ':' + m[2] + ' ' + (n < 12 ? 'AM' : 'PM'); };
+// A reference sheet for the day: the number, how it was figured, every stop, and the team message that went with it.
+function summary(d, goal, titleText) {
+  const s = stats(d), p = pitch(d, goal, dayNo(d.date)), hit = s.pct >= goal;
+  const el = document.createElement('div');
+  el.className = 'eff-ov eff-sum'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'effSTtl');
+  const card = document.createElement('div'); card.className = 'eff-card ' + (hit ? 'win' : 'miss');
+  const add = (tag, text, cls) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = text; card.appendChild(n); return n; };
+  add('h2', titleText).id = 'effSTtl';
+  add('p', new Date(d.date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }), 'dt');
+  add('div', s.pct + '%', 'eff-big ' + (hit ? 'ok' : 'lo'));
+  add('p', hit ? (s.pct === goal ? 'Right on the ' + goal + '% goal' : (s.pct - goal) + ' point' + (s.pct - goal === 1 ? '' : 's') + ' above the ' + goal + '% goal') : (goal - s.pct) + ' point' + (goal - s.pct === 1 ? '' : 's') + ' below the ' + goal + '% goal', 'gl2 ' + (hit ? 'ok' : 'lo'));
+  const kv = document.createElement('div'); kv.className = 'eff-kv';
+  const row = (k, v) => { const a = document.createElement('span'), b = document.createElement('b'); a.textContent = k; b.textContent = v; kv.appendChild(a); kv.appendChild(b); };
+  row('Budgeted work', s.budget + ' h'); row('Working day', s.day + ' h'); row('On site', s.onSite + ' h');
+  if (d.first && d.last) row('First in / last out', t12(d.first) + ' / ' + t12(d.last));
+  row('Jobs completed', String(s.jobs)); row('Stops at or under budget', s.onPace + ' of ' + s.total);
+  card.appendChild(kv);
+  add('p', 'Efficiency = budgeted hours \u00F7 working day. The day runs from 1 hour before the first clock-in to 1 hour after the last clock-out, so driving counts.', 'dt');
+  const stops = (d.v || []).map(v => ({ c: v[0], b: Math.round(v[1] * 60), u: Math.round(v[2] * 60), r: v[2] > 0 ? v[1] / v[2] : 0 })).filter(v => v.u > 0).sort((a, b) => a.r - b.r);
+  if (stops.length) {
+    add('h3', 'Stops, slowest first');
+    const ul = document.createElement('ul');
+    stops.forEach(v => { const li = document.createElement('li'), dot = document.createElement('i'), nm = document.createElement('span'), tm = document.createElement('em'); if (v.r < 0.9) dot.className = 'slow'; nm.textContent = v.c; tm.textContent = v.u + ' min \u00B7 budget ' + v.b; li.appendChild(dot); li.appendChild(nm); li.appendChild(tm); ul.appendChild(li); });
+    card.appendChild(ul);
+  }
+  const msg = document.createElement('div'); msg.className = 'eff-msg' + (hit ? '' : ' miss');
+  const mh = document.createElement('b'); mh.textContent = p.title; const mt = document.createElement('div'); mt.textContent = p.sub + (p.lines.length > 1 ? ' ' + p.lines.slice(1).join(' ') : '');
+  msg.appendChild(mh); msg.appendChild(mt); card.appendChild(msg);
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'eff-btn'; btn.textContent = 'Close'; card.appendChild(btn);
+  el.appendChild(card);
+  const close = () => { el.remove(); document.removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  btn.addEventListener('click', close); el.addEventListener('pointerdown', e => { if (e.target === el) close(); }); document.addEventListener('keydown', key);
+  document.body.appendChild(el); btn.focus({ preventScroll: true });
+}
+
 function label(d, today) {
   return dayNo(today) - dayNo(d.date) === 1 ? "Yesterday's efficiency" : new Date(d.date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }) + "'s efficiency";
 }
@@ -148,6 +196,7 @@ async function start() {
   const anchor = document.querySelector('.weather'); if (!anchor) return;
   const pill = document.createElement('div'); pill.className = 'eff'; pill.hidden = true;
   const lb = document.createElement('span'), pc = document.createElement('b'), gl = document.createElement('span'); gl.className = 'gl'; pill.appendChild(lb); pill.appendChild(pc); pill.appendChild(gl);
+  pill.setAttribute('role', 'button'); pill.tabIndex = 0; pill.title = 'Tap for the full summary';
   anchor.parentNode.insertBefore(pill, anchor.nextSibling);
 
   let day = null, uid = '', shown = false;
@@ -159,6 +208,9 @@ async function start() {
     pill.setAttribute('aria-label', lb.textContent + ' ' + p + ' percent. Goal ' + GOAL + ' percent.');
   };
   paint.days = [];
+  const openSum = () => { if (day) summary(day, GOAL, lb.textContent); };
+  pill.addEventListener('click', openSum);
+  pill.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSum(); } });
   // The pop-up: once per person per report day (kept on this phone). Only when the page opens or comes back to the front, never mid-screen.
   const maybeShow = demo => {
     if (!day || shown) return;
