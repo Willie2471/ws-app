@@ -203,6 +203,23 @@ button, input, textarea { font: inherit; color: inherit; }
 .wbgrip { height: 32px; width: 30px; padding: 0; border: 1px dashed var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); cursor: grab; font: 700 15px/1 var(--font-ui); touch-action: none; letter-spacing: -2px; }
 .wbgrip:active { cursor: grabbing; }
 .wbbar.moved { max-width: none; }
+.wbsel { padding-top: 6px; border-top: 1px dashed var(--line); }
+.wbsel[hidden] { display: none; }
+.wbselc { font: 700 12px var(--font-ui); color: var(--fg); padding: 0 4px; }
+#wbNameIn { flex: 1 1 120px; min-width: 0; height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font: 500 14px var(--font-ui); }
+.wblayer .wbselbox { fill: rgba(33,163,72,.07); stroke: #21A348; stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.wblayer .wbband { fill: rgba(33,111,178,.08); stroke: #1F6FB2; stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.wbarch { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(20,32,26,.5); }
+.wbarch[hidden] { display: none; }
+.wbarch .card { width: 100%; max-width: 520px; max-height: 88vh; display: flex; flex-direction: column; background: var(--panel); color: var(--fg); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.35); overflow: hidden; }
+.wbarch header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); font: 700 16px var(--font-ui); }
+.wbarch .list { overflow-y: auto; padding: 10px 12px 14px; display: grid; gap: 10px; }
+.wbarch .empty { padding: 18px 6px; text-align: center; color: #5F6F65; font: 500 14px var(--font-ui); }
+.wbarch .item { display: flex; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.wbarch .thumb { flex: none; width: 132px; height: 88px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.wbarch .meta { flex: 1; min-width: 0; font: 500 13px var(--font-ui); color: #5F6F65; }
+.wbarch .meta b { display: block; color: var(--fg); font: 700 15px var(--font-ui); overflow-wrap: anywhere; }
+.wbarch .acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .wbrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .wbtools { display: flex; flex-direction: column; gap: 6px; }
 .wbtools[hidden], .wbbar.collapsed .wbtools { display: none; }
@@ -833,6 +850,19 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
         <button type="button" class="wbtool" id="wbUndoBtn" disabled>Undo</button>
         <button type="button" class="wbtool" id="wbRedoBtn" disabled>Redo</button>
         <button type="button" class="wbtool" id="wbClearBtn">Clear</button>
+        <button type="button" class="wbtool" id="wbArchBtn" title="Groups you saved away to look at later">Archive</button>
+      </div>
+      <div class="wbrow wbsel" id="wbSelRow" hidden>
+        <span class="wbselc" id="wbSelCount"></span>
+        <button type="button" class="wbtool" id="wbGroupBtn" title="Tie the selected items together so they move as one">Group</button>
+        <button type="button" class="wbtool" id="wbUngroupBtn" title="Let the items move on their own again">Ungroup</button>
+        <button type="button" class="wbtool" id="wbSaveBtn" title="Move the selection into the Archive folder">Archive</button>
+        <button type="button" class="wbtool" id="wbDelBtn" title="Remove the selected items">Delete</button>
+      </div>
+      <div class="wbrow wbsel" id="wbNameRow" hidden>
+        <input type="text" id="wbNameIn" maxlength="60" placeholder="Name this group" aria-label="Name this group">
+        <button type="button" class="wbtool" id="wbNameOk">Save</button>
+        <button type="button" class="wbtool" id="wbNameNo">Cancel</button>
       </div>
     </div>
   </div>
@@ -4146,8 +4176,8 @@ PC9odG1sPgo=
   function applyBatch(items, full) {
     var ttIts = items.filter(function (it) { return isTT(String(it.id)); });
     items = items.filter(function (it) { return !isTT(String(it.id)); });
-    var wbIts = items.filter(function (it) { return /^wb:/.test(String(it.id)); });
-    items = items.filter(function (it) { return !/^wb:/.test(String(it.id)); });
+    var wbIts = items.filter(function (it) { return /^wba?:/.test(String(it.id)); });
+    items = items.filter(function (it) { return !/^wba?:/.test(String(it.id)); });
     ttApply(ttIts, full);
     wbApplyRemote(wbIts, full);
     if (items.length) closeEntry();   // changes from other devices end the current undo step
@@ -4473,7 +4503,7 @@ PC9odG1sPgo=
       maxX = Math.max(maxX, x + w); maxY = Math.max(maxY, y + h);
     }
     var wbOn = view === 'map' && mapMode === 'wb';
-    if (wbOn) wb.strokes.forEach(function (st) { var b = wbBox(st); take(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); });
+    if (wbOn) wb.strokes.forEach(function (st) { if (st.ar) return; var b = wbBox(st); take(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); });
     if (view !== 'board' && !wbOn) state.nodes.forEach(function (n) {
       var el = nodeEls.get(n.id);
       if (el && !el.hidden) take(n.x, n.y, el.offsetWidth, el.offsetHeight + 14);
@@ -5520,16 +5550,22 @@ PC9odG1sPgo=
     { id: 'arrow', label: 'Arrow', tip: 'Drag to draw an arrow' },
     { id: 'text', label: 'Text', tip: 'Tap the board and type. Tap text again to edit it.' },
     { id: 'eraser', label: 'Eraser', tip: 'Tap or drag over a line to remove it' },
-    { id: 'select', label: 'Select', tip: 'Drag any line, arrow or text to move it' },
+    { id: 'select', label: 'Select', tip: 'Drag a box around items to pick them (then Group or Archive), or drag one item to move it' },
     { id: 'hand', label: 'Scroll', tip: 'Scroll around the board without drawing' }
   ];
   var WB_FS = { 2: 20, 4: 28, 9: 44 };   // text size follows the thickness buttons
-  var wb = { strokes: [] }, wbTool = 'pen', wbColor = 'ink', wbW = 4, wbEditor = null, wbTextPt = null, wbTextTip = false;
+  var wb = { strokes: [], arch: {} }, wbTool = 'pen', wbColor = 'ink', wbW = 4, wbEditor = null, wbTextPt = null, wbTextTip = false;
   var wbUndoStack = [], wbRedoStack = [], wbSaveT = 0, wbWarned = false;
-  var wbMove = null, wbPtrs = {}, wbPtrCount = 0, wbBlocked = false, wbCur = null, wbEraseBatch = null;
+  var wbMove = null, wbBand = null, wbSel = {}, wbSelBoxEl = null, wbPtrs = {}, wbPtrCount = 0, wbBlocked = false, wbCur = null, wbEraseBatch = null;
 
   function wbCss(c) { for (var i = 0; i < WB_COLORS.length; i++) if (WB_COLORS[i].id === c) return WB_COLORS[i].css; return 'var(--fg)'; }
   function wbClean(st) {
+    var o = wbClean0(st);
+    if (o && st && st.g) o.g = String(st.g).slice(0, 40);
+    if (o && st && st.ar) o.ar = String(st.ar).slice(0, 40);
+    return o;
+  }
+  function wbClean0(st) {
     if (st && typeof st === 'object' && st.tx) {   // a piece of typed text
       var s = String(st.s == null ? '' : st.s).slice(0, 2000);
       if (!s.trim()) return null;
@@ -5555,6 +5591,7 @@ PC9odG1sPgo=
     try {
       var d = JSON.parse(localStorage.getItem(WB_KEY) || 'null');
       if (d && Array.isArray(d.strokes)) wb.strokes = d.strokes.map(wbClean).filter(Boolean);
+      if (d && d.arch && typeof d.arch === 'object') Object.keys(d.arch).forEach(function (k) { var a = d.arch[k]; if (a && typeof a.n === 'string') wb.arch[k] = { n: a.n.slice(0, 60), t: +a.t || 0 }; });
     } catch (e) { /* start empty */ }
   }
   function wbSave(local) {
@@ -5562,7 +5599,8 @@ PC9odG1sPgo=
     wbSaveT = setTimeout(function () {
       wbSaveT = 0;
       if (SYNC_ON && !local) schedulePush(1200);   // drawings and text are shared like notes and topics
-      try { localStorage.setItem(WB_KEY, JSON.stringify({ v: 1, strokes: wb.strokes })); }
+      wbSelUi();
+      try { localStorage.setItem(WB_KEY, JSON.stringify({ v: 1, strokes: wb.strokes, arch: wb.arch })); }
       catch (e) {
         if (!wbWarned) { wbWarned = true; toast('The whiteboard is too big to save on this device. Clear some of it.'); }
       }
@@ -5571,7 +5609,7 @@ PC9odG1sPgo=
   window.addEventListener('pagehide', function () {
     if (!wbSaveT) return;
     clearTimeout(wbSaveT); wbSaveT = 0;
-    try { localStorage.setItem(WB_KEY, JSON.stringify({ v: 1, strokes: wb.strokes })); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(WB_KEY, JSON.stringify({ v: 1, strokes: wb.strokes, arch: wb.arch })); } catch (e) { /* ignore */ }
   });
 
   function wbPathD(pts, straight) {
@@ -5619,9 +5657,11 @@ PC9odG1sPgo=
     el.dataset.id = st.id;
     return el;
   }
+  function wbAdd(st) { if (!st.ar) wbSvg.appendChild(wbEl(st)); }   // archived items stay in the data but are not on the board
   function wbRenderAll() {
     wbSvg.textContent = '';
-    wb.strokes.forEach(function (st) { wbSvg.appendChild(wbEl(st)); });
+    wb.strokes.forEach(function (st) { wbAdd(st); });
+    wbSelUi();
   }
   function wbElOf(id) {
     var list = wbSvg.children;
@@ -5631,6 +5671,12 @@ PC9odG1sPgo=
   /* ---------- sharing the whiteboard ----------
      One item per line or piece of text (id "wb:<id>"), sent with the notes and topics. Points are whole numbers. */
   function wbData(st) {
+    var d = wbData0(st);
+    if (st.g) d.g = st.g;
+    if (st.ar) d.ar = st.ar;
+    return d;
+  }
+  function wbData0(st) {
     if (st.tx) return { tx: 1, c: st.c, x: Math.round(st.x), y: Math.round(st.y), s: st.s, fs: st.fs, t: st.t || 0 };
     var n = st.pts.length, step = st.ln ? 1 : Math.max(1, Math.ceil(n / 2000)), d;
     for (;;) {
@@ -5651,13 +5697,17 @@ PC9odG1sPgo=
   }
   function wbFromData(id, d) {
     if (!d || typeof d !== 'object') return null;
-    if (d.tx) return wbClean({ id: id, tx: 1, c: d.c, x: d.x, y: d.y, s: d.s, fs: d.fs, t: d.t });
+    if (d.tx) return wbClean({ id: id, tx: 1, c: d.c, x: d.x, y: d.y, s: d.s, fs: d.fs, t: d.t, g: d.g, ar: d.ar });
     var pts = [], p = Array.isArray(d.p) ? d.p : [];
     for (var i = 0; i + 1 < p.length; i += 2) pts.push([p[i], p[i + 1]]);
-    return wbClean({ id: id, c: d.c, w: d.w, h: d.h, ln: d.ln, pts: pts, t: d.t });
+    return wbClean({ id: id, c: d.c, w: d.w, h: d.h, ln: d.ln, pts: pts, t: d.t, g: d.g, ar: d.ar });
   }
   function wbCollect(cur) {
     if (!wb || !wb.strokes) return;
+    Object.keys(wb.arch || {}).forEach(function (id) {
+      var d = { n: wb.arch[id].n, t: wb.arch[id].t };
+      cur['wba:' + id] = { type: 'wba', data: d, json: JSON.stringify(d) };
+    });
     wb.strokes.forEach(function (st) {
       var d = wbData(st);
       cur['wb:' + st.id] = { type: 'wb', data: d, json: JSON.stringify(d) };
@@ -5677,7 +5727,19 @@ PC9odG1sPgo=
       changed = true;
     }
     its.forEach(function (it) {
-      var key = String(it.id), id = key.slice(3), i = wbIndex(id);
+      var key = String(it.id);
+      if (key.indexOf('wba:') === 0) {   // the name of an archived group
+        var aid = key.slice(4);
+        if (it.del) { delete wb.arch[aid]; delete synced[key]; changed = true; return; }
+        seen[key] = 1;
+        if (it.data && typeof it.data.n === 'string') {
+          wb.arch[aid] = { n: it.data.n.slice(0, 60), t: +it.data.t || 0 };
+          synced[key] = JSON.stringify({ n: wb.arch[aid].n, t: wb.arch[aid].t });
+          changed = true;
+        }
+        return;
+      }
+      var id = key.slice(3), i = wbIndex(id);
       if (it.del) {
         if (i >= 0 && (!(key in synced) || JSON.stringify(wbData(wb.strokes[i])) === synced[key])) drop(i);
         delete synced[key];
@@ -5687,11 +5749,12 @@ PC9odG1sPgo=
       if (i >= 0) { synced[key] = JSON.stringify(wbData(wb.strokes[i])); return; }
       var st = wbFromData(id, it.data);
       if (!st) return;
-      wb.strokes.push(st); wbSvg.appendChild(wbEl(st));
+      wb.strokes.push(st); wbAdd(st);
       synced[key] = JSON.stringify(wbData(st));
       changed = true;
     });
     if (full) {   // on a full load, a line we knew was shared but is gone now was erased by someone else
+      Object.keys(wb.arch).forEach(function (aid) { if (!seen['wba:' + aid] && ('wba:' + aid) in synced) { delete wb.arch[aid]; delete synced['wba:' + aid]; changed = true; } });
       wb.strokes.slice().forEach(function (st) {
         var key = 'wb:' + st.id;
         if (!seen[key] && (key in synced)) {
@@ -5731,8 +5794,11 @@ PC9odG1sPgo=
       });
       inn.forEach(function (st) {
         if (wb.strokes.some(function (x) { return x.id === st.id; })) return;
-        wb.strokes.push(st); wbSvg.appendChild(wbEl(st));
+        wb.strokes.push(st); wbAdd(st);
       });
+      if (op.am) {   // the archive list changes together with the items
+        if ((!!op.am.rm) === !!undoing) wb.arch[op.am.id] = op.am.meta; else delete wb.arch[op.am.id];
+      }
       wbSave();
       return;
     }
@@ -5740,7 +5806,7 @@ PC9odG1sPgo=
     if (add) {
       op.list.forEach(function (st) {
         if (wb.strokes.some(function (x) { return x.id === st.id; })) return;
-        wb.strokes.push(st); wbSvg.appendChild(wbEl(st));
+        wb.strokes.push(st); wbAdd(st);
       });
     } else {
       op.list.forEach(function (st) {
@@ -5763,6 +5829,7 @@ PC9odG1sPgo=
     wbApply(op, false); wbUndoStack.push(op); wbBtns();
   }
   function wbBtns() {
+    wbSelUi();
     wbUndoBtn.disabled = !wbUndoStack.length;
     wbRedoBtn.disabled = !wbRedoStack.length;
   }
@@ -5781,7 +5848,9 @@ PC9odG1sPgo=
   function wbErase(pt) {
     var r = 12 / zoom;   // a fingertip-sized target at any zoom
     for (var i = wb.strokes.length - 1; i >= 0; i--) {
-      var st = wb.strokes[i], reach = st.tx ? 0 : r + (st.h ? st.w * 4 : st.w) / 2, b = wbBox(st);
+      var st = wb.strokes[i];
+      if (st.ar) continue;
+      var reach = st.tx ? 0 : r + (st.h ? st.w * 4 : st.w) / 2, b = wbBox(st);
       if (pt[0] < b.x0 - r || pt[0] > b.x1 + r || pt[1] < b.y0 - r || pt[1] > b.y1 + r) continue;
       var hit = !!st.tx;   // text is removed whole when the eraser touches it
       if (!st.tx && st.pts.length === 1) hit = Math.abs(pt[0] - st.pts[0][0]) <= reach && Math.abs(pt[1] - st.pts[0][1]) <= reach;
@@ -5812,7 +5881,7 @@ PC9odG1sPgo=
     var r = 12 / zoom;
     for (var i = wb.strokes.length - 1; i >= 0; i--) {
       var st = wb.strokes[i];
-      if (textOnly && !st.tx) continue;
+      if (st.ar || (textOnly && !st.tx)) continue;
       var b = wbBox(st);
       if (st.tx) { if (pt[0] >= b.x0 - 6 && pt[0] <= b.x1 + 6 && pt[1] >= b.y0 - 6 && pt[1] <= b.y1 + 6) return st; continue; }
       var reach = r + (st.h ? st.w * 4 : st.w) / 2;
@@ -5822,6 +5891,154 @@ PC9odG1sPgo=
     }
     return null;
   }
+  /* ---------- selecting, grouping and the archive folder ----------
+     Items tied together share a group id (g). Changing an item always makes a fresh copy (new id), like moving does. */
+  function wbSelList() { return wb.strokes.filter(function (st) { return wbSel[st.id] && !st.ar; }); }
+  function wbGroupMembers(st) { return st.g ? wb.strokes.filter(function (x) { return x.g === st.g && !x.ar; }) : [st]; }
+  function wbUnion(list) {
+    var u = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    list.forEach(function (st) { var b = wbBox(st); u.x0 = Math.min(u.x0, b.x0); u.y0 = Math.min(u.y0, b.y0); u.x1 = Math.max(u.x1, b.x1); u.y1 = Math.max(u.y1, b.y1); });
+    return u;
+  }
+  function wbSelSet(list) {
+    wbSel = {};
+    list.forEach(function (st) { wbSel[st.id] = 1; });
+    wbSelUi();
+  }
+  function wbSelUi() {
+    var list = wbSelList();
+    if (wbSelBoxEl && wbSelBoxEl.parentNode) wbSelBoxEl.parentNode.removeChild(wbSelBoxEl);
+    wbSelBoxEl = null;
+    var row = $('#wbSelRow');
+    if (!row) return;
+    if (!list.length) { row.hidden = true; $('#wbNameRow').hidden = true; }
+    else {
+      var u = wbUnion(list), pad = 8;
+      wbSelBoxEl = document.createElementNS(SVGNS, 'rect');
+      wbSelBoxEl.setAttribute('class', 'wbselbox');
+      wbSelBoxEl.setAttribute('x', u.x0 - pad); wbSelBoxEl.setAttribute('y', u.y0 - pad);
+      wbSelBoxEl.setAttribute('width', u.x1 - u.x0 + pad * 2); wbSelBoxEl.setAttribute('height', u.y1 - u.y0 + pad * 2);
+      wbSelBoxEl.setAttribute('rx', 6);
+      wbSvg.appendChild(wbSelBoxEl);
+      row.hidden = false;
+      var grouped = list.some(function (x) { return x.g; });
+      $('#wbSelCount').textContent = list.length + (list.length === 1 ? ' item' : ' items') + (grouped ? ' · grouped' : '');
+      $('#wbGroupBtn').disabled = list.length < 2 || (list.every(function (x) { return x.g && x.g === list[0].g; }) && wbGroupMembers(list[0]).length === list.length);
+      $('#wbUngroupBtn').disabled = !grouped;
+    }
+    var n = Object.keys(wb.arch).length;
+    $('#wbArchBtn').textContent = n ? 'Archive (' + n + ')' : 'Archive';
+  }
+  function wbClone(st, patch) {
+    var o = JSON.parse(JSON.stringify(st));
+    o.id = uid(); o.t = st.t || Date.now();
+    Object.keys(patch || {}).forEach(function (k) { if (patch[k] === null) delete o[k]; else o[k] = patch[k]; });
+    return o;
+  }
+  function wbSwapRun(from, to, am) {
+    var op = { t: 'swap', from: from, to: to };
+    if (am) op.am = am;
+    wbApply(op, false); wbPush(op);
+    return to;
+  }
+  $('#wbGroupBtn').addEventListener('click', function () {
+    var list = wbSelList(); if (list.length < 2) return;
+    var g = uid();
+    wbSelSet(wbSwapRun(list, list.map(function (st) { return wbClone(st, { g: g }); })));
+    toast('Grouped. They move as one now.');
+  });
+  $('#wbUngroupBtn').addEventListener('click', function () {
+    var list = wbSelList().filter(function (x) { return x.g; }); if (!list.length) return;
+    var all = [];
+    list.forEach(function (x) { wbGroupMembers(x).forEach(function (m) { if (all.indexOf(m) < 0) all.push(m); }); });
+    wbSelSet(wbSwapRun(all, all.map(function (st) { return wbClone(st, { g: null }); })));
+    toast('Ungrouped.');
+  });
+  $('#wbDelBtn').addEventListener('click', function () {
+    var list = wbSelList(); if (!list.length) return;
+    var op = { t: 'del', list: list }; wbApply(op, false); wbPush(op);
+    wbSelSet([]);
+    toast('Removed ' + list.length + (list.length === 1 ? ' item' : ' items'), 'Undo', wbUndoOp);
+  });
+  // Archive: the selected items move into a named folder entry, off the board, and can be put back where they were.
+  function wbDefaultName(list) {
+    var t = list.filter(function (x) { return x.tx; })[0];
+    return t ? t.s.split('\n')[0].slice(0, 40) : 'Group of ' + list.length + (list.length === 1 ? ' item' : ' items');
+  }
+  $('#wbSaveBtn').addEventListener('click', function () {
+    var list = wbSelList(); if (!list.length) return;
+    $('#wbNameIn').value = wbDefaultName(list);
+    $('#wbNameRow').hidden = false;
+    $('#wbNameIn').focus(); $('#wbNameIn').select();
+  });
+  $('#wbNameNo').addEventListener('click', function () { $('#wbNameRow').hidden = true; });
+  function wbArchiveNow() {
+    var list = wbSelList(); if (!list.length) return;
+    var id = uid(), name = ($('#wbNameIn').value || '').trim().slice(0, 60) || wbDefaultName(list);
+    var g = list.some(function (x) { return x.g; }) ? null : uid();   // an archived selection comes back as one group
+    $('#wbNameRow').hidden = true;
+    wbSwapRun(list, list.map(function (st) { return wbClone(st, g ? { ar: id, g: g } : { ar: id }); }), { id: id, meta: { n: name, t: Date.now() } });
+    wbSelSet([]);
+    toast('Saved to the Archive as "' + name + '"', 'Undo', wbUndoOp);
+  }
+  $('#wbNameOk').addEventListener('click', wbArchiveNow);
+  $('#wbNameIn').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); wbArchiveNow(); } else if (e.key === 'Escape') { $('#wbNameRow').hidden = true; } });
+
+  var wbArchEl = null;
+  function wbArchClose() { if (wbArchEl) { wbArchEl.remove(); wbArchEl = null; } }
+  function wbThumb(members) {
+    var u = wbUnion(members), pad = 12, svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('class', 'thumb');
+    svg.setAttribute('viewBox', [u.x0 - pad, u.y0 - pad, Math.max(40, u.x1 - u.x0 + pad * 2), Math.max(30, u.y1 - u.y0 + pad * 2)].join(' '));
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    members.forEach(function (st) { var e = wbEl(st); svg.appendChild(e); });
+    return svg;
+  }
+  function wbArchOpen() {
+    wbArchClose(); wbTextClose();
+    var ov = document.createElement('div'); ov.className = 'wbarch'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Archived groups');
+    var card = document.createElement('div'); card.className = 'card';
+    var hd = document.createElement('header'), ttl = document.createElement('span'), x = document.createElement('button');
+    ttl.textContent = 'Archive'; x.type = 'button'; x.className = 'wbtool'; x.textContent = 'Close'; x.addEventListener('click', wbArchClose);
+    hd.appendChild(ttl); hd.appendChild(x); card.appendChild(hd);
+    var lst = document.createElement('div'); lst.className = 'list'; card.appendChild(lst);
+    var ids = Object.keys(wb.arch).sort(function (a, b) { return wb.arch[b].t - wb.arch[a].t; });
+    if (!ids.length) {
+      var em = document.createElement('div'); em.className = 'empty';
+      em.textContent = 'Nothing archived yet. Use the Select tool to draw a box around some items, then tap Archive.'; lst.appendChild(em);
+    }
+    ids.forEach(function (id) {
+      var members = wb.strokes.filter(function (st) { return st.ar === id; });
+      var it = document.createElement('div'); it.className = 'item';
+      if (members.length) it.appendChild(wbThumb(members));
+      var meta = document.createElement('div'); meta.className = 'meta';
+      var nm = document.createElement('b'); nm.textContent = wb.arch[id].n;
+      var when = new Date(wb.arch[id].t || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      var info = document.createElement('div'); info.textContent = members.length + (members.length === 1 ? ' item · ' : ' items · ') + when;
+      var acts = document.createElement('div'); acts.className = 'acts';
+      var back = document.createElement('button'); back.type = 'button'; back.className = 'wbtool'; back.textContent = 'Put back on board';
+      var del = document.createElement('button'); del.type = 'button'; del.className = 'wbtool'; del.textContent = 'Delete';
+      back.addEventListener('click', function () {
+        var copies = wbSwapRun(members, members.map(function (st) { return wbClone(st, { ar: null }); }), { id: id, meta: wb.arch[id], rm: 1 });
+        wbArchClose(); wbSelSet(copies);
+        var u = wbUnion(copies);   // bring it into view
+        board.scrollLeft = Math.max(0, u.x0 * zoom - 60); board.scrollTop = Math.max(0, u.y0 * zoom - 120);
+        toast('Put back on the board', 'Undo', wbUndoOp);
+      });
+      del.addEventListener('click', function () {
+        wbSwapRun(members, [], { id: id, meta: wb.arch[id], rm: 1 });
+        wbArchOpen();
+        toast('Deleted from the Archive', 'Undo', function () { wbUndoOp(); if (wbArchEl) wbArchOpen(); });
+      });
+      acts.appendChild(back); acts.appendChild(del);
+      meta.appendChild(nm); meta.appendChild(info); meta.appendChild(acts); it.appendChild(meta); lst.appendChild(it);
+    });
+    ov.appendChild(card);
+    ov.addEventListener('pointerdown', function (e) { if (e.target === ov) wbArchClose(); });
+    document.body.appendChild(ov); wbArchEl = ov;
+  }
+  $('#wbArchBtn').addEventListener('click', wbArchOpen);
+
   // A moved copy gets a new id, so other devices see it as the old one removed and a new one added.
   function wbMoved(st, dx, dy) {
     var o = JSON.parse(JSON.stringify(st));
@@ -5833,7 +6050,8 @@ PC9odG1sPgo=
 
   function wbDrop() {   // abandon a stroke in progress (second finger, cancelled touch)
     wbTextPt = null;
-    if (wbMove) { if (wbMove.el) wbMove.el.removeAttribute('transform'); wbMove = null; }
+    if (wbMove) { wbMove.els.forEach(function (e2) { if (e2) e2.removeAttribute('transform'); }); if (wbMove.box) wbMove.box.removeAttribute('transform'); wbMove = null; }
+    if (wbBand) { wbBand.el.remove(); wbBand = null; }
     if (wbCur && wbCur.el) wbCur.el.remove();
     wbCur = null;
     if (wbEraseBatch && wbEraseBatch.length) { wbPush({ t: 'del', list: wbEraseBatch }); wbSave(); }
@@ -5849,9 +6067,22 @@ PC9odG1sPgo=
     try { wbSvg.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
     var pt = wbPoint(e);
     if (wbTool === 'select' || wbTool === 'text') {   // pick up what is under the finger; text still opens for editing on a plain tap
-      var grab = wbHit(pt, wbTool === 'text');
-      if (grab) { wbMove = { st: grab, el: wbElOf(grab.id), sx: pt[0], sy: pt[1], dx: 0, dy: 0, moved: false, pt: pt }; return; }
-      if (wbTool === 'text') wbTextPt = pt;   // opens the text box when the finger or mouse lifts
+      var grab = wbHit(pt, wbTool === 'text'), list;
+      if (grab) {
+        if (wbTool === 'select') {
+          if (!wbSel[grab.id]) wbSelSet(wbGroupMembers(grab));
+          list = wbSelList();
+        } else list = wbGroupMembers(grab);   // grouped text moves with its group
+        wbMove = { st: grab, list: list, els: list.map(function (x) { return wbElOf(x.id); }), box: wbTool === 'select' ? wbSelBoxEl : null, sx: pt[0], sy: pt[1], dx: 0, dy: 0, moved: false, pt: pt };
+        return;
+      }
+      if (wbTool === 'select') {   // empty space: draw a box to pick several items
+        var br = document.createElementNS(SVGNS, 'rect'); br.setAttribute('class', 'wbband');
+        wbSvg.appendChild(br);
+        wbBand = { x: pt[0], y: pt[1], el: br, w: 0, h: 0 };
+        return;
+      }
+      wbTextPt = pt;   // opens the text box when the finger or mouse lifts
       return;
     }
     if (wbTool === 'eraser') { wbEraseBatch = []; wbErase(pt); return; }
@@ -5869,13 +6100,22 @@ PC9odG1sPgo=
     for (var i = 0; i < evs.length; i++) {
       var pt = wbPoint(evs[i]);
       if (wbEraseBatch) { wbErase(pt); continue; }
+      if (wbBand) {
+        wbBand.w = pt[0] - wbBand.x; wbBand.h = pt[1] - wbBand.y;
+        var bx = Math.min(wbBand.x, pt[0]), by = Math.min(wbBand.y, pt[1]);
+        wbBand.el.setAttribute('x', bx); wbBand.el.setAttribute('y', by);
+        wbBand.el.setAttribute('width', Math.abs(wbBand.w)); wbBand.el.setAttribute('height', Math.abs(wbBand.h));
+        continue;
+      }
       if (wbMove) {
         var mdx = pt[0] - wbMove.sx, mdy = pt[1] - wbMove.sy;
         if (!wbMove.moved && Math.hypot(mdx, mdy) * zoom < 6) continue;   // a plain tap is not a drag
-        var mb = wbBox(wbMove.st);
+        var mb = wbUnion(wbMove.list);
         wbMove.moved = true;
         wbMove.dx = clamp(mdx, -mb.x0, CANVAS_W - mb.x1); wbMove.dy = clamp(mdy, -mb.y0, CANVAS_CAP - mb.y1);
-        if (wbMove.el) wbMove.el.setAttribute('transform', 'translate(' + wbMove.dx + ' ' + wbMove.dy + ')');
+        var tr = 'translate(' + wbMove.dx + ' ' + wbMove.dy + ')';
+        wbMove.els.forEach(function (e2) { if (e2) e2.setAttribute('transform', tr); });
+        if (wbMove.box) wbMove.box.setAttribute('transform', tr);
         continue;
       }
       if (!wbCur) return;
@@ -5892,12 +6132,29 @@ PC9odG1sPgo=
     if (wbPtrCount === 0) wbBlocked = false;
     if (wbBlocked) return;
     if (cancelled) { wbDrop(); return; }
+    if (wbBand) {
+      var bd = wbBand; wbBand = null; bd.el.remove();
+      if (Math.max(Math.abs(bd.w), Math.abs(bd.h)) * zoom < 6) { wbSelSet([]); return; }   // a tap on empty space lets go of the selection
+      var rx0 = Math.min(bd.x, bd.x + bd.w), ry0 = Math.min(bd.y, bd.y + bd.h), rx1 = Math.max(bd.x, bd.x + bd.w), ry1 = Math.max(bd.y, bd.y + bd.h);
+      var picked = [], seenG = {};
+      wb.strokes.forEach(function (st) {
+        if (st.ar) return;
+        var b = wbBox(st);
+        if (b.x1 >= rx0 && b.x0 <= rx1 && b.y1 >= ry0 && b.y0 <= ry1) picked.push(st);
+      });
+      var full = picked.slice();
+      picked.forEach(function (st) { if (st.g && !seenG[st.g]) { seenG[st.g] = 1; wbGroupMembers(st).forEach(function (m) { if (full.indexOf(m) < 0) full.push(m); }); } });   // a group is picked whole
+      wbSelSet(full);
+      if (!full.length) toast('Nothing in that box');
+      return;
+    }
     if (wbMove) {
       var mv = wbMove; wbMove = null;
-      if (mv.el) mv.el.removeAttribute('transform');
+      mv.els.forEach(function (e2) { if (e2) e2.removeAttribute('transform'); });
+      if (mv.box) mv.box.removeAttribute('transform');
       if (!mv.moved) { if (wbTool === 'text' && mv.st.tx) wbTextOpen(mv.pt); return; }   // tapped text: edit it
-      var nm = wbMoved(mv.st, mv.dx, mv.dy), mop = { t: 'swap', from: [mv.st], to: [nm] };
-      wbApply(mop, false); wbPush(mop);
+      var copies = wbSwapRun(mv.list, mv.list.map(function (x) { return wbMoved(x, mv.dx, mv.dy); }));
+      if (wbTool === 'select') wbSelSet(copies);
       return;
     }
     if (wbTextPt) { var tp = wbTextPt; wbTextPt = null; wbTextOpen(tp); return; }
@@ -5921,7 +6178,7 @@ PC9odG1sPgo=
           parts.push(pc);
         }
         wbCur.el.remove();
-        parts.forEach(function (pc) { wbSvg.appendChild(wbEl(pc)); });
+        parts.forEach(function (pc) { wbAdd(pc); });
       }
       parts.forEach(function (pc) { wb.strokes.push(pc); });
       wbCur = null;
@@ -5949,7 +6206,7 @@ PC9odG1sPgo=
       }
     } else if (s) {
       var st = { id: uid(), tx: 1, c: ed.c, x: ed.x, y: ed.y, s: s.slice(0, 2000), fs: ed.fs, t: Date.now() };
-      wb.strokes.push(st); wbSvg.appendChild(wbEl(st));
+      wb.strokes.push(st); wbAdd(st);
       wbPush({ t: 'add', list: [st] }); wbSave();
     }
   }
@@ -5958,7 +6215,7 @@ PC9odG1sPgo=
     var hit = null;
     for (var i = wb.strokes.length - 1; i >= 0 && !hit; i--) {
       var st = wb.strokes[i];
-      if (!st.tx) continue;
+      if (!st.tx || st.ar) continue;
       var b = wbBox(st);
       if (pt[0] >= b.x0 - 6 && pt[0] <= b.x1 + 6 && pt[1] >= b.y0 - 6 && pt[1] <= b.y1 + 6) hit = st;
     }
@@ -5990,9 +6247,10 @@ PC9odG1sPgo=
 
   wbClearBtn.addEventListener('click', function () {
     wbTextClose();
-    if (!wb.strokes.length) { toast('The whiteboard is already empty'); return; }
-    var all = wb.strokes.slice();
-    wb.strokes = [];
+    var all = wb.strokes.filter(function (st) { return !st.ar; });
+    if (!all.length) { toast('The whiteboard is already empty'); return; }
+    wb.strokes = wb.strokes.filter(function (st) { return st.ar; });   // archived groups are kept
+    wbSel = {};
     wbSvg.textContent = '';
     wbPush({ t: 'del', list: all });
     wbSave();
