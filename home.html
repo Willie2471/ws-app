@@ -750,6 +750,8 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
   .pn-sw{width:34px;height:34px;border-radius:50%;border:2px solid rgba(0,0,0,.22);padding:0;cursor:pointer}
   .pn-sw[aria-pressed="true"]{box-shadow:0 0 0 2px #fff,0 0 0 4px #14201A}
   .pn-name{font-size:13px;color:#3C4A41}
+  .pn-pri{min-width:46px;height:38px;padding:0 10px;border-radius:9px;border:2px solid rgba(0,0,0,.22);color:#fff;font:800 14px/1 inherit;font-family:inherit;text-shadow:0 1px 1px rgba(0,0,0,.35);cursor:pointer}
+  .pn-pri[aria-pressed="true"]{box-shadow:0 0 0 2px #fff,0 0 0 4px #14201A}
   .pn-sheet select{flex:1;min-width:140px;height:44px;border:1px solid #D5DED4;border-radius:10px;padding:0 8px;font-family:inherit;font-size:15px;background:#F3F6F1;color:#14201A}
   .pn-sheet select.need{border-color:#B3261E;box-shadow:0 0 0 2px rgba(179,38,30,.25)}
   .pn-btn{height:46px;padding:0 18px;border-radius:10px;border:1px solid #D5DED4;background:#fff;font-family:inherit;font-size:15px;font-weight:600;color:#14201A;cursor:pointer}
@@ -764,7 +766,7 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
     <label class="sr" for="pnText">Note</label>
     <textarea id="pnText" maxlength="600" placeholder="Type a thought…"></textarea>
     <div class="pn-row"><div id="pnSw" style="display:flex;gap:8px" role="group" aria-label="Category"></div><span class="pn-name" id="pnCat"></span></div>
-    <div class="pn-row"><select id="pnPri" aria-label="Priority (optional)"></select></div>
+    <div class="pn-row"><div id="pnPri" style="display:flex;gap:8px" role="group" aria-label="Priority (optional)"></div><span class="pn-name" id="pnPriName"></span></div>
     <div class="pn-row"><button class="pn-btn" id="pnCancel" type="button">Cancel</button><button class="pn-btn go" id="pnAdd" type="button">Add note</button></div>
     <div class="pn-msg" id="pnMsg" role="status"></div>
   </div>
@@ -787,10 +789,11 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
     { id:'money',    label:'Money',    color:'#B7E08F' }
   ];
   var PRIS = [
-    { id:'hi',  label:'High Impact' },
-    { id:'mod', label:'Moderate Impact' },
-    { id:'low', label:'No Rush / Low Impact' }
+    { id:'hi',  label:'High Impact', letter:'H', color:'#D43C3C' },
+    { id:'mod', label:'Moderate Impact', letter:'M', color:'#F0932B' },
+    { id:'low', label:'No Rush / Low Impact', letter:'L', color:'#4DB86C' }
   ];
+  var priVal = '';
   var cat = 'idea', items = [];
   var $ = function (id) { return document.getElementById(id); };
 
@@ -814,11 +817,24 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
     $('pnCat').textContent = (CATS.filter(function (c) { return c.id === cat; })[0] || {}).label || '';
   }
 
+  // Priority is optional: three color-coded chips (tap again to clear), same as the Brainstorm Room.
+  function drawPri() {
+    var box = $('pnPri'); box.innerHTML = '';
+    PRIS.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'pn-pri'; b.style.background = p.color; b.textContent = p.letter; b.title = p.label;
+      b.setAttribute('aria-label', p.label + ' priority');
+      b.setAttribute('aria-pressed', p.id === priVal ? 'true' : 'false');
+      b.addEventListener('click', function () { priVal = priVal === p.id ? '' : p.id; drawPri(); });
+      box.appendChild(b);
+    });
+    var cur = PRIS.filter(function (p) { return p.id === priVal; })[0];
+    $('pnPriName').textContent = cur ? cur.label : 'No priority';
+  }
+
   function reset() {
     $('pnText').value = ''; $('pnMsg').textContent = '';
-    var s = $('pnPri'); s.classList.remove('need');
-    s.innerHTML = '<option value="">Priority… (optional)</option>' +
-      PRIS.map(function (p) { return '<option value="' + p.id + '">' + p.label + '</option>'; }).join('');
+    priVal = ''; drawPri();
     drawSw();
   }
 
@@ -864,7 +880,7 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
   }
 
   function save() {
-    var text = $('pnText').value.trim(), pr = $('pnPri').value, msg = $('pnMsg');
+    var text = $('pnText').value.trim(), pr = priVal, msg = $('pnMsg');
     if (!text) { msg.textContent = 'Type the note first.'; $('pnText').focus(); return; }
     var p = freeSpot(), btn = $('pnAdd');
     var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -888,7 +904,6 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
   a.addEventListener('click', function (e) { e.preventDefault(); open(); });
   $('pnCancel').addEventListener('click', close);
   $('pnAdd').addEventListener('click', save);
-  $('pnPri').addEventListener('change', function () { this.classList.remove('need'); });
   $('pnBack').addEventListener('pointerdown', function (e) { if (e.target === this) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 })();
@@ -1177,10 +1192,16 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
   .ask-head h2{margin:0;font-size:18px;color:#14702F}
   .ask-close{height:38px;padding:0 16px;border-radius:999px;border:1px solid #D5DED4;background:#fff;font-family:inherit;font-size:14px;font-weight:600;color:#14201A;cursor:pointer}
   .ask-log{flex:1;overflow-y:auto;padding:4px 18px 12px;-webkit-overflow-scrolling:touch}
-  .ask-q{margin:10px 0 8px auto;max-width:85%;background:#21A348;color:#fff;border-radius:16px 16px 4px 16px;padding:10px 14px;font-size:15px;line-height:1.35;width:fit-content}
+  .ask-q{white-space:pre-line;margin:10px 0 8px auto;max-width:85%;background:#21A348;color:#fff;border-radius:16px 16px 4px 16px;padding:10px 14px;font-size:15px;line-height:1.35;width:fit-content}
   .ask-a{margin:0 0 12px;max-width:95%;background:#F3F6F1;border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:15px;line-height:1.45;color:#14201A;word-wrap:break-word}
   .ask-a.err{background:#FBE3E1;color:#8A1C14}
   .ask-a.wait{color:#3C4A41}
+  .ask-attach{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid #D5DED4;background:#fff;font-size:20px;cursor:pointer;padding:0}
+  .ask-files{display:flex;gap:6px;flex-wrap:wrap;padding:0 18px 6px}
+  .ask-files:empty{display:none}
+  .ask-chip{display:flex;align-items:center;gap:6px;max-width:100%;background:#E6F4EA;color:#14702F;border-radius:999px;padding:5px 6px 5px 12px;font-size:13px;font-weight:600}
+  .ask-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+  .ask-chip button{border:0;background:#fff;border-radius:50%;width:22px;height:22px;line-height:20px;padding:0;color:#14702F;font-weight:800;cursor:pointer}
   .ask-src{margin-top:8px;font-size:12px;color:#3C4A41}
   .ask-src a{color:#14702F;margin-right:10px}
   .ask-note{font-size:12px;color:#5B6B60;margin:2px 0 8px}
@@ -1195,7 +1216,8 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
   <div class="ask-sheet">
     <div class="ask-head"><h2 id="askTitle">Ask WS Lawn Wiz</h2><button class="ask-close" id="askClose" type="button">Close</button></div>
     <div class="ask-log" id="askLog" aria-live="polite"></div>
-    <div class="ask-form"><input id="askIn" type="text" placeholder="Ask WS Lawn Wiz…" autocomplete="off" enterkeyhint="send" aria-label="Your question"><button id="askSend" type="button">Send</button></div>
+    <div class="ask-files" id="askFiles"></div>
+    <div class="ask-form"><button class="ask-attach" id="askAttach" type="button" aria-label="Add a photo or document" title="Add a photo or document">📎</button><input id="askFile" type="file" accept="image/*,application/pdf,text/plain,text/csv" multiple hidden><input id="askIn" type="text" placeholder="Ask WS Lawn Wiz…" autocomplete="off" enterkeyhint="send" aria-label="Your question"><button id="askSend" type="button">Send</button></div>
   </div>
 </div>
 <script>
@@ -1224,6 +1246,52 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
   }
   function scrollDown() { log.scrollTop = log.scrollHeight; }
 
+  /* ---- photos and documents: pictures are shrunk on the phone; PDFs and text files go as they are (up to 3 files) ---- */
+  var files = [], fileIn = document.getElementById('askFile'), chips = document.getElementById('askFiles'), MAXB = 5 * 1024 * 1024;
+  function drawChips() {
+    chips.innerHTML = '';
+    files.forEach(function (f, i) {
+      var c = el('div', 'ask-chip'); c.appendChild(el('span', '', (/^image/.test(f.mime) ? '🖼 ' : '📄 ') + f.name));
+      var x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + f.name);
+      x.addEventListener('click', function () { files.splice(i, 1); drawChips(); });
+      c.appendChild(x); chips.appendChild(c);
+    });
+  }
+  function readB64(file) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader(); r.onerror = function () { rej(new Error('Could not read that file.')); };
+      r.onload = function () { res(String(r.result).split(',')[1] || ''); }; r.readAsDataURL(file);
+    });
+  }
+  function shrink(file) {
+    return new Promise(function (res, rej) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        res(c.toDataURL('image/jpeg', 0.82).split(',')[1]);
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('That picture could not be opened.')); };
+      im.src = u;
+    });
+  }
+  document.getElementById('askAttach').addEventListener('click', function () { fileIn.click(); });
+  fileIn.addEventListener('change', function () {
+    var list = Array.prototype.slice.call(fileIn.files || []); fileIn.value = '';
+    list.reduce(function (p, f) {
+      return p.then(function () {
+        if (files.length >= 3) return;
+        var img = /^image\//.test(f.type), ok = img || /^(application\/pdf|text\/plain|text\/csv)$/.test(f.type);
+        if (!ok) { log.appendChild(el('div', 'ask-a err', f.name + ': only photos, PDFs and text files work here. Word and Excel files can be saved as PDF first.')); scrollDown(); return; }
+        if (!img && f.size > MAXB) { log.appendChild(el('div', 'ask-a err', f.name + ' is too big (5 MB limit).')); scrollDown(); return; }
+        return (img ? shrink(f) : readB64(f)).then(function (b64) {
+          files.push({ name: f.name || (img ? 'photo.jpg' : 'file'), mime: img ? 'image/jpeg' : f.type, data: b64 }); drawChips();
+        }).catch(function (e) { log.appendChild(el('div', 'ask-a err', e.message)); scrollDown(); });
+      });
+    }, Promise.resolve());
+  });
+
   function openSheet() {
     if (!back.classList.contains('show')) {
       back.classList.add('show');
@@ -1244,13 +1312,14 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
   function ask(text) {
     if (busy) return;
     busy = true; send.disabled = true;
-    log.appendChild(el('div', 'ask-q', text));
+    var sent = files.splice(0); drawChips();
+    log.appendChild(el('div', 'ask-q', (sent.length ? sent.map(function (f) { return '📎 ' + f.name; }).join('\n') + '\n' : '') + text));
     var wait = el('div', 'ask-a wait', 'Thinking…'); log.appendChild(wait); scrollDown();
     var ctl = window.AbortController ? new AbortController() : null, tmo = setTimeout(function () { if (ctl) ctl.abort(); }, 60000);
     (window.wsGetToken ? window.wsGetToken() : Promise.resolve('')).then(function (tok) {
       return fetch(ASK_URL, {
         method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctl ? ctl.signal : undefined,
-        body: JSON.stringify({ token: tok, q: text, h: hist.slice(-3) })
+        body: JSON.stringify({ token: tok, q: text, h: hist.slice(-3), f: sent.map(function (f) { return { m: f.mime, d: f.data, n: f.name }; }) })
       });
     }).then(function (r) { return r.json(); }).then(function (j) {
       clearTimeout(tmo);
@@ -1290,7 +1359,7 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
     if (!log.children.length) log.appendChild(el('div', 'ask-a', 'Hi, I\u2019m WS Lawn Wiz. Ask me a lawn care or equipment question.'));
     setTimeout(function () { try { inp.focus(); } catch (e) {} }, 250);
   });
-  function followUp() { var t = inp.value.trim(); if (!t) return; inp.value = ''; ask(t); }
+  function followUp() { var t = inp.value.trim(); if (!t && !files.length) return; if (!t) t = 'What can you tell me about this?'; inp.value = ''; ask(t); }
   send.addEventListener('click', followUp);
   inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); followUp(); } });
 })();
@@ -1728,7 +1797,7 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
 })();
 </script>
 <!-- Yesterday's efficiency (green/red %) + the one-time daily pop-up. See efficiency.js. Fails silently. -->
-<script type="module" src="efficiency.js?v=1.12.5"></script>
+<script type="module" src="efficiency.js?v=1.12.6"></script>
 <script src="holiday.js"></script>
 </body>
 </html>
