@@ -199,6 +199,12 @@ button, input, textarea { font: inherit; color: inherit; }
   border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.2); touch-action: manipulation;
 }
 .app.inmap .wbbar { display: flex; }
+.wbwrench { height: 32px; width: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 16px; line-height: 1; cursor: pointer; flex: none; }
+.wbbar.tucked { padding: 4px; opacity: .88; }
+@media (max-width: 560px) { .wbbar:not(.tucked) > .wbrow:first-child { flex-wrap: wrap; } .wbbar > .wbrow:first-child .wbseg button { padding: 0 8px; } }
+.wbbar.tucked .wbtools { display: none !important; }
+.wbbar.tucked > .wbrow:first-child > :not(#wbHide) { display: none !important; }
+.wbbar.tucked .wbwrench { background: var(--accent); color: var(--accent-fg); }
 .stage .mpanel:not([hidden]) ~ .wbbar { left: 242px; }
 .wbgrip { height: 32px; width: 30px; padding: 0; border: 1px dashed var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); cursor: grab; font: 700 15px/1 var(--font-ui); touch-action: none; letter-spacing: -2px; }
 .wbgrip:active { cursor: grabbing; }
@@ -844,6 +850,7 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
   </div>
   <div class="wbbar" id="wbBar" role="toolbar" aria-label="Mind map or whiteboard">
     <div class="wbrow">
+      <button type="button" class="wbwrench" id="wbHide" aria-expanded="true" title="Hide the tools for a clear view (tap the wrench to bring them back)" aria-label="Hide or show the tools">🔧</button>
       <button type="button" class="wbgrip" id="wbGrip" title="Drag to move the tools out of the way (double-tap to put back)" aria-label="Move tools">⠿</button>
       <div class="wbseg" role="group" aria-label="Switch between mind map and whiteboard">
         <button type="button" id="modeMind" aria-pressed="true">Mind map</button>
@@ -6431,6 +6438,18 @@ PC9odG1sPgo=
     grip.addEventListener('pointerup', end);
     grip.addEventListener('pointercancel', end);
     grip.addEventListener('dblclick', reset);
+  })();
+  // Tuck all the tools away down to one wrench for an undistracted view
+  (function () {
+    var KEY = 'ws-brainstorm-room-wbtuck', bar = $('#wbBar'), b = $('#wbHide');
+    function set(t) {
+      bar.classList.toggle('tucked', t);
+      b.setAttribute('aria-expanded', t ? 'false' : 'true');
+      b.title = t ? 'Show the tools' : 'Hide the tools for a clear view (tap the wrench to bring them back)';
+      try { localStorage.setItem(KEY, t ? '1' : '0'); } catch (e) { /* ignore */ }
+    }
+    b.addEventListener('click', function () { set(!bar.classList.contains('tucked')); });
+    try { if (localStorage.getItem(KEY) === '1') set(true); } catch (e) { /* ignore */ }
   })();
   modeMind.addEventListener('click', function () { setMapMode('mind'); });
   modeWb.addEventListener('click', function () { setMapMode('wb'); });
