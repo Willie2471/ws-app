@@ -526,8 +526,8 @@ function renderEmptyMain() {
 // The ticket feed can be hidden from staff: it stays shared (so their replies post and they get alerts) but isn't listed for them.
 const feedHidden = c => !!c && c.id === "tickets" && !!c.hidden && !isAdmin();
 const onTickets = () => S.view === "tickets" || S.view === "ticket";
-// for those who don't see the feed, looking at Support tickets is what marks it read
-function seeTickets() { if (onTickets() && feedHidden(S.convs.tickets)) markRead("tickets"); }
+// looking at Support tickets (the list or any ticket) marks the ticket feed read, for admin and staff
+function seeTickets() { if (onTickets() && S.convs.tickets && !document.hidden) markRead("tickets"); }
 // one-time switch for a feed still set the old way (admins only), which blocked staff replies and badges
 function shareTicketFeed() {
   const c = S.convs.tickets;
@@ -1014,6 +1014,7 @@ function categoriesModal() {
 function openTicket(id) {
   closeSubs(); S.view = "ticket"; S.activeTicket = id; S.activeConv = null;
   appEl.classList.add("show-main");
+  seeTickets();
   $("#main").innerHTML = `
     <header class="m-head"><button class="back" id="back" aria-label="Back" style="display:block">‹</button><div class="grow"><h2 id="th-t">Ticket</h2><small id="th-s"></small></div></header>
     <div class="t-body" id="tb"><div id="tdHead"></div><div class="panel"><h3>Updates</h3><div id="cmts"></div>

@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.12.2";
+const VERSION = "1.12.3";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -92,7 +92,9 @@ const frameSrc = new WeakMap();
 function setFrame(el, url) {
   if (frameSrc.get(el) === url) return;
   frameSrc.set(el, url);
-  try { el.contentWindow.location.replace(url); } catch { el.src = url; }
+  // every page we open carries the app version, so a new release never reuses an old copy of Home or a tool
+  const full = /^(about:|https?:)/.test(url) ? url : url + (url.includes("?") ? "&" : "?") + "_v=" + VERSION;
+  try { el.contentWindow.location.replace(full); } catch { el.src = full; }
 }
 const pages = { home: "pHome", tool: "pTool", profile: "pProfile" };   // "training/<id>" reuses the tool page
 let depth = 0;                                   // how many screens deep we are from Home
@@ -545,17 +547,36 @@ function verShow() {
   verPending = null;
 }
 async function verCheck() {
-  if (document.visibilityState !== "visible" || Date.now() - verLast < 5 * 60 * 1000) return;
+  if (document.visibilityState !== "visible" || (Date.now() - verLast < 60 * 1000)) return;
   verLast = Date.now();
   try {
     const r = await fetch("app.js?v=" + Date.now(), { cache: "no-store" });
     if (!r.ok) return;
     const m = (await r.text()).match(/const VERSION = "([\d.]+)"/);
-    if (m && verNewer(m[1], VERSION)) { verPending = m[1]; verShow(); }
+    if (m && verNewer(m[1], VERSION)) { verKnown = true; verPending = m[1]; verShow(); }
   } catch {}
 }
-$("updGo").addEventListener("click", () => location.reload());
+// Fresh start: forget saved copies so the shell, Home, Profile and every tool come from the new release.
+async function applyUpdate() {
+  try { if ("caches" in window) await Promise.all((await caches.keys()).map(k => caches.delete(k))); } catch {}
+  try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch {}
+  location.reload();
+}
+// A newer version is known and the app was just brought back from the background: if the person is on Home with
+// nothing else open, refresh quietly so every page is current without anyone having to remember to.
+let verKnown = false;
+function verAutoApply() {
+  if (!verKnown || document.visibilityState !== "visible" || verBusy()) return;
+  if ($("app").dataset.page !== "home" || document.querySelector(".modal:not([hidden]), #profModal:not([hidden])")) return;
+  applyUpdate();
+}
+$("updGo").addEventListener("click", applyUpdate);
 $("updX").addEventListener("click", () => { $("updBar").hidden = true; });
-setTimeout(verCheck, 20000);
+setTimeout(verCheck, 8000);
 setInterval(verCheck, 10 * 60 * 1000);
-document.addEventListener("visibilitychange", verCheck);
+let verHiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { verHiddenAt = Date.now(); return; }
+  const away = Date.now() - verHiddenAt > 30000;
+  verCheck().then(() => { if (verKnown && away) verAutoApply(); });   // came back after being away
+});
