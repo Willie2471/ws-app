@@ -191,8 +191,8 @@ button, input, textarea { font: inherit; color: inherit; }
 .wblayer[data-tool="select"] { cursor: move; }
 .wblayer[data-tool="line"], .wblayer[data-tool="arrow"] { cursor: crosshair; }
 .wblayer path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.app.inwb .maplayer { visibility: hidden; pointer-events: none; }
-.app.inwb .mmonly, .app.inwb .mpanel, .app.inwb #undoBtn, .app.inwb #redoBtn, .app.inwb #clearBtn, .app.inwb #priChips, .app.inwb #priLbl, .app.inwb #hint { display: none !important; }
+.app.inwb:not(.inboth) .maplayer { visibility: hidden; pointer-events: none; }
+.app.inwb:not(.inboth) .mmonly, .app.inwb:not(.inboth) .mpanel, .app.inwb:not(.inboth) #priChips, .app.inwb:not(.inboth) #priLbl, .app.inwb:not(.inboth) #hint, .app.inwb #undoBtn, .app.inwb #redoBtn, .app.inwb #clearBtn { display: none !important; }
 .wbbar {
   position: absolute; z-index: 6; left: 12px; top: 10px; display: none; flex-direction: column; gap: 6px;
   max-width: calc(100% - 24px); padding: 6px; background: var(--panel); border: 1px solid var(--line);
@@ -848,6 +848,7 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
       <div class="wbseg" role="group" aria-label="Switch between mind map and whiteboard">
         <button type="button" id="modeMind" aria-pressed="true">Mind map</button>
         <button type="button" id="modeWb" aria-pressed="false">Whiteboard</button>
+        <button type="button" id="modeBoth" aria-pressed="false" title="Mind map and whiteboard on one board. Pick the Hand tool (H) to work with the topics, any other tool to draw.">Both</button>
       </div>
       <button type="button" class="wbtool wbur" id="wbUndoBtn" title="Undo" aria-label="Undo" disabled>↶</button>
       <button type="button" class="wbtool wbur" id="wbRedoBtn" title="Redo" aria-label="Redo" disabled>↷</button>
@@ -4461,7 +4462,7 @@ PC9odG1sPgo=
     var t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     e.preventDefault();
-    if (view === 'map' && mapMode === 'wb') { if (k === 'y' || e.shiftKey) wbRedoOp(); else wbUndoOp(); return; }
+    if (view === 'map' && (mapMode === 'wb' || (mapMode === 'both' && wbTool !== 'hand'))) { if (k === 'y' || e.shiftKey) wbRedoOp(); else wbUndoOp(); return; }
     if (k === 'y' || e.shiftKey) redo(); else undo();
   });
 
@@ -4553,9 +4554,9 @@ PC9odG1sPgo=
       minX = Math.min(minX, x); minY = Math.min(minY, y);
       maxX = Math.max(maxX, x + w); maxY = Math.max(maxY, y + h);
     }
-    var wbOn = view === 'map' && mapMode === 'wb';
+    var wbOn = view === 'map' && (mapMode === 'wb' || mapMode === 'both');
     if (wbOn) wb.strokes.forEach(function (st) { if (st.ar) return; var b = wbBox(st); take(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); });
-    if (view !== 'board' && !wbOn) state.nodes.forEach(function (n) {
+    if (view !== 'board' && !(wbOn && mapMode === 'wb')) state.nodes.forEach(function (n) {
       var el = nodeEls.get(n.id);
       if (el && !el.hidden) take(n.x, n.y, el.offsetWidth, el.offsetHeight + 14);
     });
@@ -4617,7 +4618,7 @@ PC9odG1sPgo=
   var KZ_KEY = 'ws-brainstorm-room-kzoom', kzoom = 1;
   try { var kz0 = parseFloat(localStorage.getItem(KZ_KEY)); if (kz0 >= 0.5 && kz0 <= 1.6) kzoom = kz0; } catch (e) { /* ignore */ }
   var mapMode = 'mind';   // the Mind map tab shows either the mind map or the whiteboard
-  try { if (localStorage.getItem('ws-brainstorm-room-mapmode') === 'wb') mapMode = 'wb'; } catch (e) { /* ignore */ }
+  try { var mm0 = localStorage.getItem('ws-brainstorm-room-mapmode'); if (mm0 === 'wb' || mm0 === 'both') mapMode = mm0; } catch (e) { /* ignore */ }
   var view = 'board', kbDirty = false, kbDragging = false, boardScroll = { l: 0, t: 0 }, laneOpen = {};
 
   function h(tag, cls, text) {
@@ -5583,7 +5584,7 @@ PC9odG1sPgo=
      (they are not part of the shared board sync). */
   var WB_KEY = 'ws-brainstorm-room-whiteboard-v1', WB_MODE_KEY = 'ws-brainstorm-room-mapmode';
   var SVGNS = 'http://www.w3.org/2000/svg';
-  var wbSvg = $('#wbLayer'), wbTools = $('#wbTools'), modeMind = $('#modeMind'), modeWb = $('#modeWb');
+  var wbSvg = $('#wbLayer'), wbTools = $('#wbTools'), modeMind = $('#modeMind'), modeWb = $('#modeWb'), modeBoth = $('#modeBoth');
   var wbUndoBtn = $('#wbUndoBtn'), wbRedoBtn = $('#wbRedoBtn'), wbClearBtn = $('#wbClearBtn');
   var WB_COLORS = [
     { id: 'ink', label: 'Black / white ink', css: 'var(--fg)' },
@@ -6360,10 +6361,12 @@ PC9odG1sPgo=
 
   // The switch between the two modes
   function wbUi() {
-    var on = view === 'map' && mapMode === 'wb';
+    var on = view === 'map' && (mapMode === 'wb' || mapMode === 'both');
     appRoot.classList.toggle('inwb', on);
-    modeMind.setAttribute('aria-pressed', mapMode === 'wb' ? 'false' : 'true');
+    appRoot.classList.toggle('inboth', on && mapMode === 'both');
+    modeMind.setAttribute('aria-pressed', mapMode === 'mind' ? 'true' : 'false');
     modeWb.setAttribute('aria-pressed', mapMode === 'wb' ? 'true' : 'false');
+    modeBoth.setAttribute('aria-pressed', mapMode === 'both' ? 'true' : 'false');
     wbTools.hidden = !on;
     $('#wbCollapse').hidden = !on;
     wbUndoBtn.hidden = !on; wbRedoBtn.hidden = !on;
@@ -6376,7 +6379,7 @@ PC9odG1sPgo=
     mapMode = m;
     try { localStorage.setItem(WB_MODE_KEY, m); } catch (e) { /* ignore */ }
     applyView();
-    if (m === 'mind') mapSettle();
+    if (m !== 'wb') mapSettle();
   }
   var WB_MORE_KEY = 'ws-brainstorm-room-wbmore';
   function wbMoreSet(open) {
@@ -6392,7 +6395,7 @@ PC9odG1sPgo=
   var wbSpacePrev = null;
   function wbTyping(e) { var t = e.target; return t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.isContentEditable); }
   document.addEventListener('keydown', function (e) {
-    if (view !== 'map' || mapMode !== 'wb' || e.ctrlKey || e.metaKey || e.altKey || wbTyping(e) || wbArchEl) return;
+    if (view !== 'map' || mapMode === 'mind' || e.ctrlKey || e.metaKey || e.altKey || wbTyping(e) || wbArchEl) return;
     var k = String(e.key || '').toLowerCase();
     if (k === ' ' && !wbSpacePrev && !wbCur && !wbMove) { wbSpacePrev = wbTool; wbTool = 'hand'; wbMark(); e.preventDefault(); return; }
     for (var id in WB_KEYS) if (WB_KEYS[id] === k) { wbTool = id; wbSpacePrev = null; wbMark(); e.preventDefault(); return; }
@@ -6431,6 +6434,7 @@ PC9odG1sPgo=
   })();
   modeMind.addEventListener('click', function () { setMapMode('mind'); });
   modeWb.addEventListener('click', function () { setMapMode('wb'); });
+  modeBoth.addEventListener('click', function () { setMapMode('both'); });
   wbLoad();
   wbRenderAll();
 
