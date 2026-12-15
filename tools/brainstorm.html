@@ -3936,7 +3936,45 @@ PC9odG1sPgo=
     visit(state.nodes.filter(function (n) { return !n.p || !byId(n.p); }));
     return { notes: notes, nodes: nodes };
   }
+  // Whiteboard copies: the same words (or the same line) twice within a short distance, e.g. left behind by an old grouping or moving bug.
+  // A grouped one is kept over a loose one; otherwise the newer one stays.
+  function wbFindCopies() {
+    if (!wb || !wb.strokes) return [];
+    var sig = {}, out = [];
+    wb.strokes.forEach(function (st, ix) {
+      if (st.ar) return;
+      var b = wbBox(st), k;
+      if (st.tx) { k = 'T|' + String(st.s).trim().toLowerCase() + '|' + st.fs + '|' + st.c; if (!String(st.s).trim()) return; }
+      else {
+        var p0 = st.pts[0], pn = st.pts[st.pts.length - 1];
+        k = 'P|' + st.c + '|' + st.w + '|' + st.pts.length + '|' + Math.round(pn[0] - p0[0]) + '|' + Math.round(pn[1] - p0[1]);
+      }
+      (sig[k] = sig[k] || []).push({ st: st, ix: ix, x: b.x0, y: b.y0 });
+    });
+    var gone = {};
+    Object.keys(sig).forEach(function (k) {
+      var g = sig[k]; if (g.length < 2) return;
+      g.sort(function (a, b) { return (b.st.g ? 1 : 0) - (a.st.g ? 1 : 0) || b.ix - a.ix; });   // best one to keep first
+      g.forEach(function (a, i) {
+        if (gone[a.st.id]) return;
+        for (var j = 0; j < i; j++) {
+          var keep = g[j]; if (gone[keep.st.id]) continue;
+          if (Math.abs(keep.x - a.x) < 260 && Math.abs(keep.y - a.y) < 260) { gone[a.st.id] = 1; out.push(a.st); return; }
+        }
+      });
+    });
+    return out;
+  }
   $('#dupBtn').addEventListener('click', function () {
+    var wcp = wbFindCopies();
+    if (wcp.length) {
+      toast('Found ' + wcp.length + ' copied whiteboard ' + (wcp.length === 1 ? 'item' : 'items') + ' (the same words or line twice, close together). The grouped or newest one stays. Remove the extras?', 'Remove', function () {
+        var again = wbFindCopies(); if (!again.length) return;
+        var op = { t: 'del', list: again }; wbApply(op, false); wbPush(op); wbSelSet([]);
+        toast('Removed ' + again.length + ' whiteboard copies', 'Undo', wbUndoOp);
+      });
+      return;
+    }
     var cp = findCopies(null);
     var nn = cp.nodes.reduce(function (t, r) { return t + subtreeAll(r).length; }, 0);
     if (!cp.notes.length && !nn) { toast('No copies found. Every note, task and topic is different.'); return; }
@@ -5771,6 +5809,9 @@ PC9odG1sPgo=
       }
       seen[key] = 1;
       if (i >= 0) { synced[key] = JSON.stringify(wbData(wb.strokes[i])); return; }
+      // Known to the server but not on this board any more: we removed it here (grouped, moved, erased) and the delete
+      // has not gone up yet. The server's answer to our own push still lists it, so never bring it back.
+      if (key in synced) return;
       var st = wbFromData(id, it.data);
       if (!st) return;
       wb.strokes.push(st); wbAdd(st);
