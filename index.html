@@ -69,6 +69,20 @@ label.f{display:block;font-size:.85rem;color:var(--mut);margin:12px 0 4px}
 .ntxt small{color:var(--mut);font-size:.72rem;font-weight:400}
 .nlbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nsp{flex:1}
+/* mini time tracker: shows while a timer runs (or is paused) so it can be paused or stopped from any page */
+#navTimer{margin:0 10px 12px;padding:8px 10px;border-radius:10px;background:#e3f4e8;border:1px solid #b9e0c5}
+#navTimer.paused{background:#fdf3dc;border-color:#ecd391}
+.nt-name{font-size:.72rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+.nt-row{display:flex;align-items:center;gap:8px}
+.nt-time{flex:1;font:700 1.15rem/1 ui-monospace,Menlo,Consolas,monospace;color:#157a35;letter-spacing:.02em}
+#navTimer.paused .nt-time{color:#9a6a00}
+.nt-btn{flex:none;width:38px;height:34px;border:0;border-radius:8px;background:#fff;color:#14201A;font-size:1rem;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.nt-stop{color:#c0392b}
+.nt-btn:disabled{opacity:.5}
+body.navmini #navTimer{margin:0 8px 10px;padding:6px 4px}
+body.navmini .nt-name,body.navmini .nt-stop{display:none}
+body.navmini .nt-row{flex-direction:column;gap:6px}
+body.navmini .nt-time{font-size:.68rem;text-align:center;flex:none}
 #nav .nitem:last-child{margin-bottom:14px}
 /* collapsed icon rail (desktop) */
 body.navmini #nav{width:68px}
@@ -90,6 +104,11 @@ body.navmini .nuser,body.navmini .nitem{justify-content:center;padding:10px 0;ga
   #nav.open{transform:none;box-shadow:6px 0 28px rgba(0,0,0,.28)}
   body.navmini #nav{width:min(82vw,300px)}
   body.navmini .ntxt,body.navmini .nlbl{display:block}
+  body.navmini #navTimer{margin:0 10px 12px;padding:8px 10px}
+  body.navmini .nt-name{display:block}
+  body.navmini .nt-stop{display:inline-block}
+  body.navmini .nt-row{flex-direction:row;gap:8px}
+  body.navmini .nt-time{font-size:1.15rem;text-align:left;flex:1}
   body.navmini .ntxt{display:flex}
   body.navmini .nhead{flex-direction:row;padding:14px 12px 8px}
   body.navmini .nuser,body.navmini .nitem{justify-content:flex-start;gap:12px;padding:10px 12px;width:calc(100% - 20px);margin-left:10px;margin-right:10px}
@@ -178,6 +197,10 @@ h2{margin:4px 0 12px;font-size:1.15rem}
   <aside id="nav" aria-label="Menu">
     <div class="nhead"><img src="icons/icon-192.png" alt="WS Lawn Care"><button class="ntog" id="navToggle" type="button" aria-label="Collapse menu" title="Collapse menu"></button></div>
     <button class="nuser" id="navHome" type="button" title="Back to Home"><span class="nav-av" id="navAv"></span><span class="ntxt"><b id="navName"></b><small>Back to Home</small></span></button>
+    <div id="navTimer" hidden aria-live="off">
+      <div class="nt-name" id="ntName"></div>
+      <div class="nt-row"><span class="nt-time" id="ntTime">0:00:00</span><button class="nt-btn" id="ntPause" type="button" aria-label="Pause timer">⏸</button><button class="nt-btn nt-stop" id="ntStop" type="button" aria-label="Stop timer" title="Stop and save the time">■</button></div>
+    </div>
     <div id="navList" style="display:contents"></div>
   </aside>
   <div id="navBack"></div>

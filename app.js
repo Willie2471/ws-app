@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.13.2";
+const VERSION = "1.14.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -297,6 +297,79 @@ function openTool(id) {
   if (phoneMQ.matches && t.native) src += (src.includes("?") ? "&" : "?") + "noavatar=1";
   setFrame($("toolFrame"), src); return true;
 }
+
+/* ---------- mini time tracker in the side menu ----------
+   The tracker keeps its state in this phone's storage (ws_time_tracker_v2). Pause, Resume and Stop are done by the real
+   tracker, so time is logged and synced exactly as in Brainstorm: the open Brainstorm page is used if there is one,
+   otherwise a hidden copy is opened for a few seconds and then closed. */
+const TT_KEY = "ws_time_tracker_v2", TT_PAUSE = "ws_mini_paused";
+let ttBusy = false, ttHost = null, ttHostTimer = 0;
+function ttState() { try { return JSON.parse(localStorage.getItem(TT_KEY) || "null") || {}; } catch { return {}; } }
+function ttPaused() { try { const p = JSON.parse(localStorage.getItem(TT_PAUSE) || "null"); return p && p.pid && Date.now() - p.ts < 12 * 3600000 ? p : null; } catch { return null; } }
+function ttName(st, pid) { const p = (st.projects || []).find(x => x.id === pid); return p ? String(p.name || "Timer").trim() : ""; }
+const hms = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
+function ttPaint() {
+  const box = $("navTimer"); if (!box) return;
+  if (!me) { box.hidden = true; return; }
+  const st = ttState(), run = st.activeProjectId && st.activeStart ? st : null, pz = run ? null : ttPaused();
+  if (run && localStorage.getItem(TT_PAUSE)) localStorage.removeItem(TT_PAUSE);   // started something else meanwhile
+  box.hidden = !(run || pz);
+  if (box.hidden) return;
+  box.classList.toggle("paused", !run);
+  $("ntName").textContent = (run ? "" : "Paused: ") + (run ? ttName(st, st.activeProjectId) : pz.name);
+  $("ntTime").textContent = run ? hms(Date.now() - st.activeStart) : "paused";
+  $("ntPause").textContent = run ? "⏸" : "▶";
+  $("ntPause").setAttribute("aria-label", run ? "Pause timer" : "Resume timer");
+  $("ntPause").disabled = $("ntStop").disabled = ttBusy;
+  $("ntStop").style.display = "";
+}
+// The tracker's API lives inside Brainstorm's tracker frame: find it in the open page, or in a hidden copy.
+function ttApi() {
+  const dig = w => { try { return w.document.getElementById("ttFrame").contentWindow.WSTT || null; } catch { return null; } };
+  const tf = $("toolFrame");
+  try { if (tf.contentWindow.location.pathname.endsWith("/brainstorm.html")) { const a = dig(tf.contentWindow); if (a) return Promise.resolve(a); } } catch { /* ignore */ }
+  clearTimeout(ttHostTimer);
+  if (!ttHost) {
+    ttHost = document.createElement("iframe"); ttHost.title = "Time tracker"; ttHost.setAttribute("aria-hidden", "true"); ttHost.tabIndex = -1;
+    ttHost.style.cssText = "position:fixed;left:-9999px;top:0;width:900px;height:700px;border:0;visibility:hidden";
+    ttHost.src = "tools/brainstorm.html?_v=" + VERSION + "&bg=1";
+    document.body.appendChild(ttHost);
+  }
+  return new Promise((res, rej) => {
+    let n = 0;
+    const t = setInterval(() => {
+      const a = dig(ttHost.contentWindow || {}), ready = a && (() => { try { return !!ttHost.contentWindow.document.getElementById("ttFrame").contentWindow.WSTT_HOST; } catch { return false; } })();
+      if (ready) { clearInterval(t); res(a); } else if (++n > 80) { clearInterval(t); rej(new Error("slow")); }
+    }, 150);
+  });
+}
+function ttHostLater() {   // let the sync finish, then close the hidden copy
+  clearTimeout(ttHostTimer);
+  ttHostTimer = setTimeout(() => { if (ttHost) { ttHost.remove(); ttHost = null; } }, 7000);
+}
+async function ttDo(kind) {
+  if (ttBusy) return;
+  ttBusy = true; ttPaint();
+  const st = ttState(), pid = st.activeProjectId, pz = ttPaused();
+  try {
+    const api = kind === "discard" ? null : await ttApi();
+    if (kind === "pause") {
+      const name = ttName(st, pid), entryId = st.activeEntryId || "";
+      api.stop(); localStorage.setItem(TT_PAUSE, JSON.stringify({ pid, entryId, name, ts: Date.now() }));
+    } else if (kind === "stop") { api.stop(); localStorage.removeItem(TT_PAUSE); }
+    else if (kind === "discard") localStorage.removeItem(TT_PAUSE);
+    else if (kind === "resume" && pz) {
+      if (api.resume(pz.pid, pz.entryId || undefined)) localStorage.removeItem(TT_PAUSE);
+      else { localStorage.removeItem(TT_PAUSE); toast("That time block is used up. Open Brainstorm, Time Tracker to extend it."); }
+    }
+    ttHostLater();
+  } catch { toast("Couldn't reach the time tracker. Open Brainstorm, Time Tracker."); if (ttHost) { ttHost.remove(); ttHost = null; } }
+  ttBusy = false; ttPaint();
+}
+$("ntPause").addEventListener("click", () => ttDo(ttState().activeProjectId ? "pause" : "resume"));
+$("ntStop").addEventListener("click", () => { if (ttState().activeProjectId || ttPaused()) ttDo(ttState().activeProjectId ? "stop" : "discard"); });
+setInterval(ttPaint, 1000);
+window.addEventListener("storage", ttPaint);
 
 /* ---------- side menu (collapsible rail on desktop, slide-over drawer on phone) ---------- */
 const svg = d => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
