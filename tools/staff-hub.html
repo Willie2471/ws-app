@@ -108,6 +108,12 @@ a{color:var(--g-dark)}
 .fields label,.modal label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
 .fields select,.modal input,.modal select,.modal textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:16px}
 .desc{white-space:pre-wrap;line-height:1.45}
+.thr-m{border:1px solid var(--line,#D5DED4);border-radius:10px;margin:8px 0;overflow:hidden;background:#fff}
+.thr-h{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:0;background:#F3F6F1;padding:9px 11px;font:600 13px/1.35 inherit;font-family:inherit;color:#14201A;cursor:pointer}
+.thr-c{flex:none;color:#14702F}
+.thr-t{overflow-wrap:anywhere}
+.thr-b{padding:10px 12px;white-space:pre-wrap;line-height:1.45}
+.thr-p{padding:6px 12px 9px 30px;color:#5B6B60;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- modal / toast ---------- */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
@@ -326,9 +332,9 @@ async function showNote(title, body, tag) {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
-    if (reg) return reg.showNotification(title, { body, icon: "../icons/icon-192.png", tag, renotify: true, vibrate: [200, 100, 200] });
+    if (reg) return reg.showNotification(title, { body, icon: "../icons/icon-192.png", tag: "c-" + tag, renotify: true, vibrate: [200, 100, 200] });   // same tag as the push alert, so the two replace each other
   } catch {}
-  try { new Notification(title, { body, icon: "../icons/icon-192.png", tag }); } catch {}
+  try { new Notification(title, { body, icon: "../icons/icon-192.png", tag: "c-" + tag }); } catch {}
 }
 // Service worker: the app's root sw.js (registered by the app shell) handles install + push for this page.
 
@@ -557,7 +563,7 @@ async function checkTickets(c) {
   if (run !== S.tkRun || me !== uid()) return;
   const fresh = hit && !first && hit.at > (S.tkSeen || 0);
   S.tkHit = hit; S.tkReady = true; S.tkSeen = Math.max(S.tkSeen || 0, hit ? hit.at : 0);
-  if (fresh && !c.archived && !((S.activeConv === c.id || (feedHidden(c) && onTickets())) && !document.hidden)) { beep(); showNote(convTitle(c), hit.text, c.id); }
+  if (fresh && !c.archived && !((S.activeConv === c.id || (feedHidden(c) && onTickets())) && !document.hidden)) { beep(); }   // the phone alert for ticket news comes from the push relay; no second pop-up from here
   renderSidebar(); updateTitle();
 }
 const openTicketCount = () => S.tickets.filter(t => t.status !== "closed" && t.status !== "resolved").length;
@@ -1053,6 +1059,47 @@ function openTicket(id) {
   renderSidebar(); seeTickets();
 }
 
+// An emailed ticket carries the whole conversation: "From NAME <email> on DATE" blocks split by a dashed line.
+// Short threads show in full; in a longer one the first email stays open and the newer ones fold up (tap to open).
+function threadHTML(t) {
+  const d = String(t.description || "");
+  if (d.indexOf("Full email thread") < 0 || d.indexOf("----------") < 0) return "";
+  const parts = d.split(/\n-{10}\n/);
+  const hdr = /^From .+ on .+$/m;
+  let pre = "", foot = "";
+  const first = parts[0], m0 = first.search(hdr);
+  if (m0 < 0) return "";
+  pre = first.slice(0, m0).trim(); parts[0] = first.slice(m0);
+  const last = parts[parts.length - 1], fm = last.search(/\n+Open in Gmail - /);
+  if (fm >= 0) { foot = last.slice(fm).trim(); parts[parts.length - 1] = last.slice(0, fm); }
+  const msgs = parts.map(x => x.trim()).filter(Boolean).map(x => {
+    const nl = x.indexOf("\n"); return nl < 0 ? { h: x, b: "" } : { h: x.slice(0, nl), b: x.slice(nl + 1).trim() };
+  });
+  const n = msgs.length, many = n > 2, store = (S.thr = S.thr || {});
+  const isOpen = i => { const k = t.id + ":" + i; return k in store ? store[k] : (!many || i === 0); };
+  const blocks = msgs.map((m, i) => {
+    const o = isOpen(i), prev = m.b.replace(/\s+/g, " ").slice(0, 70);
+    return `<div class="thr-m ${o ? "open" : ""}" data-i="${i}"><button type="button" class="thr-h" aria-expanded="${o}"><span class="thr-c">${o ? "▾" : "▸"}</span><span class="thr-t">${esc(m.h.replace(/^From /, ""))}</span></button>${o ? `<div class="thr-b">${linkify(m.b || "(no text)")}</div>` : (prev ? `<div class="thr-p">${esc(prev)}${m.b.length > 70 ? "…" : ""}</div>` : "")}</div>`;
+  }).join("");
+  const allOpen = msgs.every((_, i) => isOpen(i));
+  return `<div class="thr" data-t="${t.id}">${pre ? `<p class="desc">${linkify(pre)}</p>` : ""}${many ? `<div style="text-align:right;margin:2px 0 4px"><button type="button" class="btn ghost thr-all" style="height:32px;padding:0 12px;font-size:13px">${allOpen ? "Fold up" : "Open all"}</button></div>` : ""}${blocks}${foot ? `<p class="desc" style="margin-top:8px">${linkify(foot)}</p>` : ""}</div>`;
+}
+function wireThread() {
+  const box = $("#tdHead .thr"); if (!box || box.dataset.w) return; box.dataset.w = "1";
+  box.addEventListener("click", e => {
+    const t = S.tickets.find(x => x.id === S.activeTicket); if (!t) return;
+    const store = (S.thr = S.thr || {}), cnt = box.querySelectorAll(".thr-m").length;
+    if (e.target.closest(".thr-all")) {
+      const all = [...box.querySelectorAll(".thr-m")].every(m => m.classList.contains("open"));
+      for (let i = 0; i < cnt; i++) store[t.id + ":" + i] = !all;
+      renderTicketHead(); return;
+    }
+    const h = e.target.closest(".thr-h"); if (!h) return;
+    const m = h.closest(".thr-m"), k = t.id + ":" + m.dataset.i;
+    store[k] = !m.classList.contains("open"); renderTicketHead();
+  });
+}
+
 function renderTicketHead() {
   const t = S.tickets.find(x => x.id === S.activeTicket), el = $("#tdHead"); if (!t || !el) return;
   $("#th-t").textContent = t.code; $("#th-s").textContent = t.category;
@@ -1062,7 +1109,7 @@ function renderTicketHead() {
     <div class="meta"><span>Opened by ${esc(t.createdByName)}</span><span>${ago(ms(t.createdAt))}</span></div>
     ${t.source === "email" ? `<div class="meta" style="margin-top:6px">📥 Created automatically${t.emailSource ? " by " + esc(t.emailSource) : ""}</div>` : ""}
     ${ticketOwners(t).length > 1 && !isForEveryone(t) ? `<div class="meta" style="margin-top:6px">Assigned to: ${esc(ownerNames(t))}</div>` : ""}
-    ${t.description ? `<p class="desc">${linkify(t.description)}</p>` : ""}
+    ${t.description ? (threadHTML(t) || `<p class="desc">${linkify(t.description)}</p>`) : ""}
     ${(t.photos || []).map(u => photoImg(u, 'style="display:inline-block;margin:6px 6px 0 0;max-height:150px"')).join("")}
     <div class="fields">
       <div><label>Status</label>${sel("f-st", STATUSES, t.status)}</div>
@@ -1072,6 +1119,7 @@ function renderTicketHead() {
     </div>
     ${isAdmin() ? '<div style="margin-top:14px"><button class="btn ghost danger" id="delT">Delete ticket (admin)</button></div>' : ""}</div>`;
   if ($("#delT")) $("#delT").onclick = () => delTicket(t.id);
+  wireThread();
   const upd = (patch, note) => updateDoc(doc(db, "tickets", t.id), { ...patch, updatedAt: serverTimestamp() })
     .then(() => note && postTo("tickets", note, true).catch(() => {})).catch(() => toast("Couldn't update ticket"));
   $("#f-st").onchange = e => upd({ status: e.target.value }, `🔄 ${t.code} → ${STATUSES[e.target.value]} (by ${myName()})`);

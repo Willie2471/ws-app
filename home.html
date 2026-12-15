@@ -8,7 +8,17 @@
 // Home belongs inside the app (it supplies the avatar, Profile and back links). Opened on its own, e.g. app.wslawncareservicesllc.com/home,
 // go to the app's Home instead. Previews (?effdemo=, ?holiday=) stay as they are.
 try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.search)) location.replace('/#home'); } catch (e) {}
-</script>
+
+// Tell the app shell whether anything on Home needs attention (new announcement, unread Staff Hub or field message),
+// so the avatar can pulse while the person is working inside a tool.
+window.wsNotice = (function () {
+  var st = { ann: 0, hub: 0, field: 0 }, last = -1;
+  return function (k, v) {
+    st[k] = v ? +v : 0; var n = st.ann + st.hub + st.field;
+    if (n === last) return; last = n;
+    try { window.parent !== window && window.parent.postMessage({ type: 'ws-notices', n: n }, location.origin); } catch (e) {}
+  };
+})();</script>
 <style>
   :root { --green:#21A348; --dark-green:#14702F; --ink:#14201A; --muted:#3C4A41; --bg:#F3F6F1; --tile:#DCEFE1; --line:#D5DED4; }
   * { box-sizing: border-box; }
@@ -1466,7 +1476,9 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
         hubTile.classList.toggle('has-new', n > 0);
         hubTile.setAttribute('aria-label', n ? hubBase + ', ' + n + ' with new messages' : hubBase);
       }
+      window.wsNotice('hub', n);
       var f = unread(convs[FIELD]);
+      window.wsNotice('field', f ? 1 : 0);
       if (textA) {
         textA.classList.toggle('has-new', f);
         textA.setAttribute('aria-label', f ? 'Text, new field message' : 'Text');
@@ -1730,6 +1742,7 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
       var o = open();
       btn.classList.toggle('show', o.length > 0); btn.classList.toggle('new', o.length > 0);
       btn.querySelector('.n').textContent = o.length;
+      window.wsNotice('ann', o.length);
       btn.setAttribute('aria-label', o.length + ' manager announcement' + (o.length === 1 ? '' : 's') + ' to read');
       if ($('annBack').classList.contains('show')) paintList();
     }
@@ -1797,7 +1810,7 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
 })();
 </script>
 <!-- Yesterday's efficiency (green/red %) + the one-time daily pop-up. See efficiency.js. Fails silently. -->
-<script type="module" src="efficiency.js?v=1.12.6"></script>
+<script type="module" src="efficiency.js?v=1.12.7"></script>
 <script src="holiday.js"></script>
 </body>
 </html>

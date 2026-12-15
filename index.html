@@ -43,6 +43,9 @@ label.f{display:block;font-size:.85rem;color:var(--mut);margin:12px 0 4px}
 #homeFrame,#toolFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 /* Avatar: Home screen = opens Profile; every other screen = back to Home (like the old SuiteDash avatar) */
 #avatarBtn{position:absolute;z-index:6;padding:0;border:0;border-radius:50%;overflow:hidden;background:#E6EBE4;color:#14201A;display:flex;align-items:center;justify-content:center;font-weight:700;width:36px;height:36px;top:calc(8px + env(safe-area-inset-top));right:10px;font-size:.95rem;box-shadow:0 1px 5px rgba(0,0,0,.25)}
+@keyframes wsPulse{0%{box-shadow:0 0 0 0 rgba(229,53,43,.75)}70%{box-shadow:0 0 0 13px rgba(229,53,43,0)}100%{box-shadow:0 0 0 0 rgba(229,53,43,0)}}
+#app:not([data-page=home]) #avatarBtn.pulse,#app:not([data-page=home]) .nav-av.pulse{animation:wsPulse 1.5s ease-out infinite;outline:2px solid #E5352B;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){#app:not([data-page=home]) #avatarBtn.pulse,#app:not([data-page=home]) .nav-av.pulse{animation:none}}
 #avatarBtn:hover,#avatarBtn:focus-visible{box-shadow:0 0 0 3px rgba(33,163,72,.35)}
 #avatarBtn img{width:100%;height:100%;object-fit:cover;display:block}
 #app[data-page=home] #avatarBtn{width:44px;height:44px;top:calc(10px + env(safe-area-inset-top));right:14px;font-size:1rem;box-shadow:0 1px 4px rgba(0,0,0,.18)}

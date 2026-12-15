@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.12.6";
+const VERSION = "1.12.7";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -575,6 +575,12 @@ function verAutoApply() {
   if ($("app").dataset.page !== "home" || document.querySelector(".modal:not([hidden]), #profModal:not([hidden])")) return;
   applyUpdate();
 }
+// Home reports when something there needs attention; the avatar pulses until it is dealt with.
+window.addEventListener("message", e => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== "ws-notices") return;
+  const on = (+e.data.n || 0) > 0;
+  $("avatarBtn").classList.toggle("pulse", on); $("navAv").classList.toggle("pulse", on);
+});
 $("updGo").addEventListener("click", applyUpdate);
 $("updX").addEventListener("click", () => { $("updBar").hidden = true; });
 setTimeout(verCheck, 8000);
