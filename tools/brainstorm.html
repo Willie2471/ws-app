@@ -199,7 +199,7 @@ button, input, textarea { font: inherit; color: inherit; }
   border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.2); touch-action: manipulation;
 }
 .app.inmap .wbbar { display: flex; }
-.wbwrench { height: 32px; width: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 16px; line-height: 1; cursor: pointer; flex: none; }
+.wbwrench { touch-action: none; cursor: grab; height: 32px; width: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 16px; line-height: 1; cursor: pointer; flex: none; }
 .wbbar.tucked { padding: 4px; opacity: .88; }
 @media (max-width: 560px) { .wbbar:not(.tucked) > .wbrow:first-child { flex-wrap: wrap; } .wbbar > .wbrow:first-child .wbseg button { padding: 0 8px; } }
 .wbbar.tucked .wbtools { display: none !important; }
@@ -6448,7 +6448,31 @@ PC9odG1sPgo=
       b.title = t ? 'Show the tools' : 'Hide the tools for a clear view (tap the wrench to bring them back)';
       try { localStorage.setItem(KEY, t ? '1' : '0'); } catch (e) { /* ignore */ }
     }
-    b.addEventListener('click', function () { set(!bar.classList.contains('tucked')); });
+    var PK = 'ws-brainstorm-room-wbpos', dr = null, dragged = false;
+    function place(x, y) {
+      var par = bar.offsetParent;
+      x = Math.max(4, par ? Math.min(x, par.clientWidth - 48) : x); y = Math.max(4, par ? Math.min(y, par.clientHeight - 46) : y);
+      bar.classList.add('moved'); bar.style.left = x + 'px'; bar.style.top = y + 'px';
+      return { x: x, y: y };
+    }
+    // Drag the wrench to put it anywhere; a plain tap still shows or hides the tools.
+    b.addEventListener('pointerdown', function (e) {
+      dr = { sx: e.clientX, sy: e.clientY, ox: bar.offsetLeft, oy: bar.offsetTop, last: null }; dragged = false;
+      try { b.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+    });
+    b.addEventListener('pointermove', function (e) {
+      if (!dr) return;
+      var dx = e.clientX - dr.sx, dy = e.clientY - dr.sy;
+      if (!dragged && Math.abs(dx) + Math.abs(dy) < 8) return;
+      dragged = true; dr.last = place(dr.ox + dx, dr.oy + dy);
+    });
+    function endDrag() {
+      if (dr && dr.last) { try { localStorage.setItem(PK, JSON.stringify(dr.last)); } catch (e) { /* ignore */ } }
+      dr = null;
+    }
+    b.addEventListener('pointerup', endDrag);
+    b.addEventListener('pointercancel', endDrag);
+    b.addEventListener('click', function () { if (dragged) { dragged = false; return; } set(!bar.classList.contains('tucked')); });
     try { if (localStorage.getItem(KEY) === '1') set(true); } catch (e) { /* ignore */ }
   })();
   modeMind.addEventListener('click', function () { setMapMode('mind'); });
