@@ -75,6 +75,10 @@ h1{margin:0;font-size:1.35rem;color:var(--gd)}
 .form label{display:block;font-size:.8rem;color:var(--mut);margin:6px 0 3px}
 .form input,.form textarea,.form select{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .form .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.form label.chk{display:flex;align-items:center;gap:10px;font-size:.95rem;color:var(--tx,#14201A);margin:12px 0 2px;cursor:pointer}
+.form label.chk input{width:22px;height:22px;flex:none;padding:0;accent-color:#21A348}
+.form .sub2{font-size:.78rem;color:var(--mut);margin:0 0 0 32px}
+.form .repbox{margin:6px 0 0 32px;padding:8px 10px;border-left:3px solid #BFE3C9;background:#F6FAF6;border-radius:0 10px 10px 0}
 .row{display:flex;gap:8px;margin-top:10px}.row button{flex:1}
 .btn{background:var(--g);color:#fff;border:0;border-radius:10px;padding:11px;font-weight:600}
 .btn.ghost{background:#fff;color:var(--gd);border:1px solid var(--line)}
@@ -136,7 +140,7 @@ function allJobs() {
   // Match the latest reports: a job that has left the Pending report, or was not on that day's dispatch, is not shown.
   const a = sheetJobs().filter(j => j.flag !== "Left Pending" && j.flag !== "Dropped").map(j => ({ ...j, mine: false, amount: am[j.key] || 0 }));
   const m = manual.map(j => ({ key: "m:" + j.id, id: j.id, mine: true, date: j.date, client: j.client, address: j.address || "", service: j.service || "", type: "", hours: 0, start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "", status: "", flag: j.cancelled ? "Cancelled" : "", amount: 0 }));
-  const ev = events.map(e => ({ key: "e:" + e.id, id: e.id, event: true, date: e.date, title: e.title || "Appointment", client: e.client || "", address: e.address || "", service: "", type: "", hours: 0, start: e.start || "", end: e.end || "", phone: e.phone || "", note: e.note || "", assignedTo: e.assignedTo, assignedName: e.assignedName || "", status: "", flag: e.cancelled ? "Cancelled" : "", amount: 0 }));
+  const ev = events.map(e => ({ key: "e:" + e.id, id: e.id, event: true, date: e.date, title: e.title || "Appointment", client: e.client || "", address: e.address || "", service: "", type: "", hours: 0, start: e.start || "", end: e.end || "", phone: e.phone || "", note: e.note || "", assignedTo: e.assignedTo, assignedName: e.assignedName || "", remind: !!e.remind, repeat: e.repeat || "", status: "", flag: e.cancelled ? "Cancelled" : "", amount: 0 }));
   return a.concat(m, ev);
 }
 const gone = j => j.flag === "Moved" || j.flag === "Dropped" || j.flag === "Cancelled";
@@ -171,6 +175,7 @@ function eventCard(j) {
   return '<article class="job appt' + (gone(j) ? " gone" : "") + '"><div class="top"><h3>' + esc(j.title) + '</h3><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><span class="tg mine">🔒 ' + esc(who) + "</span>" + tags(j) + "</span></div>" +
     (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
     '<div class="meta">' + (when ? "<span>🕒 " + esc(when) + "</span>" : "") + (j.client ? "<span>" + esc(j.client) + "</span>" : "") +
+    (j.remind ? "<span>⏰ Reminders on</span>" : "") + (j.repeat ? "<span>🔁 " + esc(({ daily: "Every day", weekdays: "Weekdays", weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly" })[j.repeat] || "Repeats") + "</span>" : "") +
     (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div>" +
     (j.note ? '<div class="nt">' + esc(j.note) + "</div>" : "") +
     (canAdd ? '<div class="acts"><button data-evedit="' + esc(j.id) + '">Edit</button><button class="dg" data-evcancel="' + esc(j.id) + '">' + (j.flag === "Cancelled" ? "Restore" : "Cancel appointment") + "</button></div>" : "") + "</article>";
@@ -196,6 +201,22 @@ function dayList(jobs, d, withHeader) {
   return h + list.map(jobCard).join("");
 }
 
+// Dates for a repeating appointment: the first day, then every day / weekday / week / 2 weeks / month until the end date (60 at most).
+function repeatDates(start, freq, until) {
+  const out = [start]; let n = 0;
+  const [y, m, d] = start.split("-").map(Number);
+  for (let i = 1; out.length < 60 && n < 400; n++, i++) {
+    let next;
+    if (freq === "monthly") {
+      const dt = new Date(Date.UTC(y, m - 1 + i, 1)), last = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate();
+      next = iso(new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), Math.min(d, last), 12)));
+    } else if (freq === "weekdays") { let c = out[out.length - 1]; do { c = addDays(c, 1); } while ([0, 6].includes(utc(c).getUTCDay())); next = c; i = 0; }
+    else next = addDays(start, i * (freq === "daily" ? 1 : freq === "biweekly" ? 14 : 7));
+    if (next > until) break;
+    out.push(next);
+  }
+  return out;
+}
 function eventFormHtml() {
   const f = form;
   const list = people.slice();
@@ -205,6 +226,9 @@ function eventFormHtml() {
     '<label for="fTitle">What</label><input id="fTitle" type="text" maxlength="80" value="' + esc(f.title) + '" placeholder="e.g. Meet with client">' +
     '<label for="fDate">Date</label><input id="fDate" type="date" value="' + esc(f.date) + '">' +
     '<div class="two"><div><label for="fStart">Start time</label><input id="fStart" type="time" value="' + esc(f.start) + '"></div><div><label for="fEnd">End time (optional)</label><input id="fEnd" type="time" value="' + esc(f.end) + '"></div></div>' +
+    '<label class="chk"><input type="checkbox" id="fRem"' + (f.remind ? " checked" : "") + '>Remind the person it is assigned to</label><div class="sub2">A phone alert 1 day before and 1 hour before the start time.</div>' +
+    (f.id ? "" : '<label class="chk"><input type="checkbox" id="fRep"' + (f.repeat ? " checked" : "") + '>Repeat this appointment</label>' +
+      (f.repeat ? '<div class="repbox"><label for="fFreq" style="margin-top:0">How often</label><select id="fFreq">' + [["daily", "Every day"], ["weekdays", "Every weekday (Mon–Fri)"], ["weekly", "Every week"], ["biweekly", "Every 2 weeks"], ["monthly", "Every month"]].map(o => '<option value="' + o[0] + '"' + (o[0] === f.freq ? " selected" : "") + ">" + o[1] + "</option>").join("") + '</select><label for="fUntil">Repeat until</label><input id="fUntil" type="date" value="' + esc(f.until) + '"><div class="sub2" style="margin:4px 0 0">Each one is its own appointment, so you can change or cancel a single day. Up to 60.</div></div>' : "")) +
     '<label for="fClient">Client (optional)</label><input id="fClient" type="text" maxlength="80" value="' + esc(f.client) + '" placeholder="e.g. Smith, John">' +
     '<label for="fAddr">Address (optional)</label><input id="fAddr" type="text" maxlength="160" value="' + esc(f.address) + '">' +
     '<label for="fPhone">Phone (optional)</label><input id="fPhone" type="tel" maxlength="30" value="' + esc(f.phone) + '">' +
@@ -226,7 +250,11 @@ function formHtml() {
 }
 function readForm() {
   const f = { date: $("fDate").value, client: $("fClient").value.trim(), address: $("fAddr").value.trim(), start: $("fStart").value, end: $("fEnd").value, phone: $("fPhone").value.trim(), note: $("fNote").value.trim() };
-  if ($("fWho")) { const o = $("fWho").selectedOptions[0]; Object.assign(f, { title: $("fTitle").value.trim(), assignedTo: $("fWho").value, assignedName: o ? o.textContent : "" }); }
+  if ($("fWho")) {
+    const o = $("fWho").selectedOptions[0];
+    Object.assign(f, { title: $("fTitle").value.trim(), assignedTo: $("fWho").value, assignedName: o ? o.textContent : "", remind: $("fRem").checked });
+    if ($("fRep")) { f.repeat = $("fRep").checked; if ($("fFreq")) { f.freq = $("fFreq").value; f.until = $("fUntil").value; } }
+  }
   else f.service = $("fSvc").value.trim();
   return f;
 }
@@ -281,11 +309,14 @@ $("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
 $("today").onclick = () => { cur = todayET(); render(); };
 $("seg").onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v) { view = v; render(); } };
 
+document.addEventListener("change", e => {
+  if (e.target.id === "fRep" && form) { Object.assign(form, readForm()); if (form.repeat && !form.until) form.until = addDays(form.date || todayET(), 90); render(); }
+});
 document.addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.day) { cur = t.dataset.day; render(); }
   else if (t.id === "fAdd") { $("addArea").innerHTML = ""; form = { kind: "job", date: cur, client: "", address: "", service: "", start: "", end: "", phone: "", note: "" }; render(); $("fClient").focus(); }
-  else if (t.id === "fAddEv") { $("addArea").innerHTML = ""; form = { kind: "event", date: cur, title: "", assignedTo: me.uid, assignedName: myName, client: "", address: "", start: "", end: "", phone: "", note: "" }; render(); $("fTitle").focus(); }
+  else if (t.id === "fAddEv") { $("addArea").innerHTML = ""; form = { kind: "event", date: cur, title: "", assignedTo: me.uid, assignedName: myName, client: "", address: "", start: "", end: "", phone: "", note: "", remind: false, repeat: false, freq: "weekly", until: "" }; render(); $("fTitle").focus(); }
   else if (t.id === "fCancel") { form = null; render(); }
   else if (t.id === "fSave") {
     const f = readForm();
@@ -294,10 +325,16 @@ document.addEventListener("click", async e => {
     if (isEv && !f.title) return $("fTitle").focus();
     if (isEv && !f.start) return $("fStart").focus();
     if (!isEv && !f.client) return $("fClient").focus();
+    const { repeat, freq, until, ...base } = f;
+    if (isEv && repeat && (!until || until < f.date)) return $("fUntil").focus();
     t.disabled = true;
     try {
-      if (form.id) await updateDoc(doc(db, coll, form.id), { ...f, updatedBy: myName, updatedAt: serverTimestamp() });
-      else await addDoc(collection(db, coll), { ...f, cancelled: false, createdBy: me.uid, createdByName: myName, createdAt: serverTimestamp() });
+      // changing an appointment starts its reminders over (the 1-day and 1-hour alerts are sent again for the new time)
+      if (form.id) await updateDoc(doc(db, coll, form.id), { ...base, ...(isEv ? { rem1d: false, rem1h: false } : {}), updatedBy: myName, updatedAt: serverTimestamp() });
+      else if (isEv && repeat) {
+        const dates = repeatDates(f.date, freq, until), sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        await Promise.all(dates.map((d, i) => addDoc(collection(db, coll), { ...base, date: d, repeat: freq, seriesId: sid, seriesNo: i + 1, rem1d: false, rem1h: false, cancelled: false, createdBy: me.uid, createdByName: myName, createdAt: serverTimestamp() })));
+      } else await addDoc(collection(db, coll), { ...base, ...(isEv ? { rem1d: false, rem1h: false } : {}), cancelled: false, createdBy: me.uid, createdByName: myName, createdAt: serverTimestamp() });
       cur = f.date; form = null;
     } catch (err) {
       t.disabled = false;
@@ -312,7 +349,7 @@ document.addEventListener("click", async e => {
   } else if (t.dataset.evedit) {
     const j = events.find(x => x.id === t.dataset.evedit); if (!j) return;
     $("addArea").innerHTML = "";
-    form = { kind: "event", id: j.id, date: j.date, title: j.title || "", assignedTo: j.assignedTo, assignedName: j.assignedName || "", client: j.client || "", address: j.address || "", start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "" };
+    form = { kind: "event", id: j.id, date: j.date, title: j.title || "", assignedTo: j.assignedTo, assignedName: j.assignedName || "", client: j.client || "", address: j.address || "", start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "", remind: !!j.remind };
     render(); window.scrollTo({ top: 0, behavior: "smooth" });
   } else if (t.dataset.evcancel) {
     const j = events.find(x => x.id === t.dataset.evcancel); if (!j) return;

@@ -544,6 +544,7 @@ function shareTicketFeed() {
 
 function convTitle(c) {
   if (feedHidden(c)) return "Support tickets";
+  if (c.id === "tickets") return "🎫 Tickets";
   if (c.type === "dm") return userName(c.members.find(m => m !== uid()));
   return c.type === "channel" ? "# " + c.name : c.name;
 }
