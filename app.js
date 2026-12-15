@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.12.3";
+const VERSION = "1.12.4";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -543,7 +543,7 @@ function verShow() {
   verAnnounced = true;   // once per time the app is opened; it comes back the next time until the app is updated
   $("updVer").textContent = "v" + verPending;
   $("updBar").hidden = false;
-  clearTimeout(verTimer); verTimer = setTimeout(() => { $("updBar").hidden = true; }, 20000);
+  clearTimeout(verTimer);   // stays up until they tap Update (or the x)
   verPending = null;
 }
 async function verCheck() {
