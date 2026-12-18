@@ -57,6 +57,26 @@ label.f{display:block;font-size:.85rem;color:var(--mut);margin:12px 0 4px}
 .nhead img{width:46px;height:46px;border-radius:12px;flex:none}
 .ntog{margin-left:auto;background:none;border:0;color:var(--g);width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0}
 .ntog:hover{background:#eef3ef}
+.nqa{margin-left:auto}.nqa+.ntog{margin-left:0}
+body.navmini .nqa{margin:0}
+/* alert banner: shown when a push arrives while the app is open */
+#pushBan{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:90;display:flex;align-items:center;gap:10px;background:#14702F;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 6px 22px rgba(0,0,0,.35);max-width:520px;margin:0 auto}
+#pushBan[hidden]{display:none}
+#pushBan button.pb-open{flex:1;min-width:0;text-align:left;background:none;border:0;color:#fff;padding:0}
+#pushBan b{display:block;font-size:.95rem}
+#pushBan span{display:block;font-size:.85rem;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pushBan .pb-x{flex:none;background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;width:34px;height:34px}
+/* roles and access (admin) */
+.ru{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.ru:first-child{border-top:0}
+.ru>span{flex:1;min-width:0;font-weight:600}.ru small{display:block;font-weight:400;color:var(--mut);font-size:.76rem;overflow:hidden;text-overflow:ellipsis}
+.ru select{flex:none;width:auto;padding:8px;border-radius:8px;border:1px solid var(--line);background:#fff}
+.rgrid{width:100%;border-collapse:collapse;font-size:.85rem}
+.rgrid th{font-size:.72rem;color:var(--mut);text-align:center;padding:4px 2px}
+.rgrid th:first-child,.rgrid td:first-child{text-align:left}
+.rgrid td{padding:7px 2px;border-top:1px solid var(--line);text-align:center}
+.rgrid input{width:20px;height:20px}
+.rcaps{margin-top:12px;font-size:.84rem}.rcaps ul{margin:6px 0 0 18px;padding:0}.rcaps li{margin:4px 0}
 .nuser,.nitem{display:flex;align-items:center;gap:12px;width:calc(100% - 20px);margin:0 10px 6px;padding:10px 12px;border:0;border-radius:10px;background:#f1f3f2;color:var(--tx);text-align:left;font-size:.95rem;font-weight:500}
 .nuser{background:#e4e8e5;margin-bottom:12px}
 .nitem:hover,.nuser:hover{background:#e7ece8}
@@ -195,7 +215,7 @@ h2{margin:4px 0 12px;font-size:1.15rem}
 <!-- APP -->
 <div id="app" hidden data-page="home">
   <aside id="nav" aria-label="Menu">
-    <div class="nhead"><img src="icons/icon-192.png" alt="WS Lawn Care"><button class="ntog" id="navToggle" type="button" aria-label="Collapse menu" title="Collapse menu"></button></div>
+    <div class="nhead"><img src="icons/icon-192.png" alt="WS Lawn Care"><button class="ntog nqa" id="navQA" type="button" aria-label="Quick Add" title="Quick Add"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></svg></button><button class="ntog" id="navToggle" type="button" aria-label="Collapse menu" title="Collapse menu"></button></div>
     <button class="nuser" id="navHome" type="button" title="Back to Home"><span class="nav-av" id="navAv"></span><span class="ntxt"><b id="navName"></b><small>Back to Home</small></span></button>
     <div id="navTimer" hidden aria-live="off">
       <div class="nt-name" id="ntName"></div>
@@ -254,6 +274,20 @@ h2{margin:4px 0 12px;font-size:1.15rem}
           <button class="btn" id="clockBtn" style="margin-top:10px">Save time clock</button>
           <p class="msg" id="clockMsg"></p>
         </div>
+        <div class="card" id="roleCard" hidden>
+          <h3>Roles &amp; access</h3>
+          <p class="hint">Admin only. Choose each person's role, then tick which apps each role can open. Admins always see everything.</p>
+          <div id="roleUsers" style="margin-top:8px"></div>
+          <h3 style="margin-top:14px">Apps by role</h3>
+          <table class="rgrid" id="roleGrid"></table>
+          <details class="rcaps"><summary>What each role can do today</summary><ul>
+            <li><b>Admin:</b> everything, including deleting and editing Staff Hub categories, changing roles and app access, Training and Brainstorm Room.</li>
+            <li><b>Office:</b> the ticked apps, plus adding jobs and appointments on the Work Calendar, seeing job prices, and posting lineup changes.</li>
+            <li><b>Crew lead:</b> the ticked apps, plus seeing job prices and posting lineup changes.</li>
+            <li><b>Field crew:</b> the ticked apps. Staff Hub, tickets, time clock and the calendar view.</li>
+          </ul><p class="hint">These actions are fixed in the database rules for now. Only the app list changes here.</p></details>
+          <p class="msg" id="roleMsg"></p>
+        </div>
         <div class="card" id="keyCard" hidden>
           <h3>Brainstorm sync key</h3>
           <p class="hint" id="keyHint">Admin only. Kept on this phone only, never in the app's code.</p>
@@ -271,6 +305,7 @@ h2{margin:4px 0 12px;font-size:1.15rem}
   <button id="menuTab" type="button" aria-label="Open menu"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
 </div>
 <div id="updBar" role="status" hidden><span>New version <b id="updVer"></b> is ready. Refresh to update.</span><button id="updGo" type="button">Refresh</button><button id="updX" type="button" aria-label="Dismiss">✕</button></div>
+<div id="pushBan" role="alert" hidden><button class="pb-open" id="pbOpen" type="button"><b id="pbTitle"></b><span id="pbBody"></span></button><button class="pb-x" id="pbX" type="button" aria-label="Dismiss">✕</button></div>
 <div id="toast" role="status"></div>
 
 <script src="firebase-config.js"></script>

@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.14.0";
+const VERSION = "1.15.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -64,6 +64,7 @@ $("forgotBtn").addEventListener("click", async () => {
 onAuthStateChanged(auth, async user => {
   if (unsubMe) { unsubMe(); unsubMe = null; }
   trainUnsubs.forEach(u => u()); trainUnsubs = []; trainAssign = []; trainDone = {};
+  permUnsub(); permUnsub = () => {}; perms = {};
   clockUnsub(); clockUnsub = () => {}; clockCfg = {}; clockFilled = false;
   tipUnsub(); tipUnsub = () => {}; tipAcks = {}; tipWaiters = []; $("tipGate").hidden = true;
   if (!user) { me = null; $("app").hidden = true; $("login").hidden = false; setFrame($("homeFrame"), "about:blank"); return; }
@@ -79,6 +80,7 @@ onAuthStateChanged(auth, async user => {
     },
     err => { toast("Can't load your profile: " + nice(err)); });
   watchTraining(user.uid);
+  watchPerms();
   watchTipAcks(user.uid);
   watchClock();
   $("login").hidden = true; $("app").hidden = false;
@@ -139,7 +141,7 @@ function startRoute() {                          // first screen after sign-in; 
 
 function ensureHome() {
   if (!me) return;                       // render() calls this again once the profile has loaded
-  const q = new URLSearchParams({ noavatar: "1", name: (me.name || "").split(" ")[0], role: me.role === "admin" ? "admin" : "staff" });
+  const q = new URLSearchParams({ noavatar: "1", name: (me.name || "").split(" ")[0], role: me.role === "admin" ? "admin" : "staff", apps: visibleTools().map(t => t.id).join(",") });
   setFrame($("homeFrame"), HOME_PAGE + "?" + q);
 }
 
@@ -284,12 +286,18 @@ function tipNewDay() {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) tipNewDay(); });
 setInterval(tipNewDay, 60 * 1000);
 
-function visibleTools() { return TOOLS.filter(t => !t.adminOnly || isAdmin()); }
+/* ---------- roles and app access ----------
+   Willie (admin) picks each person's role and which apps each role can open (Profile > Roles & access).
+   Admins always see everything; the admin-only apps stay admin-only. With nothing saved, every role sees what it did before. */
+const ROLES = [["admin", "Admin"], ["office", "Office"], ["lead", "Crew lead"], ["staff", "Field crew"]];
+let perms = {};   // config/permissions: { apps: { office: [tool ids], lead: [...], staff: [...] } }
+const roleHas = (role, id) => { if (role === "admin") return true; const a = perms.apps && perms.apps[role]; return Array.isArray(a) ? a.includes(id) : true; };
+function visibleTools() { return TOOLS.filter(t => isAdmin() || (!t.adminOnly && roleHas(me ? me.role : "staff", t.id))); }
 function openTool(id) {
   const t = visibleTools().find(x => x.id === id);
   if (!t) return false;
   let src = t.native || t.url;
-  if (t.id === "staff-hub" && t.native) { const ch = new URLSearchParams(location.search).get("channel"); if (ch) src += "?channel=" + encodeURIComponent(ch); }
+  if (t.id === "staff-hub" && t.native) { const ch = pendingChannel || new URLSearchParams(location.search).get("channel"); pendingChannel = ""; if (ch) src += "?channel=" + encodeURIComponent(ch); }
   if (!src || src.startsWith("PASTE")) { toast(t.name + " isn't set up yet."); return false; }
   // Maintenance shows Cloud Settings to the admin only.
   if (t.id === "maintenance" && t.native && isAdmin()) src += (src.includes("?") ? "&" : "?") + "role=admin";
@@ -371,6 +379,61 @@ $("ntStop").addEventListener("click", () => { if (ttState().activeProjectId || t
 setInterval(ttPaint, 1000);
 window.addEventListener("storage", ttPaint);
 
+let permUnsub = () => {};
+function watchPerms() {
+  permUnsub = onSnapshot(doc(db, "config", "permissions"), s => { perms = s.data() || {}; if (me) { buildNav(); roleUI(); ensureHome(); } }, () => {});
+}
+let rolesLoaded = false;
+async function roleUI() {
+  const card = $("roleCard"); card.hidden = !isAdmin(); if (!isAdmin()) return;
+  const apps = TOOLS.filter(t => !t.adminOnly), cols = ROLES.slice(1);
+  $("roleGrid").innerHTML = "<tr><th>App</th>" + cols.map(c => `<th>${c[1]}</th>`).join("") + "</tr>" +
+    apps.map(t => `<tr><td>${t.icon} ${t.name}</td>` + cols.map(c => `<td><input type="checkbox" data-role="${c[0]}" data-app="${t.id}" aria-label="${t.name} for ${c[1]}"${roleHas(c[0], t.id) ? " checked" : ""}></td>`).join("") + "</tr>").join("");
+  if (rolesLoaded) return;
+  rolesLoaded = true;
+  try {
+    const snap = await getDocs(collection(db, "users")), rows = [];
+    snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+    $("roleUsers").innerHTML = rows.map(u => `<div class="ru"><span>${esc(u.name || "(no name)")}<small>${esc(u.email || "")}</small></span><select data-uid="${u.id}"${u.id === me.uid ? ' disabled title="You cannot change your own role"' : ""}>` +
+      ROLES.map(r => `<option value="${r[0]}"${(u.role || "staff") === r[0] ? " selected" : ""}>${r[1]}</option>`).join("") + "</select></div>").join("");
+  } catch (e) { rolesLoaded = false; say("roleMsg", "Can't load people: " + nice(e), "err"); }
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+$("roleUsers").addEventListener("change", async e => {
+  const sel = e.target.closest("select[data-uid]"); if (!sel) return;
+  try { await updateDoc(doc(db, "users", sel.dataset.uid), { role: sel.value }); say("roleMsg", "Saved.", "ok"); }
+  catch (err) { say("roleMsg", "Couldn't change that role: " + nice(err), "err"); roleUI(); }
+});
+$("roleGrid").addEventListener("change", async e => {
+  if (!e.target.matches("input[data-app]")) return;
+  const next = {};
+  ROLES.slice(1).forEach(r => { next[r[0]] = [...document.querySelectorAll(`#roleGrid input[data-role="${r[0]}"]:checked`)].map(i => i.dataset.app); });
+  // Apps that are not in the list at all (admin-only ones) stay out; the quick add tool is not in the grid's rows if hidden, but is.
+  try { await setDoc(doc(db, "config", "permissions"), { apps: next }, { merge: true }); say("roleMsg", "Saved. Changes show up the next time each person opens the app.", "ok"); }
+  catch (err) { say("roleMsg", "Couldn't save: " + nice(err), "err"); }
+});
+
+/* ---------- alert banner for a push that arrives while the app is open ---------- */
+let pbTimer = 0, pbUrl = "./";
+function pushBanner(m) {
+  // Staff Hub shows its own notices, so no second one on top of it.
+  if (/staff-hub/.test(location.hash) && String(m.tag || "").startsWith("c-")) return;
+  $("pbTitle").textContent = m.title || "WS"; $("pbBody").textContent = m.body || ""; pbUrl = m.url || "./";
+  $("pushBan").hidden = false; try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch { /* ignore */ }
+  clearTimeout(pbTimer); pbTimer = setTimeout(() => { $("pushBan").hidden = true; }, 15000);
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.type === "ws-push") pushBanner(e.data); });
+$("pbX").addEventListener("click", () => { $("pushBan").hidden = true; });
+$("pbOpen").addEventListener("click", () => {
+  $("pushBan").hidden = true;
+  const ch = new URL(pbUrl, location.href).searchParams.get("channel");
+  if (ch) { pendingChannel = ch; frameSrc.delete($("toolFrame")); }
+  navTo("tool/staff-hub");
+});
+let pendingChannel = "";
+$("navQA").addEventListener("click", () => { closeNav(); navTo("tool/quick-add"); });
+
 /* ---------- side menu (collapsible rail on desktop, slide-over drawer on phone) ---------- */
 const svg = d => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
 const ICONS = {
@@ -394,10 +457,11 @@ const NAV_PIN = "ws_nav_pinned";
 let navTimer = 0;
 function buildNav() {
   if (!me) return;
-  const items = visibleTools().map(t => ({ route: "tool/" + t.id, label: t.name, icon: ICONS[t.id] || ICONS.help }));
+  const items = visibleTools().filter(t => !t.navHide).map(t => ({ route: "tool/" + t.id, label: t.name, icon: ICONS[t.id] || ICONS.help }));
   items.push({ route: "safety", label: "Safety Tip", icon: ICONS.safety });
   items.push({ route: "profile", label: "Profile", icon: ICONS.profile });
   $("navList").innerHTML = items.map(i => `<button class="nitem" type="button" data-route="${i.route}" title="${i.label}">${svg(i.icon)}<span class="nlbl">${i.label}</span></button>`).join("");
+  $("navQA").hidden = !visibleTools().some(t => t.id === "quick-add");
   const first = (me.name || "").trim().split(" ")[0] || "Staff";
   $("navName").textContent = (me.role === "admin" ? "Admin " : "") + first;
   const av = $("navAv"); av.innerHTML = "";
@@ -597,7 +661,7 @@ $("pushToggle").addEventListener("change", async e => {
   try { if (e.target.checked) { await enablePush(); say("pushMsg", "Push is on for this phone.", "ok"); } else { remember(me.uid, false); await disablePush(); say("pushMsg", "Push is off for this phone.", "ok"); } }
   catch (err) { e.target.checked = !e.target.checked; say("pushMsg", nice(err), "err"); }
 });
-pushOK().then(ok => { if (ok) onMessage(getMessaging(app), p => { const d = p.data || p.notification || {}; toast((d.title || "WS") + (d.body ? ": " + d.body : "")); }); });
+// Alerts that arrive with the app open come from the service worker (see pushBanner); Firebase's own page handler never fires with it.
 
 /* ---------- new version reminder ----------
    Looks at the live app.js now and then. When the version there is newer than the one running, a light banner

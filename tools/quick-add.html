@@ -216,8 +216,12 @@ summary{font-weight:800;color:var(--gd);font-size:14px;padding:8px 0;cursor:poin
         <div class="f"><label for="t-pri">Priority</label><select id="t-pri"></select></div>
         <div class="f"><label for="t-desc">Details</label><textarea id="t-desc" placeholder="What happened? Where? What have you tried?"></textarea></div>
         <div class="f"><label>Photos (optional)</label>
-          <button type="button" class="btn sec ph-add" id="t-addph" style="width:auto;padding:0 16px">&#128247; Add photos</button>
+          <div class="ph-btns">
+            <button type="button" class="btn sec ph-add" id="t-cam">&#128247; Take photo</button>
+            <button type="button" class="btn sec ph-add" id="t-addph">&#128444; From gallery</button>
+          </div>
           <span class="ph-note" id="t-phnote"></span>
+          <input type="file" id="t-cam-file" accept="image/*" capture="environment" style="display:none">
           <input type="file" id="t-file" accept="image/*" multiple style="display:none">
         </div>
         <div class="f"><label for="t-assign">Assign to (optional)</label><select id="t-assign"><option value="">Unassigned</option></select></div>
@@ -815,11 +819,14 @@ function upload(file) {
     return S.uploadBytes(r, blob, { contentType: 'image/jpeg' }).then(function () { return S.getDownloadURL(r); });
   });
 }
-function phNote() { g('t-phnote').textContent = photos.length ? photos.length + (photos.length === 1 ? ' photo attached' : ' photos attached') : ''; }
+function phNote() { g('t-cam').innerHTML = photos.length ? '&#128247; Another photo' : '&#128247; Take photo'; g('t-phnote').textContent = photos.length ? photos.length + (photos.length === 1 ? ' photo attached' : ' photos attached') : ''; }
 g('t-addph').onclick = function () { g('t-file').click(); };
-g('t-file').addEventListener('change', function () {
-  photos = photos.concat(Array.prototype.slice.call(this.files || [])).slice(0, 6);
-  this.value = ''; phNote();
+g('t-cam').onclick = function () { g('t-cam-file').click(); };   // opens the phone's camera straight away
+['t-file', 't-cam-file'].forEach(function (id) {
+  g(id).addEventListener('change', function () {
+    photos = photos.concat(Array.prototype.slice.call(this.files || [])).slice(0, 6);
+    this.value = ''; phNote();
+  });
 });
 
 /* submit: same steps and data shape as Staff Hub's New support ticket */

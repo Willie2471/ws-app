@@ -179,6 +179,12 @@ window.wsNotice = (function () {
     { name:'Lineup', d:'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h8M8 18h5', href:'#' }
   ];
 
+  // Which in-house apps this person's role may open (the app shell sends the list). No list = show everything, as before.
+  var ALLOWED = (function () { var a = new URLSearchParams(window.location.search).get('apps'); return a === null ? null : a.split(','); })();
+  var TOOLMAP = { 'Estimate Tools': ['estimator', 'mowing'], 'Staff Hub': ['staff-hub'], 'Text': ['staff-hub'], 'Maintenance': ['maintenance'], 'Work Calendar': ['calendar'], 'Brainstorm Room': ['brainstorm'], 'Quick Add': ['quick-add'], 'Lineup': ['lineup'] };
+  function allowedTile(a) { if (!ALLOWED) return true; var m = TOOLMAP[a.name]; return !m || m.some(function (id) { return ALLOWED.indexOf(id) >= 0; }); }
+  APPS = APPS.filter(allowedTile); DOCK = DOCK.filter(allowedTile);
+
   function svg(d) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="#14702F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"></path></svg>';
   }
@@ -1810,7 +1816,7 @@ window.wsNotice = (function () {
 })();
 </script>
 <!-- Yesterday's efficiency (green/red %) + the one-time daily pop-up. See efficiency.js. Fails silently. -->
-<script type="module" src="efficiency.js?v=1.14.0"></script>
+<script type="module" src="efficiency.js?v=1.15.0"></script>
 <script src="holiday.js"></script>
 </body>
 </html>

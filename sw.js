@@ -30,7 +30,11 @@ self.addEventListener('push', e => {
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     // Clock reminders always show, even with the app on screen: tapping one is how the clock opens.
-    if (!String(d.tag || '').startsWith('clock') && wins.some(c => c.visibilityState === 'visible' && c.focused)) return; // app is on screen already
+    if (!String(d.tag || '').startsWith('clock') && wins.some(c => c.visibilityState === 'visible' && c.focused)) {
+      // The app is on screen, so no phone alert: hand it to the app, which shows a banner that stays until it is tapped or closed.
+      wins.forEach(c => { try { c.postMessage({ type: 'ws-push', title: d.title || '', body: d.body || '', url: d.url || './', tag: d.tag || '' }); } catch (err) { /* ignore */ } });
+      return;
+    }
     return self.registration.showNotification(d.title || 'Staff Hub', {
       body: d.body || '',
       icon: 'icons/icon-192.png',
