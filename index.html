@@ -57,7 +57,8 @@ label.f{display:block;font-size:.85rem;color:var(--mut);margin:12px 0 4px}
 .nhead img{width:46px;height:46px;border-radius:12px;flex:none}
 .ntog{margin-left:auto;background:none;border:0;color:var(--g);width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0}
 .ntog:hover{background:#eef3ef}
-.nqa{margin-left:auto}.nqa[hidden]+.ntog{margin-left:auto}.nqa:not([hidden])+.ntog{margin-left:0}
+.nbtns{margin-left:auto;display:flex;align-items:center;gap:2px}.nbtns .ntog{margin:0;width:36px}
+body.navmini .nbtns{margin:0;flex-direction:column}
 #pnFrame{position:fixed;inset:0;width:100%;height:100%;border:0;background:transparent;z-index:96;color-scheme:normal}
 body.navmini .nqa{margin:0}
 /* alert banner: shown when a push arrives while the app is open */
@@ -132,6 +133,7 @@ body.navmini .nuser,body.navmini .nitem{justify-content:center;padding:10px 0;ga
   body.navmini .nt-time{font-size:1.15rem;text-align:left;flex:1}
   body.navmini .ntxt{display:flex}
   body.navmini .nhead{flex-direction:row;padding:14px 12px 8px}
+  body.navmini .nbtns{flex-direction:row;margin-left:auto}
   body.navmini .nuser,body.navmini .nitem{justify-content:flex-start;gap:12px;padding:10px 12px;width:calc(100% - 20px);margin-left:10px;margin-right:10px}
   #navBack.show{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:35}
   #app:not([data-page=home]) #menuTab{display:flex;position:fixed;left:0;top:42%;z-index:6;width:18px;height:64px;padding:0;border:0;border-radius:0 12px 12px 0;background:rgba(33,163,72,.88);color:#fff;align-items:center;justify-content:center;box-shadow:1px 1px 5px rgba(0,0,0,.25)}
@@ -216,7 +218,7 @@ h2{margin:4px 0 12px;font-size:1.15rem}
 <!-- APP -->
 <div id="app" hidden data-page="home">
   <aside id="nav" aria-label="Menu">
-    <div class="nhead"><img src="icons/icon-192.png" alt="WS Lawn Care"><button class="ntog nqa" id="navPN" type="button" aria-label="Quick Post-it note" title="Quick Post-it note" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6"/></svg></button><button class="ntog" id="navToggle" type="button" aria-label="Collapse menu" title="Collapse menu"></button></div>
+    <div class="nhead"><img src="icons/icon-192.png" alt="WS Lawn Care"><div class="nbtns"><button class="ntog" id="navQA" type="button" aria-label="Quick Add" title="Quick Add" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></svg></button><button class="ntog" id="navPN" type="button" aria-label="Quick Post-it note" title="Quick Post-it note" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6"/></svg></button><button class="ntog" id="navToggle" type="button" aria-label="Collapse menu" title="Collapse menu"></button></div></div>
     <button class="nuser" id="navHome" type="button" title="Back to Home"><span class="nav-av" id="navAv"></span><span class="ntxt"><b id="navName"></b><small>Back to Home</small></span></button>
     <div id="navTimer" hidden aria-live="off">
       <div class="nt-name" id="ntName"></div>

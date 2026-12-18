@@ -435,6 +435,7 @@ let pendingChannel = "";
 // Quick Post-it note from any page: the Home page opened on its own with only that sheet showing, over the current screen.
 let pnFrame = null;
 function closePN() { if (pnFrame) { pnFrame.remove(); pnFrame = null; } }
+$("navQA").addEventListener("click", () => { closeNav(); navTo("tool/quick-add"); });
 $("navPN").addEventListener("click", () => {
   closeNav(); closePN();
   pnFrame = document.createElement("iframe"); pnFrame.id = "pnFrame"; pnFrame.title = "Quick Post-it note"; pnFrame.setAttribute("allowtransparency", "true");
@@ -470,6 +471,7 @@ function buildNav() {
   items.push({ route: "safety", label: "Safety Tip", icon: ICONS.safety });
   items.push({ route: "profile", label: "Profile", icon: ICONS.profile });
   $("navList").innerHTML = items.map(i => `<button class="nitem" type="button" data-route="${i.route}" title="${i.label}">${svg(i.icon)}<span class="nlbl">${i.label}</span></button>`).join("");
+  $("navQA").hidden = !visibleTools().some(t => t.id === "quick-add");
   $("navPN").hidden = !(isAdmin() && visibleTools().some(t => t.id === "brainstorm"));
   const first = (me.name || "").trim().split(" ")[0] || "Staff";
   $("navName").textContent = (me.role === "admin" ? "Admin " : "") + first;
