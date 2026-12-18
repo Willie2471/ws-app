@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.15.0";
+const VERSION = "1.15.1";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -432,7 +432,16 @@ $("pbOpen").addEventListener("click", () => {
   navTo("tool/staff-hub");
 });
 let pendingChannel = "";
-$("navQA").addEventListener("click", () => { closeNav(); navTo("tool/quick-add"); });
+// Quick Post-it note from any page: the Home page opened on its own with only that sheet showing, over the current screen.
+let pnFrame = null;
+function closePN() { if (pnFrame) { pnFrame.remove(); pnFrame = null; } }
+$("navPN").addEventListener("click", () => {
+  closeNav(); closePN();
+  pnFrame = document.createElement("iframe"); pnFrame.id = "pnFrame"; pnFrame.title = "Quick Post-it note"; pnFrame.setAttribute("allowtransparency", "true");
+  pnFrame.src = HOME_PAGE + "?sheet=postit&role=admin&noavatar=1&_v=" + VERSION;
+  document.body.appendChild(pnFrame);
+});
+window.addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "ws-sheet-close") closePN(); });
 
 /* ---------- side menu (collapsible rail on desktop, slide-over drawer on phone) ---------- */
 const svg = d => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
@@ -461,7 +470,7 @@ function buildNav() {
   items.push({ route: "safety", label: "Safety Tip", icon: ICONS.safety });
   items.push({ route: "profile", label: "Profile", icon: ICONS.profile });
   $("navList").innerHTML = items.map(i => `<button class="nitem" type="button" data-route="${i.route}" title="${i.label}">${svg(i.icon)}<span class="nlbl">${i.label}</span></button>`).join("");
-  $("navQA").hidden = !visibleTools().some(t => t.id === "quick-add");
+  $("navPN").hidden = !(isAdmin() && visibleTools().some(t => t.id === "brainstorm"));
   const first = (me.name || "").trim().split(" ")[0] || "Staff";
   $("navName").textContent = (me.role === "admin" ? "Admin " : "") + first;
   const av = $("navAv"); av.innerHTML = "";

@@ -14,6 +14,7 @@ try { if (window.top === window.self && !/[?&](effdemo|holiday)=/.test(location.
 window.wsNotice = (function () {
   var st = { ann: 0, hub: 0, field: 0 }, last = -1;
   return function (k, v) {
+    if (new URLSearchParams(location.search).get('sheet')) return;   // a lone sheet opened over another page reports nothing
     st[k] = v ? +v : 0; var n = st.ann + st.hub + st.field;
     if (n === last) return; last = n;
     try { window.parent !== window && window.parent.postMessage({ type: 'ws-notices', n: n }, location.origin); } catch (e) {}
@@ -480,7 +481,7 @@ window.wsNotice = (function () {
 </div>
 <div class="qa-back" id="qaBack" role="dialog" aria-modal="true" aria-labelledby="qaTitle">
   <div class="qa-sheet">
-    <div class="qa-head"><h2 id="qaTitle">Quick Add</h2><button class="qa-close" id="qaClose" type="button">Close</button></div>
+    <div class="qa-head"><h2 id="qaTitle">Quick Add</h2><div class="tx-acts"><a class="tx-full" id="qaFull" href="/#tool/quick-add" target="_top" rel="noopener">Full Quick Add</a><button class="qa-close" id="qaClose" type="button">Close</button></div></div>
     <div id="qaHold" style="flex:none"></div>
   </div>
 </div>
@@ -759,6 +760,10 @@ window.wsNotice = (function () {
 <style>
   .pn-back{position:fixed;inset:0;background:rgba(20,32,26,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
   .pn-back.show{display:flex}
+  /* opened by itself over another page (the app shell's top-of-menu button): show only the sheet */
+  html.sheetonly, html.sheetonly body { background: transparent !important; overflow: hidden; }
+  html.sheetonly body * { visibility: hidden !important; }
+  html.sheetonly #pnBack, html.sheetonly #pnBack * { visibility: visible !important; }
   .pn-sheet{width:100%;max-width:720px;background:#fff;border-radius:22px 22px 0 0;padding:20px 20px 26px;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
   .pn-sheet h2{margin:0 0 12px;font-size:18px;color:#14702F}
   .pn-sheet textarea{width:100%;min-height:84px;border:1px solid #D5DED4;border-radius:12px;padding:12px;font-family:inherit;font-size:16px;resize:vertical;background:#F3F6F1;color:#14201A;box-sizing:border-box}
@@ -794,6 +799,8 @@ window.wsNotice = (function () {
   var isAdmin = new URLSearchParams(location.search).get('role') === 'admin';
   var dock = document.getElementById('dock');
   if (!isAdmin || !dock) return;
+  var SHEET = new URLSearchParams(location.search).get('sheet') === 'postit';
+  if (SHEET) document.documentElement.classList.add('sheetonly');
 
   var SYNC_URL = 'https://script.google.com/macros/s/AKfycbwuYLQdo2fXqCcoVCAg5eMkpBsWbmrE6sls7Uo1ajXQ4rBxF6TQo997wLG8W49XqELi/exec';
   var SYNC_KEY = ''; try { SYNC_KEY = localStorage.getItem('ws_sync_key') || ''; } catch (e) {}   // saved on the phone via Profile; never in the code
@@ -878,7 +885,7 @@ window.wsNotice = (function () {
       .catch(function () { /* defaults are fine */ });
   }
 
-  function close() { $('pnBack').classList.remove('show'); }
+  function close() { $('pnBack').classList.remove('show'); if (SHEET) { try { window.parent.postMessage({ type: 'ws-sheet-close' }, location.origin); } catch (e) {} } }
 
   function freeSpot() {
     var taken = [], maxZ = 0;
@@ -922,6 +929,7 @@ window.wsNotice = (function () {
   $('pnAdd').addEventListener('click', save);
   $('pnBack').addEventListener('pointerdown', function (e) { if (e.target === this) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  if (SHEET) open();
 })();
 </script>
 <!-- ===== end Quick Post-it ===== -->
@@ -1816,7 +1824,7 @@ window.wsNotice = (function () {
 })();
 </script>
 <!-- Yesterday's efficiency (green/red %) + the one-time daily pop-up. See efficiency.js. Fails silently. -->
-<script type="module" src="efficiency.js?v=1.15.0"></script>
+<script type="module" src="efficiency.js?v=1.15.1"></script>
 <script src="holiday.js"></script>
 </body>
 </html>

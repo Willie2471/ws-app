@@ -22,7 +22,7 @@ export const TOOLS = [
   { id: "mowing",      name: "Mowing Estimator",    icon: "🚜", url: "https://willie2471.github.io/Staff-Frontend-Mowing-Estimator/", native: "tools/mowing.html", adminOnly: false },
   { id: "staff-hub",   name: "Staff Hub",           icon: "💬", url: "https://willie2471.github.io/ws-staff-hub/", native: "tools/staff-hub.html", adminOnly: false },
   { id: "maintenance", name: "Maintenance",         icon: "🔧", url: "https://willie2471.github.io/Maintenance-Dashboard/", native: "tools/maintenance.html", adminOnly: false },
-  { id: "quick-add",   name: "Quick Add",           icon: "⚡", url: "https://willie2471.github.io/Quick-Add/", native: "tools/quick-add.html", adminOnly: false, navHide: true },
+  { id: "quick-add",   name: "Quick Add",           icon: "⚡", url: "https://willie2471.github.io/Quick-Add/", native: "tools/quick-add.html", adminOnly: false },
   { id: "survey",      name: "Field Survey",        icon: "📋", url: "https://willie2471.github.io/Survey/", native: "tools/survey.html", adminOnly: false },
   { id: "calendar",    name: "Work Calendar",     icon: "🗓️", url: "", native: "tools/calendar.html", adminOnly: false },
   { id: "lineup",      name: "Today's Lineup",     icon: "📅", url: "", native: "tools/lineup.html", adminOnly: false },
