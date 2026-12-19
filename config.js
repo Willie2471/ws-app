@@ -27,6 +27,7 @@ export const TOOLS = [
   { id: "calendar",    name: "Work Calendar",     icon: "🗓️", url: "", native: "tools/calendar.html", adminOnly: false },
   { id: "lineup",      name: "Today's Lineup",     icon: "📅", url: "", native: "tools/lineup.html", adminOnly: false },
   { id: "checkin",     name: "Monthly Check-in",    icon: "🤝", url: "", native: "tools/checkin.html", adminOnly: false },
+  { id: "pulse",       name: "WS Pulse",            icon: "📈", url: "", native: "tools/pulse.html", adminOnly: true },
   // Not part of the six, but linked from the start page today:
   { id: "help",        name: "Knowledge Base",      icon: "❓", url: "https://help.wslawncareservicesllc.com/", native: null, adminOnly: false },
   { id: "training",    name: "Training",            icon: "🎓", url: "", native: "tools/training.html", adminOnly: true },

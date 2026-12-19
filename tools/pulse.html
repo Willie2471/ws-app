@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WS Pulse</title>
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<script>try{var q=new URLSearchParams(location.search);if(q.has('noavatar'))document.documentElement.classList.add('av');}catch(e){}</script>
+<style>
+:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--red:#B42318}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 40px}
+[hidden]{display:none!important}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px}
+.hd{padding:18px 0 6px}.av .hd{padding-right:52px}
+h1{margin:0;font-size:1.35rem;color:var(--gd)}
+.sub{margin:4px 0 0;color:var(--mut);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+h2{margin:0 0 8px;font-size:1.05rem}
+.well h2{color:var(--gd)}.attn h2{color:var(--red)}
+ul{margin:0;padding-left:20px}li{margin:4px 0}
+a.btn{display:block;text-align:center;padding:13px;border-radius:12px;background:var(--gd);color:#fff;font-weight:700;text-decoration:none;margin-top:10px}
+a.btn.alt{background:#fff;color:var(--gd);border:1.5px solid var(--gd)}
+.disc{border:1.5px solid var(--g)}
+.hist a{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);color:var(--tx);text-decoration:none;font-weight:600}
+.hist a:first-of-type{border-top:0}
+.msg{color:var(--mut);padding:14px 0}.err{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>WS Pulse</h1><p class="sub">Your monthly business check-up (admin only)</p></div>
+  <div id="msg" class="msg">Loading...</div>
+  <div id="main" hidden>
+    <div class="card"><h2 id="lbl"></h2><div class="sub" id="meta"></div>
+      <a class="btn" id="pdf" target="_blank" rel="noopener">Open the printable PDF</a></div>
+    <div class="card well"><h2>What went well</h2><ul id="well"></ul></div>
+    <div class="card attn"><h2>What needs attention</h2><ul id="attn"></ul></div>
+    <div class="card disc"><h2 style="color:var(--gd)">One thing to talk about</h2><div id="disc"></div></div>
+    <div class="card hist" id="histc" hidden><h2>Earlier reports</h2><div id="hist"></div></div>
+  </div>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const $ = id => document.getElementById(id);
+const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app), db = getFirestore(app);
+function fill(id, arr, empty){ const el=$(id); el.innerHTML=''; (arr&&arr.length?arr:[empty]).forEach(t=>{const li=document.createElement('li');li.textContent=t;el.appendChild(li);}); }
+function show(r){
+  $('lbl').textContent = 'WS Pulse: ' + r.label;
+  $('meta').textContent = r.ticket ? 'Ticket ' + r.ticket : '';
+  $('pdf').href = r.pdfUrl;
+  fill('well', r.well, 'Nothing to report.'); fill('attn', r.attn, 'Nothing to report.');
+  $('disc').textContent = r.discuss || '';
+}
+onAuthStateChanged(auth, async u => {
+  if (!u) return;
+  try {
+    const snap = await getDocs(collection(db, 'pulse'));
+    const rows = snap.docs.map(d => d.data()).sort((a,b) => String(b.ym).localeCompare(String(a.ym)));
+    if (!rows.length) { $('msg').textContent = 'No Pulse report yet. The first one arrives on the first Saturday on or after the 6th.'; return; }
+    show(rows[0]); $('msg').hidden = true; $('main').hidden = false;
+    if (rows.length > 1) { $('histc').hidden = false; $('hist').innerHTML = '';
+      rows.slice(1).forEach(r => { const a=document.createElement('a'); a.href=r.pdfUrl; a.target='_blank'; a.rel='noopener'; a.innerHTML='<span></span><span>Open PDF</span>'; a.firstChild.textContent=r.label; $('hist').appendChild(a); }); }
+  } catch (e) { $('msg').className='msg err'; $('msg').textContent = 'Only the admin can open this page.'; }
+});
+</script>
+<script src="../firebase-config.js"></script>
+</body>
+</html>
