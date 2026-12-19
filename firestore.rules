@@ -67,14 +67,14 @@ service cloud.firestore {
       allow create, update: if signedIn() && request.resource.data.uid == me() && id == me() + '_' + request.resource.data.key;
     }
 
-    // Monthly team check-in (feeds WS Pulse). One doc per person per month, id = uid_yyyy-mm.
-    // Each person writes and reads only their own; the admin reads everyone's.
     // Monthly WS Pulse report entries: written by the relay, readable by admin only.
     match /pulse/{id} {
       allow read: if signedIn() && isAdmin();
       allow write: if false;
     }
 
+    // Monthly team check-in (feeds WS Pulse). One doc per person per month, id = uid_yyyy-mm.
+    // Each person writes and reads only their own; the admin reads everyone's.
     match /checkins/{id} {
       allow read: if signedIn() && (resource.data.uid == me() || isAdmin());
       allow create, update: if signedIn() && request.resource.data.uid == me() && id == me() + '_' + request.resource.data.ym;
