@@ -186,6 +186,11 @@ const storage = getStorage(app);
 /* =====================================================================
    Constants & state
    ===================================================================== */
+// Tickets that feed the monthly WS Pulse report. They get two extra fields (customer, reason).
+const PULSE_CATS = {
+  "Customer Dropped": ["Price", "Service quality", "Moved away", "No longer needs service", "Went to a competitor", "Could not reach or no response", "Other"],
+  "Complaint": ["Missed or late service", "Quality of work", "Damage to property", "Billing or price", "Crew behavior", "Communication", "Other"]
+};
 const DEFAULT_CATS = ["IT / Tech Support", "Equipment & Maintenance", "Field Issue", "Procedure Question", "Schedule / Payroll", "Other"];
 const CHANNELS = [
   { id: "general",    name: "general",     desc: "Company-wide chat" },
@@ -968,20 +973,35 @@ function newTicketModal() {
   const people = Object.values(S.users).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("");
   modal("New support ticket", `
     <div class="f"><label>What's going on? (short title)</label><input id="nt" maxlength="120"></div>
-    <div class="f"><label>Category</label><select id="nc">${opts(S.cats)}</select></div>
+    <div class="f"><label>Category</label><select id="nc">${opts(S.cats.concat(Object.keys(PULSE_CATS).filter(c => !S.cats.includes(c))))}</select></div>
+    <div id="nsp" style="display:none">
+      <div class="f"><label>Customer name</label><input id="ncu" maxlength="120" placeholder="Name as it shows in Service Autopilot"></div>
+      <div class="f"><label>Reason</label><select id="nre"></select></div>
+    </div>
     <div class="f"><label>Priority</label><select id="np">${Object.entries(PRIORITIES).map(([k, v]) => `<option value="${k}" ${k === "normal" ? "selected" : ""}>${v}</option>`).join("")}</select></div>
     <div class="f"><label>Details</label><textarea id="nd" rows="5" placeholder="What happened? Where? What have you tried?"></textarea></div>
     <div class="f"><label>Photos (optional)</label><button type="button" class="btn ghost" id="np-add">📷 Add photos</button> <span class="meta" id="np-count"></span></div>
     <div class="f"><label>Assign to (optional)</label><select id="na"><option value="">Unassigned</option><option value="*">Everyone</option>${people}</select></div>
     <button class="btn full" id="ns">Submit ticket</button>`, (o, close) => {
     let photos = [];
+    const syncSpecial = () => {
+      const c = $("#nc", o).value, r = PULSE_CATS[c];
+      $("#nsp", o).style.display = r ? "" : "none";
+      if (r) $("#nre", o).innerHTML = r.map(x => `<option>${esc(x)}</option>`).join("");
+    };
+    $("#nc", o).onchange = syncSpecial; syncSpecial();
     $("#np-add", o).onclick = async () => {
       const f = await pickPhotos(true); if (!f.length) return;
       photos = photos.concat(f).slice(0, 6);
       $("#np-count", o).textContent = photos.length + (photos.length === 1 ? " photo attached" : " photos attached");
     };
     $("#ns", o).onclick = async () => {
-      const title = $("#nt", o).value.trim(); if (!title) return toast("Add a short title");
+      const cat0 = $("#nc", o).value, special = !!PULSE_CATS[cat0];
+      const customer = special ? $("#ncu", o).value.trim() : "", reason = special ? $("#nre", o).value : "";
+      if (special && !customer) return toast("Add the customer's name");
+      let title = $("#nt", o).value.trim();
+      if (!title && special) title = (cat0 === "Customer Dropped" ? "Customer dropped: " : "Complaint: ") + customer;
+      if (!title) return toast("Add a short title");
       $("#ns", o).disabled = true; if (photos.length) $("#ns", o).textContent = "Uploading photos…";
       try {
         const urls = [];
@@ -992,7 +1012,9 @@ function newTicketModal() {
         });
         const code = "WS-" + String(n).padStart(4, "0"), category = $("#nc", o).value, priority = $("#np", o).value;
         const ref = await addDoc(collection(db, "tickets"), {
-          number: n, code, title, category, priority, status: "open", description: $("#nd", o).value.trim(),
+          number: n, code, title, category, priority, status: "open",
+          description: (special ? `Customer: ${customer}\nReason: ${reason}\n\n` : "") + $("#nd", o).value.trim(),
+          ...(special ? { customer, reason } : {}),
           photos: urls,
           createdBy: uid(), createdByName: myName(), ...assignFields($("#na", o).value), createdAt: serverTimestamp(), updatedAt: serverTimestamp()
         });
