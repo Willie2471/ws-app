@@ -73,6 +73,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Monthly app health check results: written by the relay, readable by admin only.
+    match /health/{id} {
+      allow read: if signedIn() && isAdmin();
+      allow write: if false;
+    }
+
     // Monthly team check-in (feeds WS Pulse). One doc per person per month, id = uid_yyyy-mm.
     // Each person writes and reads only their own; the admin reads everyone's.
     match /checkins/{id} {

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>App Health</title>
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<script>try{var q=new URLSearchParams(location.search);if(q.has('noavatar'))document.documentElement.classList.add('av');}catch(e){}</script>
+<style>
+:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--red:#B42318}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 40px}
+[hidden]{display:none!important}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px}
+.hd{padding:18px 0 6px}.av .hd{padding-right:52px}
+h1{margin:0;font-size:1.35rem;color:var(--gd)}
+.sub{margin:4px 0 0;color:var(--mut);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+h2{margin:0 0 8px;font-size:1.05rem}
+.well h2{color:var(--gd)}.attn h2{color:var(--red)}
+ul{margin:0;padding-left:20px}li{margin:4px 0}
+a.btn{display:block;text-align:center;padding:13px;border-radius:12px;background:var(--gd);color:#fff;font-weight:700;text-decoration:none;margin-top:10px}
+a.btn.alt{background:#fff;color:var(--gd);border:1.5px solid var(--gd)}
+.disc{border:1.5px solid var(--g)}
+.hist a{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);color:var(--tx);text-decoration:none;font-weight:600}
+.hist a:first-of-type{border-top:0}
+.fm label{display:block;font-weight:600;font-size:.9rem;margin:12px 0 4px}
+.fm input{width:100%;padding:11px 12px;border:1.5px solid #cfd9d3;border-radius:10px;font:inherit;background:#fff}
+.fm .hint{font-size:.8rem;color:var(--mut);font-weight:400;margin-top:2px}
+.fm button{margin-top:14px;width:100%;padding:13px;border:0;border-radius:12px;background:var(--gd);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.fm .ok{color:var(--gd);margin-top:8px;min-height:18px;font-size:.9rem}
+.msg{color:var(--mut);padding:14px 0}.err{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>App Health</h1><p class="sub">Monthly check of the app, code, backups and outside services (admin only)</p></div>
+  <div id="msg" class="msg">Loading...</div>
+  <div id="main" hidden>
+    <div class="card"><h2 id="lbl"></h2><div class="sub" id="head"></div><div class="sub" id="meta"></div>
+      <a class="btn alt" id="rep" target="_blank" rel="noopener" hidden>Open the full report</a></div>
+    <div class="card attn"><h2>Top items to look at</h2><ul id="top"></ul></div>
+    <div class="card hist" id="histc" hidden><h2>Earlier checks</h2><div id="hist"></div></div>
+  </div>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const $ = id => document.getElementById(id);
+const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app), db = getFirestore(app);
+function show(r){
+  $('lbl').textContent = 'App Health: ' + r.label;
+  $('head').textContent = r.headline || '';
+  $('meta').textContent = r.ticket ? 'Ticket ' + r.ticket : '';
+  if (r.reportUrl) { $('rep').href = r.reportUrl; $('rep').hidden = false; }
+  const ul = $('top'); ul.innerHTML = '';
+  (r.top && r.top.length ? r.top : ['Nothing needs attention.']).forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+}
+onAuthStateChanged(auth, async u => {
+  if (!u) return;
+  try {
+    const snap = await getDocs(collection(db, 'health'));
+    const rows = snap.docs.map(d => d.data()).sort((a,b) => String(b.ym).localeCompare(String(a.ym)));
+    if (!rows.length) { $('msg').textContent = 'No health check yet. The first one runs on the 1st of the month (February 1, 2027).'; return; }
+    show(rows[0]); $('msg').hidden = true; $('main').hidden = false;
+    if (rows.length > 1) { $('histc').hidden = false; $('hist').innerHTML = '';
+      rows.slice(1).forEach(r => { const a = document.createElement('a'); a.href = r.reportUrl || '#'; a.target = '_blank'; a.rel = 'noopener'; a.innerHTML = '<span></span><span></span>'; a.children[0].textContent = r.label; a.children[1].textContent = (r.red || 0) + ' urgent'; $('hist').appendChild(a); }); }
+  } catch (e) { $('msg').className = 'msg err'; $('msg').textContent = 'Only the admin can open this page.'; }
+});
+</script>
+<script src="../firebase-config.js"></script>
+</body>
+</html>
