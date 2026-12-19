@@ -25,6 +25,11 @@ a.btn.alt{background:#fff;color:var(--gd);border:1.5px solid var(--gd)}
 .disc{border:1.5px solid var(--g)}
 .hist a{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);color:var(--tx);text-decoration:none;font-weight:600}
 .hist a:first-of-type{border-top:0}
+.fm label{display:block;font-weight:600;font-size:.9rem;margin:12px 0 4px}
+.fm input{width:100%;padding:11px 12px;border:1.5px solid #cfd9d3;border-radius:10px;font:inherit;background:#fff}
+.fm .hint{font-size:.8rem;color:var(--mut);font-weight:400;margin-top:2px}
+.fm button{margin-top:14px;width:100%;padding:13px;border:0;border-radius:12px;background:var(--gd);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.fm .ok{color:var(--gd);margin-top:8px;min-height:18px;font-size:.9rem}
 .msg{color:var(--mut);padding:14px 0}.err{color:var(--red)}
 </style>
 </head>
@@ -40,11 +45,27 @@ a.btn.alt{background:#fff;color:var(--gd);border:1.5px solid var(--gd)}
     <div class="card disc"><h2 style="color:var(--gd)">One thing to talk about</h2><div id="disc"></div></div>
     <div class="card hist" id="histc" hidden><h2>Earlier reports</h2><div id="hist"></div></div>
   </div>
+  <div class="card fm" id="goals" hidden>
+    <h2 style="color:var(--gd)">Goals and what-if</h2>
+    <div class="sub">These feed the financial page of the next WS Pulse (updated overnight).</div>
+    <label for="g_growth">Growth goal (% over last year)</label><input id="g_growth" type="number" inputmode="decimal" step="0.1">
+    <label for="g_name">Equipment fund name</label><input id="g_name" type="text" maxlength="40">
+    <label for="g_target">Fund target ($)</label><input id="g_target" type="number" inputmode="decimal">
+    <label for="g_start">Fund start month</label><input id="g_start" type="month">
+    <label for="g_finish">Fund finish month<div class="hint">Saved by the end of this month (April = ready by May 1).</div></label><input id="g_finish" type="month">
+    <label for="g_saved">Saved so far ($)</label><input id="g_saved" type="number" inputmode="decimal">
+    <label for="g_price">What-if: machine price ($)</label><input id="g_price" type="number" inputmode="decimal">
+    <label for="g_down">What-if: down payment ($)</label><input id="g_down" type="number" inputmode="decimal">
+    <label for="g_rate">What-if: interest rate (% a year)<div class="hint">10 is a placeholder. Use your quote when you have it.</div></label><input id="g_rate" type="number" inputmode="decimal" step="0.1">
+    <label for="g_term">What-if: loan term (months)</label><input id="g_term" type="number" inputmode="numeric">
+    <label for="g_extra">What-if: extra income the machine earns per year ($)</label><input id="g_extra" type="number" inputmode="decimal">
+    <button id="g_save" type="button">Save goals</button><div class="ok" id="g_msg"></div>
+  </div>
 </div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const $ = id => document.getElementById(id);
 const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app), db = getFirestore(app);
 function fill(id, arr, empty){ const el=$(id); el.innerHTML=''; (arr&&arr.length?arr:[empty]).forEach(t=>{const li=document.createElement('li');li.textContent=t;el.appendChild(li);}); }
@@ -55,8 +76,23 @@ function show(r){
   fill('well', r.well, 'Nothing to report.'); fill('attn', r.attn, 'Nothing to report.');
   $('disc').textContent = r.discuss || '';
 }
+
+const GD = { growth: 6, name: 'Mini skid steer fund', target: 12000, start: '2026-12', finish: '2027-04', saved: 0, price: 12000, down: 0, rate: 10, term: 60, extra: 0 };
+const GF = { growth:'g_growth', name:'g_name', target:'g_target', start:'g_start', finish:'g_finish', saved:'g_saved', price:'g_price', down:'g_down', rate:'g_rate', term:'g_term', extra:'g_extra' };
+async function loadGoals(){
+  let d = {}; try { const s = await getDoc(doc(db,'config','pulseGoals')); if (s.exists()) d = s.data(); } catch(e){}
+  Object.keys(GF).forEach(k => { $(GF[k]).value = d[k] !== undefined ? d[k] : GD[k]; });
+  $('goals').hidden = false;
+}
+$('g_save').onclick = async () => {
+  const out = {}; Object.keys(GF).forEach(k => { const v = $(GF[k]).value; out[k] = (k==='name'||k==='start'||k==='finish') ? v : (v === '' ? 0 : Number(v)); });
+  if (out.start && out.finish && out.finish < out.start) { $('g_msg').textContent = 'Finish month must be after the start month.'; return; }
+  try { out.updatedAt = serverTimestamp(); await setDoc(doc(db,'config','pulseGoals'), out); $('g_msg').textContent = 'Saved. The next WS Pulse will use these.'; }
+  catch(e){ $('g_msg').textContent = 'Could not save. Only the admin can change goals.'; }
+};
 onAuthStateChanged(auth, async u => {
   if (!u) return;
+  loadGoals();
   try {
     const snap = await getDocs(collection(db, 'pulse'));
     const rows = snap.docs.map(d => d.data()).sort((a,b) => String(b.ym).localeCompare(String(a.ym)));
