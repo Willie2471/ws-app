@@ -67,6 +67,14 @@ service cloud.firestore {
       allow create, update: if signedIn() && request.resource.data.uid == me() && id == me() + '_' + request.resource.data.key;
     }
 
+    // Monthly team check-in (feeds WS Pulse). One doc per person per month, id = uid_yyyy-mm.
+    // Each person writes and reads only their own; the admin reads everyone's.
+    match /checkins/{id} {
+      allow read: if signedIn() && (resource.data.uid == me() || isAdmin());
+      allow create, update: if signedIn() && request.resource.data.uid == me() && id == me() + '_' + request.resource.data.ym;
+      allow delete: if isAdmin();
+    }
+
     // Mandatory training. Admin assigns (training); each person records their own completion (trainingDone, id = uid_assignmentId).
     match /training/{id} {
       allow read: if signedIn() && (isAdmin() || me() in resource.data.uids);

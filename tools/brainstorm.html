@@ -455,6 +455,9 @@ button, input, textarea { font: inherit; color: inherit; }
 .colors { display: flex; align-items: center; gap: 7px; padding: 4px 12px 10px; }
 .colors button { width: 16px; height: 16px; padding: 0; border-radius: 50%; cursor: pointer; border: 2px solid rgba(0,0,0,.25); }
 .colors button[aria-pressed="true"] { border-color: #2A2616; box-shadow: 0 0 0 1px rgba(255,255,255,.7); }
+.colors .pulsechk { display: none; align-items: center; gap: 4px; font: 700 11px/1.1 var(--font-ui); color: #2A2616; cursor: pointer; margin-left: 2px; }
+.colors .pulsechk.on { display: inline-flex; }
+.colors .pulsechk input { width: 16px; height: 16px; margin: 0; accent-color: #6B4FA3; }
 .note .lanesel {
   margin: 0 0 0 auto; width: 84px; height: 22px; padding: 0 2px !important; cursor: pointer;
   border: 1px solid rgba(0,0,0,.3) !important; border-radius: 5px; background: rgba(255,255,255,.5) !important;
@@ -2051,7 +2054,8 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     { id: 'action',   label: 'Action',   color: '#FFB27A' },
     { id: 'question', label: 'Question', color: '#9ED3F2' },
     { id: 'customer', label: 'Customer', color: '#F4B5CB' },
-    { id: 'money',    label: 'Money',    color: '#B7E08F' }
+    { id: 'money',    label: 'Money',    color: '#B7E08F' },
+    { id: 'team',     label: 'Team',     color: '#CDB6F2' }   // team concerns; shows on the monthly WS Pulse only when "Share at staff meeting" is ticked
   ];
   var KEY = 'ws-brainstorm-room-v1';
   var NOTE_W = 220, NOTE_H = 238, CANVAS_W = 6000, CANVAS_BASE = 2400, CANVAS_CAP = 16000, canvasH = CANVAS_BASE;
@@ -2137,6 +2141,7 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     }
     if (o.lane && typeof n.arc === 'number' && isFinite(n.arc) && n.arc > 0) o.arc = n.arc;   // archived project (hidden from the board)
     if (priById(n.pr)) o.pr = n.pr;                                          // priority
+    if (n.pulse && o.cat === 'team') o.pulse = 1;                            // team note chosen for the staff meeting (WS Pulse)
     if (typeof n.att === 'string' && n.att && !o.lane) o.att = n.att.slice(0, 60);   // the Kanban card this note is attached to
     if (typeof n.ts === 'number' && isFinite(n.ts) && n.ts > 0) o.ts = n.ts;   // created
     if (typeof n.st === 'number' && isFinite(n.st) && n.st > 0) o.st = n.st;   // last moved to its status
@@ -2153,7 +2158,7 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
   }
   function copyNoteFields(n, o) {
     n.text = o.text; n.cat = o.cat; n.x = o.x; n.y = o.y; n.z = o.z;
-    ['lane', 'stat', 'kord', 'pr', 'att', 'arc', 'ts', 'st', 'lw', 'tt', 'log'].forEach(function (k) {
+    ['lane', 'stat', 'kord', 'pr', 'att', 'arc', 'ts', 'st', 'lw', 'tt', 'log', 'pulse'].forEach(function (k) {
       if (o[k] !== undefined) n[k] = o[k]; else delete n[k];
     });
   }
@@ -3378,6 +3383,8 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
       b.setAttribute('aria-pressed', b.dataset.cat === n.cat ? 'true' : 'false');
     });
     el.classList.toggle('dim', (filter.size > 0 && !filter.has(n.cat)) || priDim(n));
+    var pc = el.querySelector('.pulsechk');
+    if (pc) { pc.classList.toggle('on', n.cat === 'team'); pc.querySelector('input').checked = !!n.pulse; }
     var ab = el.querySelector('.att');
     if (ab) attUi(n, ab);
     el.hidden = !!n.lane || !!attCard(n);   // a task lives on the Kanban board, an attached note inside its card
@@ -3501,6 +3508,18 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
       toast('Added to ' + l.label + ' (' + l.name + ') on the 5 Components of Growth board', 'Undo', undo);
     });
     colors.appendChild(sel);
+
+    // Team notes stay private to you until you tick this; ticked ones print on the monthly WS Pulse for the staff meeting.
+    var pl = document.createElement('label');
+    pl.className = 'pulsechk';
+    pl.title = 'Show this note on the monthly WS Pulse handout';
+    var pcb = document.createElement('input');
+    pcb.type = 'checkbox';
+    pcb.setAttribute('aria-label', 'Share this team note at the staff meeting');
+    pl.appendChild(pcb);
+    pl.appendChild(document.createTextNode('Share at meeting'));
+    pcb.addEventListener('change', function () { pushUndo(); if (pcb.checked) n.pulse = 1; else delete n.pulse; save(); });
+    colors.appendChild(pl);
 
     el.appendChild(grip);
     el.appendChild(ta);

@@ -778,6 +778,9 @@ window.wsNotice = (function () {
   .pn-btn{height:46px;padding:0 18px;border-radius:10px;border:1px solid #D5DED4;background:#fff;font-family:inherit;font-size:15px;font-weight:600;color:#14201A;cursor:pointer}
   .pn-btn.go{background:#21A348;border-color:#21A348;color:#fff;flex:1}
   .pn-btn:disabled{opacity:.6}
+  .pn-share{display:none;align-items:center;gap:10px;margin-top:12px;font-size:14px;font-weight:600;color:#14201A;cursor:pointer}
+  .pn-share.on{display:flex}
+  .pn-share input{width:22px;height:22px;accent-color:#6B4FA3;flex:none}
   .pn-msg{min-height:18px;margin-top:10px;font-size:13px;color:#3C4A41}
 </style>
 
@@ -788,6 +791,7 @@ window.wsNotice = (function () {
     <textarea id="pnText" maxlength="600" placeholder="Type a thought…"></textarea>
     <div class="pn-row"><div id="pnSw" style="display:flex;gap:8px" role="group" aria-label="Category"></div><span class="pn-name" id="pnCat"></span></div>
     <div class="pn-row"><div id="pnPri" style="display:flex;gap:8px" role="group" aria-label="Priority (optional)"></div><span class="pn-name" id="pnPriName"></span></div>
+    <label class="pn-share" id="pnShareRow"><input type="checkbox" id="pnShare"> Share at the staff meeting (prints on the monthly WS Pulse)</label>
     <div class="pn-row"><button class="pn-btn" id="pnCancel" type="button">Cancel</button><button class="pn-btn go" id="pnAdd" type="button">Add note</button></div>
     <div class="pn-msg" id="pnMsg" role="status"></div>
   </div>
@@ -809,7 +813,8 @@ window.wsNotice = (function () {
     { id:'action',   label:'Action',   color:'#FFB27A' },
     { id:'question', label:'Question', color:'#9ED3F2' },
     { id:'customer', label:'Customer', color:'#F4B5CB' },
-    { id:'money',    label:'Money',    color:'#B7E08F' }
+    { id:'money',    label:'Money',    color:'#B7E08F' },
+    { id:'team',     label:'Team',     color:'#CDB6F2' }
   ];
   var PRIS = [
     { id:'hi',  label:'High Impact', letter:'H', color:'#D43C3C' },
@@ -838,6 +843,7 @@ window.wsNotice = (function () {
       box.appendChild(b);
     });
     $('pnCat').textContent = (CATS.filter(function (c) { return c.id === cat; })[0] || {}).label || '';
+    $('pnShareRow').classList.toggle('on', cat === 'team');
   }
 
   // Priority is optional: three color-coded chips (tap again to clear), same as the Brainstorm Room.
@@ -856,7 +862,7 @@ window.wsNotice = (function () {
   }
 
   function reset() {
-    $('pnText').value = ''; $('pnMsg').textContent = '';
+    $('pnText').value = ''; $('pnMsg').textContent = ''; $('pnShare').checked = false;
     priVal = ''; drawPri();
     drawSw();
   }
@@ -909,6 +915,7 @@ window.wsNotice = (function () {
     var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     var data = { text: text, cat: cat, x: p.x, y: p.y, z: p.z, ts: Date.now() };
     if (pr) data.pr = pr;
+    if (cat === 'team' && $('pnShare').checked) data.pulse = 1;   // Team notes are private to you unless you tick "Share at the staff meeting"
     btn.disabled = true; msg.textContent = 'Saving…';
     fetch(SYNC_URL, {
       method: 'POST',

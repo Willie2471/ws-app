@@ -26,6 +26,7 @@ export const TOOLS = [
   { id: "survey",      name: "Field Survey",        icon: "📋", url: "https://willie2471.github.io/Survey/", native: "tools/survey.html", adminOnly: false },
   { id: "calendar",    name: "Work Calendar",     icon: "🗓️", url: "", native: "tools/calendar.html", adminOnly: false },
   { id: "lineup",      name: "Today's Lineup",     icon: "📅", url: "", native: "tools/lineup.html", adminOnly: false },
+  { id: "checkin",     name: "Monthly Check-in",    icon: "🤝", url: "", native: "tools/checkin.html", adminOnly: false },
   // Not part of the six, but linked from the start page today:
   { id: "help",        name: "Knowledge Base",      icon: "❓", url: "https://help.wslawncareservicesllc.com/", native: null, adminOnly: false },
   { id: "training",    name: "Training",            icon: "🎓", url: "", native: "tools/training.html", adminOnly: true },
