@@ -6,7 +6,7 @@
 <title>Day Close</title>
 <link rel="icon" href="../icons/favicon.png" type="image/png">
 <style>
-:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--amber:#B45309;--amb-bg:#FEF3C7;--red:#B42318;--red-bg:#FDE8E6;--blue:#27458F;--blue-bg:#E8EEFB}
+:root{--red:#B42318;--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--amber:#B45309;--amb-bg:#FEF3C7;--red:#B42318;--red-bg:#FDE8E6;--blue:#27458F;--blue-bg:#E8EEFB}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{padding:0 0 calc(28px + env(safe-area-inset-bottom))}
@@ -36,6 +36,7 @@ h2 small{color:var(--mut);font-weight:500;font-size:.78rem}
 .row .why{color:var(--amber);font-weight:700;font-size:.86rem;margin-top:4px}
 .chk{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.66rem;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 .chk input{width:28px;height:28px;accent-color:var(--g)}
+.bad{color:var(--red);font-weight:700;font-size:.86rem;margin-top:4px}
 .tg{display:inline-block;font-size:.64rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:#E7ECE8;color:var(--mut);margin-left:6px;vertical-align:middle}
 .box{border-radius:12px;padding:10px 12px;margin:8px 0;font-size:.86rem;line-height:1.35}
 .box.warn{background:var(--amb-bg);color:#7C2D12;border:1px solid #F6D58B}
@@ -72,7 +73,7 @@ const timeET = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric
 const mins = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
 const hm = m => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
 
-let date = todayET(), sheet = null, manual = [], visits = {}, db = null, me = null, myName = "Staff", unsubs = [];
+let date = todayET(), sheet = null, manual = [], visits = {}, saDocs = [], saMap = {}, db = null, me = null, myName = "Staff", unsubs = [];
 
 /* Same job-to-visit id as the Crew page, so both pages see the same record. */
 function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
@@ -85,13 +86,27 @@ function jobsFor(d) {
   return a.concat(m).sort((x, y) => (x.start || "99") < (y.start || "99") ? -1 : 1);
 }
 const stateOf = v => !v ? "none" : v.status === "skipped" ? "skipped" : v.endAt ? "done" : v.startAt ? "running" : "none";
-const inSA = j => /^complete/i.test(j.status || "") || !!j.done;
+const inSA = j => /^complete/i.test(j.status || "") || !!j.done || !!saMap[j.id];
+const norm = s => String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]/g, "");
+const addrOk = (a, b) => { a = norm(a); b = norm(b); return !a || !b || a.indexOf(b) === 0 || b.indexOf(a) === 0; };
+// Match SA's "Job Completed" events (client + address + service) to jobs; each event is used once.
+function matchSA(list) {
+  saMap = {}; const used = new Set();
+  list.forEach(j => {
+    let c = saDocs.filter(x => !used.has(x.id) && norm(x.client) === norm(j.client)); if (!c.length) return;
+    const a = c.filter(x => addrOk(x.address, j.address)); if (a.length) c = a; else if (j.address) return;
+    const sv = c.filter(x => norm(x.service) === norm(j.service)); if (sv.length) c = sv;
+    used.add(c[0].id); saMap[j.id] = c[0];
+  });
+  return saDocs.filter(x => !used.has(x.id));
+}
 
 function groups() {
-  const jobs = jobsFor(date), seen = new Set(), g = { done: [], skipped: [], running: [], none: [], extra: [] };
+  const jobs = jobsFor(date), seen = new Set(), g = { done: [], skipped: [], running: [], none: [], extra: [], saLeft: [] };
   jobs.forEach(j => { seen.add(j.id); g[stateOf(visits[j.id])].push(j); });
   // visits the crew recorded for something that is not on the list (job moved or removed after they started)
   Object.keys(visits).forEach(id => { if (!seen.has(id) && stateOf(visits[id]) !== "none") { const v = visits[id]; g.extra.push({ id, client: v.client, address: v.address, service: v.service, key: v.key, status: "" }); } });
+  g.saLeft = matchSA(jobs.concat(g.extra));
   return g;
 }
 
@@ -102,17 +117,22 @@ function row(j, kind) {
   if (kind === "done" || kind === "extra") t = '<div class="t">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (j.hours > 0 ? " (budget " + j.hours + " h)" : "") + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
   if (kind === "running") t = '<div class="t">Started ' + esc(timeET(v.startAt)) + ", not finished" + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
   if (kind === "skipped") t = '<div class="why">Skipped: ' + esc(v.skipReason || "no reason given") + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
+  const warn = (kind === "skipped" || kind === "none" || kind === "running") && saMap[j.id] ? '<div class="bad">Completed in SA, but the crew did not record it as done. Check this one.</div>' : "";
   const box = kind === "done" || kind === "extra"
     ? '<label class="chk"><input type="checkbox" data-sa="' + esc(j.id) + '"' + (v.saDone ? " checked" : "") + (inSA(j) ? " disabled checked" : "") + '>In SA</label>' : "";
   return '<div class="row' + (closed && (kind === "done" || kind === "extra") ? " closed" : "") + '"><div class="main"><h3>' + esc(j.client) + (inSA(j) ? '<span class="tg">Completed in SA</span>' : "") + "</h3>" +
     '<div class="m">' + [j.address, j.service].filter(Boolean).map(esc).join(" · ") + "</div>" + t +
-    (v.note ? '<div class="n">' + esc(v.note) + "</div>" : "") + "</div>" + box + "</div>";
+    warn + (v.note ? '<div class="n">' + esc(v.note) + "</div>" : "") + "</div>" + box + "</div>";
 }
 
 function section(title, hint, list, kind) {
   return list.length ? "<h2>" + esc(title) + " (" + list.length + ") <small>" + esc(hint) + "</small></h2>" + list.map(j => row(j, kind)).join("") : "";
 }
 
+function saLeftHtml(list) {
+  return list.length ? "<h2>Completed in SA, not on the list (" + list.length + ") <small>SA says done; no matching job here</small></h2>" +
+    list.map(x => '<div class="row closed"><div class="main"><h3>' + esc(x.client) + '<span class="tg">Completed in SA</span></h3><div class="m">' + [x.address, x.service].filter(Boolean).map(esc).join(" · ") + "</div></div></div>").join("") : "";
+}
 function render() {
   $("day").textContent = date === todayET() ? "Today · " + dayName(date) : dayName(date);
   $("next").disabled = date >= todayET();
@@ -137,7 +157,7 @@ function render() {
     section("Done, not on today's list", "Job was moved or removed after the crew started", g.extra, "extra") +
     section("Started, not finished", "Ask the crew", g.running, "running") +
     section("Skipped", "Do not complete. Reschedule or leave pending", g.skipped, "skipped") +
-    section("Nothing recorded", "Crew did not tap Start or Skip", g.none, "none");
+    section("Nothing recorded", "Crew did not tap Start or Skip", g.none, "none") + saLeftHtml(g.saLeft);
   $("copyBar").hidden = false;
 }
 
@@ -150,6 +170,8 @@ function checklist() {
   if (g.skipped.length) { L.push("", "SKIPPED – do not complete (" + g.skipped.length + "):"); g.skipped.forEach(j => L.push("• " + j.client + " – " + ((visits[j.id] || {}).skipReason || "no reason"))); }
   if (g.running.length) { L.push("", "STARTED, NOT FINISHED – ask crew (" + g.running.length + "):"); g.running.forEach(j => L.push("• " + j.client)); }
   if (g.none.length) { L.push("", "NOTHING RECORDED – check first (" + g.none.length + "):"); g.none.forEach(j => L.push("• " + j.client + (j.address ? " – " + j.address : ""))); }
+  const bad = g.skipped.concat(g.none, g.running).filter(j => saMap[j.id]);
+  if (bad.length) { L.push("", "CHECK – completed in SA but crew shows skipped / not done (" + bad.length + "):"); bad.forEach(j => L.push("• " + j.client)); }
   const withNotes = g.done.concat(g.extra, g.skipped).filter(j => (visits[j.id] || {}).note);
   if (withNotes.length) { L.push("", "CREW NOTES:"); withNotes.forEach(j => L.push("• " + j.client + ": " + visits[j.id].note)); }
   return L.join("\n");
@@ -177,10 +199,11 @@ document.addEventListener("change", async e => {
 function stripMeta(v) { const o = { ...v }; delete o._pending; delete o.id; return o; }
 
 function listen() {
-  unsubs.forEach(u => u()); unsubs = []; visits = {}; manual = [];
+  unsubs.forEach(u => u()); unsubs = []; visits = {}; manual = []; saDocs = []; saMap = {};
   render();
   if (!db) return;
   unsubs.push(onSnapshot(query(collection(db, "calendarJobs"), where("date", "==", date)), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {}));
+  unsubs.push(onSnapshot(query(collection(db, "saDone"), where("jobDate", "==", date)), s => { saDocs = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {}));
   unsubs.push(onSnapshot(query(collection(db, "visits"), where("date", "==", date)), s => {
     visits = {}; s.docs.forEach(d => { visits[d.id] = { id: d.id, ...d.data(), _pending: d.metadata.hasPendingWrites }; });
     render();
