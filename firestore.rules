@@ -7,7 +7,13 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('disabled', false) == true;
     }
-    function signedIn() { return request.auth != null && !isLocked(); }
+    // A signed-in person must also have an approved profile (users/{uid} with a role other than 'pending').
+    function authed() { return request.auth != null && !isLocked(); }
+    function signedIn() {
+      return authed() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'staff') != 'pending';
+    }
     function me() { return request.auth.uid; }
     function isAdmin() {
       return signedIn() && get(/databases/$(database)/documents/users/$(me())).data.role == 'admin';
@@ -27,8 +33,8 @@ service cloud.firestore {
     // Staff profiles. New users can only create themselves as "staff".
     // Make someone an admin by editing their "role" field in the Firebase console.
     match /users/{userId} {
-      allow read: if signedIn();
-      allow create: if signedIn() && userId == me() && request.resource.data.role == 'staff';
+      allow read: if signedIn() || (authed() && userId == me());
+      allow create: if authed() && userId == me() && request.resource.data.role == 'pending';
       allow update: if signedIn() &&
         ((userId == me() && request.resource.data.role == resource.data.role) || isAdmin());
     }
