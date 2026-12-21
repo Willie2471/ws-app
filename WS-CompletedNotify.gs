@@ -1,8 +1,10 @@
 /**
  * WS-CompletedNotify.gs  -  add as a file in the "WS Push Relay" Apps Script project (next to WS-SAEvents.gs).
  * When SA reports a job as completed (rows the WS SA receiver logs in the "WS-SA Events Log" sheet), this finds the
- * customer's phone and email in the "WS Master Job List" sheet and POSTs one small JSON message to an EveryChat
- * "Webhook Received" automation, which sends the customer's text and email. It replaces the old Zapier step.
+ * customer's phone and email in the "WS Master Job List" sheet, then (1) sends the customer the visit-report EMAIL
+ * itself from this Google account (so it can carry the after photos as real attachments) and (2) POSTs one small
+ * JSON message to an EveryChat "Webhook Received" automation, which sends the TEXT. It replaces the old Zapier step.
+ * The EveryChat automation must therefore have a Send Text step only (no Send Email step), or customers get two emails.
  *
  * SAFE BY DEFAULT: nothing is sent until you choose a mode.
  *   NOTIFY_MODE = off   (default)  does nothing.
@@ -17,6 +19,7 @@
  */
 var NOTIFY_JOBS_SHEET_ID = '1lrpevxZVOID322cxLzQzxuV-A5lJ12MsfGPO045ALDY';   // WS Master Job List (tab "Jobs")
 var NOTIFY_MAX_AGE_DAYS = 3;                                                   // ignore completions older than this
+var NOTIFY_REVIEW_URL = 'https://www.wslawncareservicesllc.com/customerexperience';
 
 function setupCompletedNotify() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'notifyTick') ScriptApp.deleteTrigger(t); });
@@ -70,7 +73,36 @@ function nLog_(id, status, extra) {
   Object.keys(extra || {}).forEach(function (k) { fields[k] = f(extra[k]); });
   api_(FS + '/notifyLog/' + encodeURIComponent(id), { method: 'patch', payload: { fields: fields } });
 }
-function nDone_(id) { var r = api_(FS + '/notifyLog/' + encodeURIComponent(id)); return r.code === 200; }
+function nState_(id) {                                    // '' = never seen, else the logged status ('email sent', 'sent', ...)
+  var r = api_(FS + '/notifyLog/' + encodeURIComponent(id));
+  if (r.code !== 200) return '';
+  try { return String(r.body.fields.status.stringValue || 'seen'); } catch (e) { return 'seen'; }
+}
+
+// The email. d = {firstName, address, date, summary:[ 'We cut your Zoysia at 2.00 inches', ... ], note, photoUrls:[...]}
+function nEmailHtml_(d) {
+  var esc = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var rows = (d.summary || []).map(function (l) { return '<li style="margin:4px 0">' + esc(l) + '</li>'; }).join('');
+  return '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#222">' +
+    '<h2 style="color:#21A348;margin:0 0 8px">WS Lawn Care Services</h2>' +
+    '<p>Hello ' + esc(d.firstName) + ',</p>' +
+    '<p>We just completed work on your property' + (d.address ? ' at <b>' + esc(d.address) + '</b>' : '') + (d.date ? ' on ' + esc(d.date) : '') +
+    '. Feel free to contact us with any questions or concerns.</p>' +
+    '<p><a href="' + NOTIFY_REVIEW_URL + '" style="background:#21A348;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block">How Did We Do?</a></p>' +
+    (rows || d.note ? '<div style="background:#eef8f0;border-left:4px solid #21A348;padding:10px 14px;margin:16px 0"><b>Visit Summary</b>' +
+      (rows ? '<ul style="margin:8px 0;padding-left:20px">' + rows + '</ul>' : '') + (d.note ? '<p style="margin:6px 0">' + esc(d.note) + '</p>' : '') + '</div>' : '') +
+    ((d.photoUrls || []).length ? '<p>Photos from today\'s visit are attached.</p>' : '') +
+    '<p>Thank you for your business!<br>WS Lawn Care Services<br>321.209.0668 &middot; support@wslawncareservicesllc.com</p></div>';
+}
+function nSendEmail_(to, d) {
+  var attach = [];
+  (d.photoUrls || []).forEach(function (u, i) {
+    try { var r = UrlFetchApp.fetch(u, { muteHttpExceptions: true }); if (r.getResponseCode() === 200) attach.push(r.getBlob().setName('WS-visit-photo-' + (i + 1) + '.jpg')); } catch (e) {}
+  });
+  MailApp.sendEmail({ to: to, subject: 'Your visit report from WS Lawn Care Services', htmlBody: nEmailHtml_(d),
+    body: 'We just completed work on your property. Contact us at 321.209.0668.', name: 'WS Lawn Care Services',
+    replyTo: 'support@wslawncareservicesllc.com', attachments: attach });
+}
 
 function notifyTick() {
   var props = PropertiesService.getScriptProperties(), mode = String(props.getProperty('NOTIFY_MODE') || 'off').toLowerCase();
@@ -88,7 +120,8 @@ function notifyTick() {
     for (var i = 0; i < v.length; i++) {
       var r = v[i], status = String(r[1]).trim(), id = String(r[2]).trim();
       if (!/^complete/i.test(status) || !id) continue;
-      if (nDone_(id)) continue;
+      var st = nState_(id);
+      if (st && st !== 'email sent') continue;                    // finished already; 'email sent' = email went, text still to do
       var done = saIso_(r[8]) || saIso_(r[7]);
       if (done && (today - new Date(done + 'T12:00:00')) / 86400000 > NOTIFY_MAX_AGE_DAYS) { nLog_(id, 'too old', { client: r[3] }); skipped++; continue; }
       book = book || nContacts_();
@@ -101,9 +134,12 @@ function notifyTick() {
         phone: mode === 'test' ? testPhone : hit.phone, email: mode === 'test' ? testEmail : hit.email, mode: mode
       };
       if (!body.phone && !body.email) { nLog_(id, 'no contact', { client: client, address: r[4] }); skipped++; continue; }
-      var res = UrlFetchApp.fetch(hook, { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
-      var code = res.getResponseCode();
-      if (code < 200 || code >= 300) throw new Error('EveryChat webhook ' + code + ' ' + String(res.getContentText()).slice(0, 200));   // row stays unread, retries
+      if (body.email && st !== 'email sent') { nSendEmail_(body.email, body); nLog_(id, 'email sent', { client: client, address: r[4] }); }
+      if (body.phone || body.email) {                                 // EveryChat: text only (matches the contact by phone or email)
+        var res = UrlFetchApp.fetch(hook, { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
+        var code = res.getResponseCode();
+        if (code < 200 || code >= 300) throw new Error('EveryChat webhook ' + code + ' ' + String(res.getContentText()).slice(0, 200));   // row stays unread, retries (email is not re-sent)
+      }
       nLog_(id, mode === 'test' ? 'sent (test)' : 'sent', { client: client, address: r[4] });
       sent++;
     }

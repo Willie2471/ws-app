@@ -178,7 +178,7 @@ Email sign-up is switched off in Firebase (Authentication > Settings > User acti
 
 ## Text and email after a completed job (relay file WS-CompletedNotify.gs)
 
-SA's Job Completed event -> relay looks up the customer's email/phone in the WS Master Job List -> one POST to an EveryChat "Webhook Received" automation, which sends the text and email. Replaces the old Zapier step.
+SA's Job Completed event -> relay looks up the customer's email/phone in the WS Master Job List -> the relay sends the visit-report EMAIL itself (MailApp, from the Google account that owns the script; optional visit summary and photo attachments) and makes one POST to an EveryChat "Webhook Received" automation, which sends the TEXT only. The EveryChat automation must have no Send Email step. Replaces the old Zapier step.
 - Off by default. Script properties: `EVERYCHAT_WEBHOOK` (secret, never in the repo), `NOTIFY_MODE` = `off` / `test` (everything goes to `NOTIFY_TEST_PHONE` / `NOTIFY_TEST_EMAIL`) / `live`.
 - `setupCompletedNotify` starts from the newest event, so past completions never send. Each job sends once (Firestore `notifyLog/{JobID}`; unmatched customers are logged as "no contact", never guessed).
-- Customers with only an email on file get the email only.
+- Customers with only an email on file get the email, plus a text if EveryChat already holds a cell number for that email. If the email goes out but the text fails, the retry sends only the text.
