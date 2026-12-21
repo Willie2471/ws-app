@@ -105,7 +105,6 @@ function nEmailHtml_(d) {
   var sum = '';
   if (r.grass || r.height) sum += '<div style="color:' + G + ';font-weight:bold;font-size:13px">We Cut Your ' + esc(r.grass || 'Lawn') + (r.height ? ' at ' + esc(r.height) + ' inches' : '') + '</div>';
   if (r.soil) sum += '<div style="font-size:13px;margin-top:3px">Soil Temps ' + esc(r.soil) + '&deg;F</div>';
-  if (r.dir) sum += '<div style="font-size:13px;margin-top:3px">Mowing direction: ' + esc(r.dir) + '</div>';
   if (r.weed) sum += q('Applied Weed Control?') + yn(r.weed) + (r.weed !== 'N/A' ? link(NOTIFY_WEED_URL, 'Click Here For Estimate Price Weed Control') : '');
   if (r.hedges) sum += q('Trimmed Hedges/Limbs?') + yn(r.hedges) + (r.hedges !== 'N/A' ? link(NOTIFY_HEDGE_URL, 'Click Here For Estimate Price Hedges/Shrubs Trimming') : '');
   if (r.perim) sum += q('Walked perimeter for leaks, vandalism, or anything unusual?') + (r.perim === 'Clear' ? ans('&#10004;&#65039;', 'Clear') : ans('&#10060;', 'Issue found'));
