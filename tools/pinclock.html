@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Crew Clock</title>
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<style>
+:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--amber:#B45309;--amb-bg:#FEF3C7;--blue:#27458F;--blue-bg:#E8EEFB;--red:#B42318;--red-bg:#FDE8E6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 calc(28px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px}
+.hd{padding:16px 0 4px}
+h1{margin:0;font-size:1.35rem;color:var(--gd)}
+.sub{color:var(--mut);font-size:.82rem;margin-top:3px}
+h2{font-size:.95rem;margin:20px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;text-align:center}
+.state{font-size:1.05rem;font-weight:700}
+.state.in{color:var(--gd)}
+.big{font-size:2rem;font-weight:800;margin:6px 0 2px}
+.mut{color:var(--mut);font-size:.84rem}
+.btn{border:0;border-radius:14px;padding:14px 18px;font-weight:700;background:var(--g);color:#fff;min-height:52px;font-size:1.05rem;width:100%;margin-top:12px}
+.btn.out{background:var(--red)}
+.btn.alt{background:#fff;color:var(--gd);border:1px solid var(--line);min-height:44px;font-size:.9rem;width:auto;padding:8px 14px;margin:0}
+.btn.sm{min-height:38px;font-size:.82rem;padding:6px 12px;width:auto;margin:0}
+.btn.warn{background:#fff;color:var(--amber);border:1px solid #F6D58B}
+.dots{display:flex;gap:14px;justify-content:center;margin:14px 0 8px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--gd);display:block}
+.dots i.f{background:var(--gd)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:280px;margin:12px auto 0}
+.pad button{height:58px;border-radius:14px;border:1px solid var(--line);background:#fff;font-size:1.4rem;font-weight:700;color:var(--tx)}
+.pad button.x{font-size:.95rem;color:var(--mut)}
+.msg{margin-top:10px;font-size:.88rem;line-height:1.35;border-radius:12px;padding:9px 12px;text-align:left}
+.msg.err{background:var(--red-bg);color:var(--red)}
+.msg.warn{background:var(--amb-bg);color:#7C2D12;border:1px solid #F6D58B}
+.msg.ok{background:#E8F6EC;color:var(--gd)}
+.row{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;justify-content:space-between;text-align:left}
+.row b{font-size:.95rem}
+.row .m{color:var(--mut);font-size:.8rem;margin-top:2px}
+.tg{display:inline-block;font-size:.64rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.tg.fl{background:var(--amb-bg);color:var(--amber)}
+.tg.ok{background:#E8F6EC;color:var(--gd)}
+.tg.vd{background:#EEE;color:var(--mut)}
+.acts{display:flex;gap:6px;flex-shrink:0}
+.link{background:none;border:0;color:var(--mut);text-decoration:underline;font-size:.8rem;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>Crew Clock</h1><div class="sub" id="sub"></div></div>
+  <div class="card" id="main"></div>
+  <div id="office" hidden>
+    <h2>Needs approval</h2><div id="appr"></div>
+    <h2>Today's punches</h2><div id="all"></div>
+    <h2 id="pinH" hidden>PINs</h2><div id="pins"></div>
+  </div>
+  <div id="mine"></div>
+</div>
+
+<script src="../firebase-config.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TZ = "America/New_York";
+const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+const timeET = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ });
+const hm = m => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
+
+let db = null, me = null, myName = "Staff", role = "staff", pinDoc = undefined, punches = [], dispatchDocs = null, users = [];
+// ui: { mode: "idle" | "enter" | "set1" | "set2", action: "in"|"out", buf: "", first: "", msg: {t,k} }
+let ui = { mode: "idle", buf: "" };
+const isOffice = () => role === "admin" || role === "office";
+
+/* ---------- PIN storage: only a salted hash, in pins/{your uid}. Nobody else can read it. ---------- */
+const b64 = u8 => btoa(String.fromCharCode(...u8)), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function hashPin(pin, salt, iter) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, key, 256)));
+}
+async function savePin(pin) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 150000;
+  await setDoc(doc(db, "pins", me.uid), { salt: b64(salt), iter, hash: await hashPin(pin, salt, iter), setAt: new Date().toISOString() });
+}
+async function checkPin(pin) { return pinDoc && (await hashPin(pin, unb64(pinDoc.salt), pinDoc.iter)) === pinDoc.hash; }
+// 5 wrong tries lock the keypad for 5 minutes (on this phone)
+const lockKey = () => "ws_pin_lock_" + (me ? me.uid : "");
+function lockLeft() { try { const l = JSON.parse(localStorage.getItem(lockKey()) || "{}"); return l.until && l.until > Date.now() ? Math.ceil((l.until - Date.now()) / 60000) : 0; } catch { return 0; } }
+function wrong() { try { const l = JSON.parse(localStorage.getItem(lockKey()) || "{}"); l.n = (l.n || 0) + 1; if (l.n >= 5) { l.until = Date.now() + 5 * 60000; l.n = 0; } localStorage.setItem(lockKey(), JSON.stringify(l)); } catch {} }
+function right() { try { localStorage.removeItem(lockKey()); } catch {} }
+
+/* ---------- punches ---------- */
+const mine = () => punches.filter(p => p.uid === me.uid && !p.voided).sort((a, b) => a.at < b.at ? -1 : 1);
+const clockedIn = () => { const m = mine(); return m.length && m[m.length - 1].type === "in" ? m[m.length - 1] : null; };
+function hoursToday(uid) {
+  const m = punches.filter(p => p.uid === uid && !p.voided).sort((a, b) => a.at < b.at ? -1 : 1); let total = 0, open = null;
+  m.forEach(p => { if (p.type === "in") open = p.at; else if (open) { total += (new Date(p.at) - new Date(open)) / 60000; open = null; } });
+  if (open) total += (Date.now() - new Date(open)) / 60000;
+  return Math.max(0, Math.round(total));
+}
+async function punch(type) {
+  const t = todayET();
+  let assigned = null, flag = false, reason = "";
+  if (type === "in") {
+    if (dispatchDocs === null) { flag = true; reason = "Dispatch could not be checked (no signal)"; }
+    else if (!dispatchDocs.length) { reason = "No dispatch set for today"; }
+    else { assigned = dispatchDocs.some(d => (d.crewIds || []).includes(me.uid)); if (!assigned) { flag = true; reason = "Not assigned to any job today"; } }
+  }
+  const id = t + "_" + me.uid + "_" + Date.now().toString(36);
+  await setDoc(doc(db, "punches", id), { uid: me.uid, name: myName, date: t, type, at: new Date().toISOString(), assigned, flag, reason, approved: false, voided: false });
+  return { flag, reason };
+}
+
+/* ---------- screen ---------- */
+function dots(n) { return '<div class="dots">' + [0, 1, 2, 3].map(i => '<i class="' + (i < n ? "f" : "") + '"></i>').join("") + "</div>"; }
+function pad() { return '<div class="pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => '<button data-k="' + n + '">' + n + "</button>").join("") + '<button class="x" data-k="c">Cancel</button><button data-k="0">0</button><button class="x" data-k="b">⌫</button></div>'; }
+const msgHtml = () => ui.msg ? '<div class="msg ' + ui.msg.k + '">' + esc(ui.msg.t) + "</div>" : "";
+
+function render() {
+  $("sub").textContent = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: TZ });
+  if (!me || pinDoc === undefined) { $("main").innerHTML = '<div class="mut">Loading…</div>'; return; }
+  const cin = clockedIn(), lk = lockLeft();
+  let h = "";
+  if (ui.mode === "set1" || ui.mode === "set2") {
+    h = '<div class="state">' + (ui.mode === "set1" ? (pinDoc ? "Choose a new 4-digit PIN" : "Create your 4-digit PIN") : "Enter it again to confirm") + "</div>" + dots(ui.buf.length) + pad() + msgHtml();
+  } else if (ui.mode === "enter") {
+    h = '<div class="state">Enter your PIN to clock ' + (ui.action === "in" ? "in" : "out") + "</div>" + dots(ui.buf.length) + pad() + msgHtml();
+  } else if (!pinDoc) {
+    h = '<div class="state">First, create your PIN</div><div class="mut" style="margin-top:6px">You use it every time you clock in or out. Only you can read it, and it is stored scrambled.</div><button class="btn" data-a="setpin">Create PIN</button>' + msgHtml();
+  } else {
+    h = cin ? '<div class="state in">● Clocked in</div><div class="big" id="el">' + hm(Math.round((Date.now() - new Date(cin.at)) / 60000)) + '</div><div class="mut">since ' + esc(timeET(cin.at)) + "</div>" + '<button class="btn out" data-a="out"' + (lk ? " disabled" : "") + ">Clock out</button>"
+      : '<div class="state">Clocked out</div><div class="big">' + hm(hoursToday(me.uid)) + '</div><div class="mut">worked today</div><button class="btn" data-a="in"' + (lk ? " disabled" : "") + ">Clock in</button>";
+    if (lk) h += '<div class="msg err">Too many wrong PINs. Try again in ' + lk + " minute" + (lk > 1 ? "s" : "") + ".</div>";
+    h += msgHtml() + '<div><button class="link" data-a="setpin">Change my PIN</button></div>';
+  }
+  $("main").innerHTML = h;
+  // my punches today
+  const m = mine().slice().reverse();
+  $("mine").innerHTML = m.length ? "<h2>My punches today</h2>" + m.map(p => '<div class="row"><div><b>Clock ' + p.type + "</b>" + (p.flag ? '<span class="tg ' + (p.approved ? "ok" : "fl") + '">' + (p.approved ? "Approved" : "Needs approval") + "</span>" : "") + '<div class="m">' + esc(timeET(p.at)) + (p.flag && !p.approved ? " · " + esc(p.reason) : "") + "</div></div></div>").join("") : "";
+  // office view
+  $("office").hidden = !isOffice();
+  if (isOffice()) {
+    const pend = punches.filter(p => p.flag && !p.approved && !p.voided).sort((a, b) => a.at < b.at ? -1 : 1);
+    $("appr").innerHTML = pend.length ? pend.map(p => '<div class="row"><div><b>' + esc(p.name) + "</b> clock " + p.type + '<div class="m">' + esc(timeET(p.at)) + " · " + esc(p.reason) + '</div></div><div class="acts"><button class="btn sm" data-ap="' + esc(p.id) + '">Approve</button><button class="btn sm warn" data-vd="' + esc(p.id) + '">Void</button></div></div>').join("") : '<div class="mut" style="text-align:left">Nothing waiting.</div>';
+    const names = {}; punches.forEach(p => { names[p.uid] = p.name; });
+    $("all").innerHTML = Object.keys(names).length ? Object.keys(names).sort((a, b) => names[a].localeCompare(names[b])).map(uid => {
+      const ps = punches.filter(p => p.uid === uid && !p.voided).sort((a, b) => a.at < b.at ? -1 : 1), last = ps[ps.length - 1];
+      return '<div class="row"><div><b>' + esc(names[uid]) + (last && last.type === "in" ? '<span class="tg ok">On the clock</span>' : "") + '</b><div class="m">' + ps.map(p => (p.type === "in" ? "In " : "Out ") + timeET(p.at)).join(" · ") + "</div></div><div class='mut'>" + hm(hoursToday(uid)) + "</div></div>";
+    }).join("") : '<div class="mut" style="text-align:left">No punches yet today.</div>';
+    $("pinH").hidden = role !== "admin";
+    $("pins").innerHTML = role === "admin" ? users.filter(u => u.id !== me.uid).map(u => '<div class="row"><div><b>' + esc(u.name) + '</b></div><button class="btn sm warn" data-reset="' + esc(u.id) + '" data-n="' + esc(u.name) + '">Reset PIN</button></div>').join("") + '<div class="mut" style="text-align:left">Reset clears someone\'s PIN so they can create a new one (forgotten PIN or lost phone).</div>' : "";
+  }
+}
+
+async function onKey(k) {
+  if (k === "c") { ui = { mode: "idle", buf: "" }; return render(); }
+  if (k === "b") { ui.buf = ui.buf.slice(0, -1); return render(); }
+  if (ui.buf.length >= 4) return;
+  ui.buf += k; ui.msg = null; render();
+  if (ui.buf.length < 4) return;
+  const pin = ui.buf; ui.buf = "";
+  try {
+    if (ui.mode === "enter") {
+      if (lockLeft()) { ui = { mode: "idle", buf: "" }; return render(); }
+      if (await checkPin(pin)) {
+        right(); const a = ui.action;
+        if (a === "change") { ui = { mode: "set1", buf: "" }; return render(); }
+        ui = { mode: "idle", buf: "" };
+        const r = await punch(a);
+        ui.msg = r.flag ? { k: "warn", t: "Recorded at " + timeET(new Date().toISOString()) + ". " + r.reason + ", so it was sent to the office for approval." } : { k: "ok", t: "Clocked " + a + " at " + timeET(new Date().toISOString()) + "." + (r.reason ? " (" + r.reason + ".)" : "") };
+      } else {
+        wrong(); ui.buf = ""; ui.msg = lockLeft() ? null : { k: "err", t: "That PIN is not right. Try again." };
+        if (lockLeft()) ui = { mode: "idle", buf: "" };
+      }
+    } else if (ui.mode === "set1") { ui.first = pin; ui.mode = "set2"; }
+    else if (ui.mode === "set2") {
+      if (pin !== ui.first) { ui = { mode: "set1", buf: "", msg: { k: "err", t: "Those did not match. Start again." } }; }
+      else { await savePin(pin); ui = { mode: "idle", buf: "", msg: { k: "ok", t: "PIN saved." } }; }
+    }
+  } catch (e) { console.warn(e); ui = { mode: "idle", buf: "", msg: { k: "err", t: "Couldn't save. Check your signal and try again." } }; }
+  render();
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  try {
+    if (d.k !== undefined) return onKey(d.k);
+    if (d.a === "in" || d.a === "out") { ui = { mode: "enter", action: d.a, buf: "" }; render(); }
+    else if (d.a === "setpin") {
+      if (pinDoc && !confirm("To change your PIN you need your current PIN first. Continue?")) return;
+      ui = pinDoc ? { mode: "enter", action: "change", buf: "" } : { mode: "set1", buf: "" }; render();
+    }
+    else if (d.ap) { await updateDoc(doc(db, "punches", d.ap), { approved: true, approvedBy: myName, approvedAt: new Date().toISOString() }); }
+    else if (d.vd) { if (confirm("Void this punch? It will not count toward hours.")) await updateDoc(doc(db, "punches", d.vd), { voided: true, voidedBy: myName }); }
+    else if (d.reset) { if (confirm("Reset " + d.n + "'s PIN? They will create a new one next time they clock in.")) await deleteDoc(doc(db, "pins", d.reset)); }
+  } catch (err) { console.warn(err); alert("Couldn't save. Check your signal and try again."); }
+});
+function go() {
+  onSnapshot(doc(db, "pins", me.uid), s => { pinDoc = s.exists() ? s.data() : null; render(); }, () => { if (pinDoc === undefined) pinDoc = null; render(); });
+  const q = isOffice() ? query(collection(db, "punches"), where("date", "==", todayET())) : query(collection(db, "punches"), where("date", "==", todayET()), where("uid", "==", me.uid));
+  onSnapshot(q, s => { punches = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {});
+  onSnapshot(query(collection(db, "dispatch"), where("date", "==", todayET())), s => { dispatchDocs = s.docs.map(d => d.data()); render(); }, () => {});
+  if (role === "admin") onSnapshot(collection(db, "users"), s => { users = s.docs.map(d => ({ id: d.id, name: d.data().name || (d.data().email || "Staff").split("@")[0] })).sort((a, b) => a.name.localeCompare(b.name)); render(); }, () => {});
+}
+
+render();
+try {
+  const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app);
+  try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch { db = getFirestore(app); }
+  let started = false;
+  onAuthStateChanged(auth, async u => {
+    if (!u || started) return; started = true;
+    me = u; myName = u.displayName || (u.email || "Staff").split("@")[0];
+    try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists()) { role = s.data().role || "staff"; if (s.data().name) myName = s.data().name; } } catch {}
+    go();
+  });
+} catch (e) { console.warn(e); }
+setInterval(() => { if (ui.mode === "idle" && me && pinDoc !== undefined) { const el = $("el"), c = clockedIn(); if (el && c) el.textContent = hm(Math.round((Date.now() - new Date(c.at)) / 60000)); } }, 30000);
+let shown = todayET(); setInterval(() => { if (todayET() !== shown) location.reload(); }, 60000);
+</script>
+</body>
+</html>

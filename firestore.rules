@@ -129,6 +129,21 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Crew Clock PINs: a salted hash only, readable and writable by its owner alone. The admin can delete one (reset).
+    match /pins/{id} {
+      allow read: if signedIn() && id == me();
+      allow create, update: if signedIn() && id == me();
+      allow delete: if isAdmin();
+    }
+
+    // Crew Clock punches. Staff create and read their own; admin and office read all and approve or void flagged ones.
+    match /punches/{pid} {
+      allow read: if signedIn() && (resource.data.uid == me() || isOffice());
+      allow create: if signedIn() && request.resource.data.uid == me();
+      allow update: if canSchedule();
+      allow delete: if isAdmin();
+    }
+
     // Crew page: one record per job per day (start, finish, skip reason, notes). The whole crew works one shared list,
     // so any signed-in person may record, undo or clear a visit; each save is stamped with who did it.
     match /visits/{id} {
