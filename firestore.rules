@@ -2,7 +2,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() { return request.auth != null; }
+    // A locked account (users/{uid}.disabled == true, set by the admin on Profile > people) is refused everywhere, at once.
+    function isLocked() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('disabled', false) == true;
+    }
+    function signedIn() { return request.auth != null && !isLocked(); }
     function me() { return request.auth.uid; }
     function isAdmin() {
       return signedIn() && get(/databases/$(database)/documents/users/$(me())).data.role == 'admin';
@@ -145,11 +150,18 @@ service cloud.firestore {
     }
 
     // Crew page: one record per job per day (start, finish, skip reason, notes). The whole crew works one shared list,
-    // so any signed-in person may record, undo or clear a visit; each save is stamped with who did it.
+    // so the crew on a job (or anyone, while a job has no crew) may record, undo or clear a visit; each save is stamped with who did it.
     match /visits/{id} {
+      // On a job that Dispatch has crew for, only that crew (and admin / office / lead) can record, change or clear its visit.
+      // A job with no dispatch yet, or with nobody assigned, stays open to everyone signed in.
+      function onCrew() {
+        return !exists(/databases/$(database)/documents/dispatch/$(id)) ||
+          get(/databases/$(database)/documents/dispatch/$(id)).data.get('crewIds', []).size() == 0 ||
+          me() in get(/databases/$(database)/documents/dispatch/$(id)).data.get('crewIds', []);
+      }
       allow read: if signedIn();
-      allow create, update: if signedIn() && request.resource.data.by == me();
-      allow delete: if signedIn();
+      allow create, update: if signedIn() && request.resource.data.by == me() && (isOffice() || onCrew());
+      allow delete: if signedIn() && (isOffice() || onCrew());
     }
 
     // Ticket categories etc. Only admins can change them.

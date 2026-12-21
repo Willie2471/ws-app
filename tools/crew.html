@@ -112,7 +112,7 @@ async function save(j, patch) {
 }
 async function act(j, patch, btn) {
   if (btn) btn.disabled = true;
-  try { await save(j, patch); } catch (e) { console.warn(e); alert("Couldn't save. Check your signal and try again."); if (btn) btn.disabled = false; }
+  try { await save(j, patch); } catch (e) { console.warn(e); alert(e && e.code === "permission-denied" ? "This job is assigned to someone else. Ask the office if it should be yours." : "Couldn't save. Check your signal and try again."); if (btn) btn.disabled = false; }
 }
 
 function stateOf(v) { return !v ? "todo" : v.status === "skipped" ? "skipped" : v.endAt ? "done" : v.startAt ? "running" : "todo"; }
