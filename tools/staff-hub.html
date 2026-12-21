@@ -1123,6 +1123,58 @@ function wireThread() {
   });
 }
 
+
+/* ---------- Google review replies: suggested wording + post from the ticket ---------- */
+function reviewDrafts(t) {
+  const st = Number(t.reviewStars) || 5, first = String(t.reviewer || "").trim().split(/\s+/)[0];
+  const hi = first ? "Hi " + first + "," : "Hello,", sign = "\n\nThe WS Lawn Care team";
+  if (st >= 4) return [
+    hi + " thank you so much for the kind words! We're so glad you're happy with your lawn and our crew. It's a blessing to serve you, and we look forward to taking care of your yard for a long time." + sign,
+    hi + " thank you for taking the time to leave a review! Customers like you are why we do what we do. We'll share your kind words with the whole crew. See you on the next visit!" + sign,
+    hi + " we really appreciate you! Reviews like yours mean the world to a small, family-run business. Thank you for trusting us with your yard. God bless!" + sign,
+    hi + " thank you for the great review! We take pride in doing the job right and keeping you in the loop. We're grateful to have you as a customer." + sign
+  ];
+  if (st === 3) return [
+    hi + " thank you for your feedback. We'd love to earn that fourth and fifth star. If there's something we can do better, please call or text us at 321.209.0668 or email support@wslawncareservicesllc.com and we'll make it right." + sign
+  ];
+  return [
+    hi + " thank you for letting us know, and we're sorry we didn't meet your expectations. We'd like to make this right. Please call or text us at 321.209.0668 or email support@wslawncareservicesllc.com so we can talk it through." + sign,
+    hi + " we're sorry to hear this. Your experience matters to us and it isn't the standard we hold ourselves to. Please reach out to us at 321.209.0668 or support@wslawncareservicesllc.com so we can fix it." + sign
+  ];
+}
+function replyBoxHTML(t) {
+  if (!t.reviewName) return "";
+  const rs = t.replyStatus || "";
+  if (rs === "posted") return `<div class="panel" style="margin-top:12px"><h3>Replied on Google ✓</h3><p class="desc" style="white-space:pre-wrap">${esc(t.replyText || "")}</p></div>`;
+  if (rs === "queued") return `<div class="panel" style="margin-top:12px"><h3>Posting your reply to Google…</h3><p class="desc" style="white-space:pre-wrap">${esc(t.replyText || "")}</p><p class="meta">This takes about a minute. The ticket updates when it's live.</p></div>`;
+  const g = (S.gr = S.gr || {}), d = (g[t.id] = g[t.id] || { i: 0, txt: null });
+  const drafts = reviewDrafts(t);
+  if (d.txt === null) d.txt = drafts[d.i % drafts.length];
+  return `<div class="panel" style="margin-top:12px"><h3>Reply on Google</h3>
+    <p class="meta">Public. It shows under the review as WS Lawn Care Services, LLC. Edit the suggestion any way you like.</p>
+    ${rs === "failed" ? `<p class="desc" style="color:#b42318">Google didn't accept the last try${t.replyError ? " (" + esc(t.replyError) + ")" : ""}. You can edit and post again.</p>` : ""}
+    <textarea id="gr-txt" rows="8" style="width:100%;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:16px">${esc(d.txt)}</textarea>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost" id="gr-new">Another suggestion</button><button type="button" class="btn" id="gr-post">Post reply to Google</button></div></div>`;
+}
+function wireReplyBox(t) {
+  const box = $("#gr-txt"); if (!box) return;
+  const d = S.gr[t.id];
+  box.oninput = () => { d.txt = box.value; };
+  $("#gr-new").onclick = () => { d.i++; d.txt = null; renderTicketHead(); };
+  $("#gr-post").onclick = async () => {
+    const txt = box.value.trim();
+    if (txt.length < 10) return toast("Write a short reply first");
+    if (!confirm("Post this reply publicly on Google? It can't be undone from here.")) return;
+    $("#gr-post").disabled = true;
+    try {
+      await updateDoc(doc(db, "tickets", t.id), { replyText: txt, replyStatus: "queued", replyError: "", replyBy: uid(), replyByName: myName(), updatedAt: serverTimestamp() });
+      delete S.gr[t.id];
+      postTo("tickets", `💬 ${t.code}: Google reply queued by ${myName()}`, true).catch(() => {});
+      toast("Posting to Google…");
+    } catch (e) { console.error(e); toast("Couldn't send the reply"); $("#gr-post").disabled = false; }
+  };
+}
+
 function renderTicketHead() {
   const t = S.tickets.find(x => x.id === S.activeTicket), el = $("#tdHead"); if (!t || !el) return;
   $("#th-t").textContent = t.code; $("#th-s").textContent = t.category;
@@ -1140,7 +1192,8 @@ function renderTicketHead() {
       <div><label>${ticketOwners(t).length > 1 && !isForEveryone(t) ? "Main person" : "Assigned to"}</label>${people}</div>
       <div><label>Due date</label><input type="date" id="f-du" value="${esc(t.dueDate || "")}"></div>
     </div>
-    ${isAdmin() ? '<div style="margin-top:14px"><button class="btn ghost danger" id="delT">Delete ticket (admin)</button></div>' : ""}</div>`;
+    ${isAdmin() ? '<div style="margin-top:14px"><button class="btn ghost danger" id="delT">Delete ticket (admin)</button></div>' : ""}</div>${replyBoxHTML(t)}`;
+  wireReplyBox(t);
   if ($("#delT")) $("#delT").onclick = () => delTicket(t.id);
   wireThread();
   const upd = (patch, note) => updateDoc(doc(db, "tickets", t.id), { ...patch, updatedAt: serverTimestamp() })
