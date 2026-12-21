@@ -150,7 +150,8 @@ function reportTick() {
     var qr = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: { from: [{ collectionId: 'visits' }],
       where: { fieldFilter: { field: { fieldPath: 'rep.status' }, op: 'EQUAL', value: { stringValue: 'ready' } } }, limit: 25 } } });
     if (qr.code !== 200) return 'Query failed ' + qr.code;
-    var docs = (qr.body || []).filter(function (x) { return x.document; }).map(function (x) { return x.document; });
+    var rows = qr.body; if (typeof rows === 'string') { try { rows = JSON.parse(rows); } catch (e) { rows = []; } } if (!Array.isArray(rows)) rows = rows && rows.error ? (function () { throw new Error('Query error: ' + JSON.stringify(rows.error).slice(0, 200)); })() : [];
+    var docs = rows.filter(function (x) { return x.document; }).map(function (x) { return x.document; });
     if (!docs.length) return 'No reports waiting.';
     var book = nContacts_(), sent = 0, skipped = 0, today = new Date();
     docs.forEach(function (doc) {
