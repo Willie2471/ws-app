@@ -51,6 +51,23 @@ textarea{min-height:64px;resize:vertical}
 .sync.wait{color:var(--amber);font-weight:700}
 .empty{text-align:center;color:var(--mut);padding:36px 12px}
 .empty b{display:block;font-size:1.05rem;color:var(--tx);margin-bottom:6px}
+.rep{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:#F8FBF8}
+.rep>summary{cursor:pointer;padding:10px 12px;font-weight:700;color:var(--gd);list-style:none}
+.rep>summary::-webkit-details-marker{display:none}
+.rep .rb{padding:0 12px 12px}
+.rep label{display:block;margin:12px 0 5px;font-size:.78rem;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;color:var(--tx);border-radius:999px;padding:8px 13px;font-size:.86rem;font-weight:600;min-height:40px}
+.chip.on{background:var(--g);border-color:var(--g);color:#fff}
+.chip:disabled{opacity:.6}
+.pics{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.pic{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 11px;font-size:.8rem;display:inline-flex;gap:6px;align-items:center}
+.pic a{color:var(--gd);font-weight:700;text-decoration:none}
+.pic button{border:0;background:#EEF2EF;border-radius:999px;width:24px;height:24px;color:var(--mut);padding:0}
+.addpic{display:inline-block;border:1px dashed var(--g);color:var(--gd);border-radius:12px;padding:10px 14px;font-weight:700;font-size:.88rem;position:relative;overflow:hidden;min-height:44px}
+.addpic input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.repst{margin-top:10px;font-size:.84rem;font-weight:700;color:var(--gd)}
+.repst.q{color:var(--blue)}
 </style>
 </head>
 <body>
@@ -76,10 +93,15 @@ const dayName = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", 
 const timeET = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ });
 const mapsUrl = a => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(a);
 const PIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14702F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+const PHOTO_WORKER = "https://wsphotoupload.will-671.workers.dev/", MAX_PICS = 4;
+const REP_GRASS = ["Bahia", "Bermuda", "St. Augustine", "Zoysia", "Centipede", "Unable To Identify"];
+const REP_HEIGHTS = ["2.00", "2.25", "2.50", "2.75", "3.00", "3.25", "3.50", "3.75", "4.00", "4.25", "4.50", "4.75", "5.00"];
+const REP_DIRS = ["12 to 6", "3 to 9", "2 to 8", "10 to 4", "1 to 7", "Varies"];
+const REP_YNN = ["Yes", "Next Visit", "N/A"], REP_PERIM = ["Clear", "Issue Found"], REP_PET = ["Clear", "1st Notice"];
 const SKIP_REASONS = ["Customer not home / gate locked", "Weather", "Equipment problem", "Customer asked to skip", "Ran out of time", "Other"];
 
 let sheet = null, manual = [], visits = {}, disp = {}, mineChoice = null, me = null, myName = "Staff", db = null, offline = false;
-let skipping = null;                        // job id whose skip form is open
+let skipping = null, uploading = {};                        // job id whose skip form is open
 const drafts = {};                          // typed-but-unsaved notes per job id (survive a re-render)
 try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { sheet = c.sheet; manual = c.manual || []; offline = true; } } catch {}
 const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify({ sheet, manual })); } catch {} };
@@ -117,6 +139,38 @@ async function act(j, patch, btn) {
 
 function stateOf(v) { return !v ? "todo" : v.status === "skipped" ? "skipped" : v.endAt ? "done" : v.startAt ? "running" : "todo"; }
 
+/* ----- visit report (what the customer sees in their email), saved on the visit as "rep" ----- */
+function repHtml(j, v, st) {
+  if (st !== "running" && st !== "done") return "";
+  const r = (v && v.rep) || {}, id = esc(j.id), locked = r.status === "ready" || r.status === "sent" || r.status === "tested";
+  const chips = (key, opts) => '<div class="chips">' + opts.map(o => '<button class="chip' + (r[key] === o ? " on" : "") + '" data-rep="' + key + '" data-val="' + esc(o) + '" data-job="' + id + '"' + (locked ? " disabled" : "") + ">" + esc(o) + "</button>").join("") + "</div>";
+  const sel = (key, opts, ph) => '<select data-repsel="' + key + '" data-job="' + id + '"' + (locked ? " disabled" : "") + '><option value="">' + ph + "</option>" + opts.map(o => "<option" + (r[key] === o ? " selected" : "") + ">" + esc(o) + "</option>").join("") + "</select>";
+  const pics = r.photos || [], busy = uploading[j.id] || 0;
+  const cn = drafts["r:" + j.id] != null ? drafts["r:" + j.id] : r.note || "";
+  let foot = "";
+  if (r.status === "sent") foot = '<div class="repst">✔ Report sent to the customer</div>';
+  else if (r.status === "tested") foot = '<div class="repst">✔ Test mode: the report went to the office, not the customer</div>';
+  else if (r.status === "nocontact") foot = '<div class="repst" style="color:var(--amber)">⚠ No email or phone on file for this customer, so nothing was sent. Tell the office.</div><button class="lnk" data-repedit="' + id + '">Edit and try again</button>';
+  else if (r.status === "ready") foot = '<div class="repst q">⏳ Report queued. It goes to the customer within 5 minutes.</div>' + (st === "done" ? '<button class="lnk" data-repedit="' + id + '">Edit before it sends</button>' : "");
+  else if (st === "done") foot = '<div class="acts"><button class="btn big" data-repsend="' + id + '"' + (busy ? " disabled" : "") + '>Send report to customer</button></div>';
+  else foot = '<div class="sync">Fill this in while you work. After you Finish, tap Send report.</div>';
+  return '<details class="rep"' + (st === "running" || (st === "done" && !locked) ? " open" : "") + "><summary>Visit report for the customer" + (r.status === "sent" || r.status === "tested" ? " · sent" : r.status === "ready" ? " · queued" : "") + '</summary><div class="rb">' +
+    "<label>Grass type</label>" + chips("grass", REP_GRASS) +
+    "<label>Cut height (inches)</label>" + sel("height", REP_HEIGHTS, "Choose…") +
+    "<label>Mowing direction</label>" + sel("dir", REP_DIRS, "Choose…") +
+    "<label>Applied weed control?</label>" + chips("weed", REP_YNN) +
+    "<label>Trimmed hedges / limbs?</label>" + chips("hedges", REP_YNN) +
+    "<label>Walked perimeter?</label>" + chips("perim", REP_PERIM) +
+    "<label>Pet waste on property?</label>" + chips("pet", REP_PET) +
+    "<label>Notes for the customer</label>" +
+    '<textarea data-repnote="' + id + '"' + (locked ? " disabled" : "") + ' placeholder="Anything the customer should know (they will read this)">' + esc(cn) + "</textarea>" +
+    "<label>After photos (up to " + MAX_PICS + ")</label>" +
+    '<div class="pics">' + pics.map((u, i) => '<span class="pic"><a href="' + esc(u) + '" target="_blank" rel="noopener">Photo ' + (i + 1) + "</a>" + (locked ? "" : '<button data-picrm="' + id + '" data-i="' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button>') + "</span>").join("") +
+    (busy ? '<span class="sync wait">Uploading ' + busy + "…</span>" : "") +
+    (!locked && pics.length + busy < MAX_PICS ? '<span class="addpic">+ Add photo<input type="file" accept="image/*" capture="environment" multiple data-photo="' + id + '"></span>' : "") + "</div>" +
+    foot + "</div></details>";
+}
+
 function jobHtml(j) {
   const v = visits[j.id], st = stateOf(v), n = drafts[j.id] != null ? drafts[j.id] : (v && v.note) || "";
   const tag = { todo: '<span class="tg todo">Not started</span>', running: '<span class="tg run">On site</span>', done: '<span class="tg ok">Done</span>', skipped: '<span class="tg sk">Skipped</span>' }[st];
@@ -139,8 +193,8 @@ function jobHtml(j) {
     (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
     '<div class="meta">' + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") + (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") + (disp[j.id] && (disp[j.id].crew || []).length ? "<span>Crew: " + esc(disp[j.id].crew.join(", ")) + "</span>" : "") +
     (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div>" +
-    (j.note ? '<div class="jnote">' + esc(j.note) + "</div>" : "") + clock +
-    '<textarea data-note="' + esc(j.id) + '" placeholder="Notes for the office (saved when you leave the box)">' + esc(n) + "</textarea>" +
+    (j.note ? '<div class="jnote">' + esc(j.note) + "</div>" : "") + clock + repHtml(j, v, st) +
+    '<textarea data-note="' + esc(j.id) + '" placeholder="Note for the office only. The customer never sees this (saved when you leave the box)">' + esc(n) + "</textarea>" +
     '<div class="acts">' + acts + "</div>" + skip + pend + "</article>";
 }
 
@@ -164,10 +218,62 @@ function render() {
   const onsite = jobs.reduce((s, j) => { const v = visits[j.id]; return s + (v && v.startAt && v.endAt ? mins(v.startAt, v.endAt) : 0); }, 0);
   $("sum").innerHTML = "<span>" + jobs.length + " stop" + (jobs.length > 1 ? "s" : "") + "</span><span>" + done + " done</span>" + (skp ? "<span>" + skp + " skipped</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "");
   // keep typing state and scroll position steady across live updates
-  const y = window.scrollY, active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.note : null;
+  const y = window.scrollY, ad = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {}, active = ad.note || ad.repnote || null, activeKey = ad.repnote ? "repnote" : "note";
+  const openRep = new Set(Array.from(document.querySelectorAll("details.rep:not([open])")).map(d => d.closest("article") && d.closest("article").id));
   $("list").innerHTML = jobs.map(jobHtml).join("");
-  if (active) { const el = document.querySelector('[data-note="' + active + '"]'); if (el) { el.focus(); const l = el.value.length; try { el.setSelectionRange(l, l); } catch {} } }
+  openRep.forEach(id => { const d = id && document.querySelector("#" + id + " details.rep"); if (d) d.removeAttribute("open"); });
+  if (active) { const el = document.querySelector("[data-" + activeKey + '="' + active + '"]'); if (el) { el.focus(); const l = el.value.length; try { el.setSelectionRange(l, l); } catch {} } }
   window.scrollTo(0, y);
+}
+
+/* visit report helpers */
+async function repSave(j, patch) {
+  const r = (visits[j.id] || {}).rep || {};
+  if (r.status === "ready" || r.status === "sent" || r.status === "tested") { if (!("status" in patch)) return; }
+  try { await save(j, { rep: { ...r, ...patch } }); } catch (e) { console.warn(e); alert("Couldn't save. Check your signal and try again."); }
+}
+async function repSend(j, btn) {
+  const r = (visits[j.id] || {}).rep || {};
+  const filled = ["grass", "height", "dir", "weed", "hedges", "perim", "pet", "note"].some(k => r[k]) || (r.photos || []).length;
+  if (!filled && !confirm("The report is empty. Send the customer a short message with no summary?")) return;
+  if (btn) btn.disabled = true;
+  await repSave(j, { status: "ready", readyAt: new Date().toISOString(), readyBy: myName });
+}
+// Shrinks the photo (long side 1200 px, JPEG) so it uploads fast on a cell signal.
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const rd = new FileReader();
+    rd.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const M = 1200; let w = img.width, h = img.height;
+        if (w > M || h > M) { if (w > h) { h = Math.round(h * M / w); w = M; } else { w = Math.round(w * M / h); h = M; } }
+        const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h);
+        res(c.toDataURL("image/jpeg", .7).replace(/^data:image\/jpeg;base64,/, ""));
+      };
+      img.onerror = rej; img.src = ev.target.result;
+    };
+    rd.onerror = rej; rd.readAsDataURL(file);
+  });
+}
+async function addPhotos(j, files) {
+  const have = ((visits[j.id] || {}).rep || {}).photos || [];
+  files = files.filter(f => f.type.startsWith("image/")).slice(0, Math.max(0, MAX_PICS - have.length - (uploading[j.id] || 0)));
+  for (const f of files) {
+    uploading[j.id] = (uploading[j.id] || 0) + 1; render();
+    try {
+      const data = await shrink(f);
+      const stamp = new Date().toLocaleString("en-US", { timeZone: TZ, month: "2-digit", day: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" }).replace(/\//g, "-").replace(",", " -");
+      const name = (j.client || "Customer") + " - " + stamp + " - After - " + (have.length + 1) + ".jpg";
+      const r = await fetch(PHOTO_WORKER, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ photo: data, filename: name }) });
+      const out = await r.json();
+      if (!out.url) throw new Error("no url");
+      const cur = ((visits[j.id] || {}).rep || {}).photos || [];
+      await repSave(j, { photos: cur.concat(out.url) });
+    } catch (e) { console.warn(e); alert("The photo didn't upload. It needs a signal. Try again when you have one."); }
+    uploading[j.id] = Math.max(0, (uploading[j.id] || 1) - 1);
+  }
+  render();
 }
 
 document.addEventListener("click", async e => {
@@ -175,6 +281,10 @@ document.addEventListener("click", async e => {
   const find = id => todaysJobs(todayET()).find(j => j.id === id);
   const d = b.dataset;
   if (d.mine) { mineChoice = d.mine === "1"; render(); return; }
+  if (d.rep) { const j = find(d.job); if (!j) return; const r = (visits[j.id] || {}).rep || {}; await repSave(j, { [d.rep]: r[d.rep] === d.val ? "" : d.val }); return; }
+  if (d.repsend) { const j = find(d.repsend); if (j) await repSend(j, b); return; }
+  if (d.repedit) { const j = find(d.repedit); if (j) await repSave(j, { status: "draft" }); return; }
+  if (d.picrm) { const j = find(d.picrm); if (!j) return; const r = (visits[j.id] || {}).rep || {}; await repSave(j, { photos: (r.photos || []).filter((_, i) => i !== Number(d.i)) }); return; }
   if (d.start) { const j = find(d.start); if (j) await act(j, { status: "started", startAt: new Date().toISOString(), endAt: null, skipReason: null }, b); }
   else if (d.stop) { const j = find(d.stop); if (j) await act(j, { status: "done", endAt: new Date().toISOString() }, b); }
   else if (d.skip) { skipping = d.skip; render(); }
@@ -182,8 +292,21 @@ document.addEventListener("click", async e => {
   else if (d.skipok) { const j = find(d.skipok); const why = $("skipWhy") ? $("skipWhy").value : "Other"; skipping = null; if (j) await act(j, { status: "skipped", skipReason: why, startAt: null, endAt: null }, b); }
   else if (d.undo) { const j = find(d.undo); if (j && confirm("Clear this visit and start over?")) { try { await deleteDoc(doc(db, "visits", j.id)); } catch { alert("Couldn't undo. Check your signal."); } } }
 });
-document.addEventListener("input", e => { const id = e.target.dataset && e.target.dataset.note; if (id) drafts[id] = e.target.value; });
+document.addEventListener("input", e => { const t = e.target.dataset || {}; if (t.note) drafts[t.note] = e.target.value; else if (t.repnote) drafts["r:" + t.repnote] = e.target.value; });
+document.addEventListener("change", async e => {
+  const t = e.target, d = t.dataset || {};
+  if (d.repsel) { const j = todaysJobs(todayET()).find(x => x.id === d.job); if (j) await repSave(j, { [d.repsel]: t.value }); }
+  else if (d.photo) { const j = todaysJobs(todayET()).find(x => x.id === d.photo); const files = Array.from(t.files || []); t.value = ""; if (j && files.length) await addPhotos(j, files); }
+});
 document.addEventListener("focusout", async e => {
+  const rid = e.target.dataset && e.target.dataset.repnote;
+  if (rid) {
+    const j = todaysJobs(todayET()).find(x => x.id === rid); if (!j) return;
+    const val = (e.target.value || "").trim(), prev = ((visits[rid] || {}).rep || {}).note || "";
+    if (val === prev) { delete drafts["r:" + rid]; return; }
+    try { await repSave(j, { note: val }); delete drafts["r:" + rid]; } catch { alert("Couldn't save the note. Check your signal."); }
+    return;
+  }
   const id = e.target.dataset && e.target.dataset.note; if (!id) return;
   const j = todaysJobs(todayET()).find(x => x.id === id); if (!j) return;
   const val = (e.target.value || "").trim(), prev = (visits[id] && visits[id].note) || "";
