@@ -106,7 +106,7 @@ async function save(j, patch) {
     key: String(j.key), date: t, client: j.client || "", address: j.address || "", service: j.service || "", hours: j.hours || 0,
     ...prev, ...patch, by: me.uid, byName: myName, updatedAt: new Date().toISOString()
   };
-  delete rec.id;
+  delete rec.id; delete rec._pending;
   await setDoc(doc(db, "visits", j.id), rec);
 }
 async function act(j, patch, btn) {

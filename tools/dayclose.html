@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Day Close</title>
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<style>
+:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--amber:#B45309;--amb-bg:#FEF3C7;--red:#B42318;--red-bg:#FDE8E6;--blue:#27458F;--blue-bg:#E8EEFB}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 calc(28px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+.hd{padding:16px 0 4px}
+h1{margin:0;font-size:1.35rem;color:var(--gd)}
+.sub{color:var(--mut);font-size:.82rem;margin-top:3px}
+.nav{display:flex;align-items:center;gap:8px;margin:10px 0}
+.nav .day{flex:1;text-align:center;font-weight:700;color:var(--gd)}
+.btn{border:0;border-radius:12px;padding:10px 16px;font-weight:700;background:var(--g);color:#fff;min-height:44px}
+.btn.alt{background:#fff;color:var(--gd);border:1px solid var(--line)}
+.btn.big{width:100%}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.sum span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:.82rem;font-weight:600;color:var(--gd)}
+.sum span.w{color:var(--amber);border-color:#F6D58B;background:var(--amb-bg)}
+h2{font-size:.95rem;margin:18px 0 8px;display:flex;align-items:center;gap:8px}
+h2 small{color:var(--mut);font-weight:500;font-size:.78rem}
+.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-bottom:8px;display:flex;gap:12px;align-items:flex-start}
+.row.closed{opacity:.6}
+.row .main{flex:1;min-width:0}
+.row h3{margin:0;font-size:1rem}
+.row .m{color:var(--mut);font-size:.82rem;margin-top:3px;line-height:1.35}
+.row .t{color:var(--blue);font-weight:700;font-size:.86rem;margin-top:4px}
+.row .n{margin-top:6px;font-size:.84rem;background:#F6F9F6;border:1px solid var(--line);border-radius:10px;padding:6px 9px;color:#33463B}
+.row .why{color:var(--amber);font-weight:700;font-size:.86rem;margin-top:4px}
+.chk{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.66rem;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.chk input{width:28px;height:28px;accent-color:var(--g)}
+.tg{display:inline-block;font-size:.64rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:#E7ECE8;color:var(--mut);margin-left:6px;vertical-align:middle}
+.box{border-radius:12px;padding:10px 12px;margin:8px 0;font-size:.86rem;line-height:1.35}
+.box.warn{background:var(--amb-bg);color:#7C2D12;border:1px solid #F6D58B}
+.box.off{background:#EEF2EF;color:var(--mut);border:1px solid var(--line)}
+.empty{text-align:center;color:var(--mut);padding:30px 12px}
+.empty b{display:block;font-size:1.05rem;color:var(--tx);margin-bottom:6px}
+.copy{position:sticky;bottom:0;padding:10px 0 4px;background:linear-gradient(transparent,var(--bg) 30%)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>Day Close</h1><div class="sub">What the crew recorded, so the right jobs get completed in Service Autopilot.</div></div>
+  <div class="nav"><button class="btn alt" id="prev" aria-label="Previous day">‹</button><div class="day" id="day"></div><button class="btn alt" id="next" aria-label="Next day">›</button></div>
+  <div id="notes"></div>
+  <div class="sum" id="sum"></div>
+  <div id="list"></div>
+  <div class="copy" id="copyBar" hidden><button class="btn big" id="copy">Copy checklist for Sandra</button></div>
+</div>
+
+<script src="../firebase-config.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, onSnapshot, collection, query, where }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TZ = "America/New_York";
+const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+const shift = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dayName = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+const timeET = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ });
+const mins = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
+const hm = m => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
+
+let date = todayET(), sheet = null, manual = [], visits = {}, db = null, me = null, myName = "Staff", unsubs = [];
+
+/* Same job-to-visit id as the Crew page, so both pages see the same record. */
+function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+const vid = (d, key) => d + "_" + hash(String(key));
+const gone = j => j.flag === "Moved" || j.flag === "Dropped" || j.flag === "Cancelled" || j.flag === "Left Pending";
+function sheetJobs() { try { return sheet ? JSON.parse(sheet.json || "[]") : []; } catch { return []; } }
+function jobsFor(d) {
+  const a = sheetJobs().filter(j => j.date === d && !gone(j)).map(j => ({ ...j, id: vid(d, j.key) }));
+  const m = manual.filter(j => j.date === d && !j.cancelled).map(j => ({ key: "m:" + j.id, id: vid(d, "m:" + j.id), date: d, client: j.client, address: j.address || "", service: j.service || "", start: j.start || "", phone: j.phone || "", note: j.note || "", status: "" }));
+  return a.concat(m).sort((x, y) => (x.start || "99") < (y.start || "99") ? -1 : 1);
+}
+const stateOf = v => !v ? "none" : v.status === "skipped" ? "skipped" : v.endAt ? "done" : v.startAt ? "running" : "none";
+const inSA = j => /^complete/i.test(j.status || "") || !!j.done;
+
+function groups() {
+  const jobs = jobsFor(date), seen = new Set(), g = { done: [], skipped: [], running: [], none: [], extra: [] };
+  jobs.forEach(j => { seen.add(j.id); g[stateOf(visits[j.id])].push(j); });
+  // visits the crew recorded for something that is not on the list (job moved or removed after they started)
+  Object.keys(visits).forEach(id => { if (!seen.has(id) && stateOf(visits[id]) !== "none") { const v = visits[id]; g.extra.push({ id, client: v.client, address: v.address, service: v.service, key: v.key, status: "" }); } });
+  return g;
+}
+
+function row(j, kind) {
+  const v = visits[j.id] || {};
+  const closed = !!v.saDone || inSA(j);
+  let t = "";
+  if (kind === "done" || kind === "extra") t = '<div class="t">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (j.hours > 0 ? " (budget " + j.hours + " h)" : "") + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
+  if (kind === "running") t = '<div class="t">Started ' + esc(timeET(v.startAt)) + ", not finished" + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
+  if (kind === "skipped") t = '<div class="why">Skipped: ' + esc(v.skipReason || "no reason given") + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
+  const box = kind === "done" || kind === "extra"
+    ? '<label class="chk"><input type="checkbox" data-sa="' + esc(j.id) + '"' + (v.saDone ? " checked" : "") + (inSA(j) ? " disabled checked" : "") + '>In SA</label>' : "";
+  return '<div class="row' + (closed && (kind === "done" || kind === "extra") ? " closed" : "") + '"><div class="main"><h3>' + esc(j.client) + (inSA(j) ? '<span class="tg">Completed in SA</span>' : "") + "</h3>" +
+    '<div class="m">' + [j.address, j.service].filter(Boolean).map(esc).join(" · ") + "</div>" + t +
+    (v.note ? '<div class="n">' + esc(v.note) + "</div>" : "") + "</div>" + box + "</div>";
+}
+
+function section(title, hint, list, kind) {
+  return list.length ? "<h2>" + esc(title) + " (" + list.length + ") <small>" + esc(hint) + "</small></h2>" + list.map(j => row(j, kind)).join("") : "";
+}
+
+function render() {
+  $("day").textContent = date === todayET() ? "Today · " + dayName(date) : dayName(date);
+  $("next").disabled = date >= todayET();
+  const g = groups(), jobs = jobsFor(date);
+  const doneAll = g.done.concat(g.extra);
+  const onsite = doneAll.reduce((s, j) => { const v = visits[j.id]; return s + (v && v.startAt && v.endAt ? mins(v.startAt, v.endAt) : 0); }, 0);
+  const todo = doneAll.filter(j => !(visits[j.id] || {}).saDone && !inSA(j)).length;
+  const notes = [];
+  if (!sheet) notes.push('<div class="box off">The Work Calendar list hasn\'t loaded yet. Jobs the crew recorded still show below.</div>');
+  if (g.running.length) notes.push('<div class="box warn">' + g.running.length + " job" + (g.running.length > 1 ? "s were" : " was") + " started but never finished. Ask the crew before closing the day.</div>");
+  if (g.none.length && date <= todayET()) notes.push('<div class="box warn">' + g.none.length + " scheduled job" + (g.none.length > 1 ? "s have" : " has") + " nothing recorded by the crew. Check these before completing or leaving them pending.</div>");
+  $("notes").innerHTML = notes.join("");
+  if (!jobs.length && !doneAll.length && !g.skipped.length && !g.running.length) {
+    $("sum").innerHTML = ""; $("copyBar").hidden = true;
+    $("list").innerHTML = '<div class="empty"><b>Nothing for this day</b>No scheduled jobs and nothing recorded by the crew.</div>';
+    return;
+  }
+  $("sum").innerHTML = "<span>" + doneAll.length + " done</span>" + (todo ? "<span class='w'>" + todo + " to complete in SA</span>" : (doneAll.length ? "<span>All entered in SA</span>" : "")) +
+    (g.skipped.length ? "<span>" + g.skipped.length + " skipped</span>" : "") + (g.none.length ? "<span class='w'>" + g.none.length + " not recorded</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "");
+  $("list").innerHTML =
+    section("Done in the field", "Complete these in SA", g.done, "done") +
+    section("Done, not on today's list", "Job was moved or removed after the crew started", g.extra, "extra") +
+    section("Started, not finished", "Ask the crew", g.running, "running") +
+    section("Skipped", "Do not complete. Reschedule or leave pending", g.skipped, "skipped") +
+    section("Nothing recorded", "Crew did not tap Start or Skip", g.none, "none");
+  $("copyBar").hidden = false;
+}
+
+function checklist() {
+  const g = groups(), L = [];
+  const ln = (j, v) => "• " + j.client + (j.address ? " – " + j.address : "") + (j.service ? " – " + j.service : "") + (v.startAt && v.endAt ? " (" + timeET(v.startAt) + "–" + timeET(v.endAt) + ")" : "");
+  L.push("Day close – " + dayName(date), "");
+  const done = g.done.concat(g.extra).filter(j => !inSA(j));
+  L.push("COMPLETE IN SA (" + done.length + "):"); done.forEach(j => L.push(ln(j, visits[j.id] || {})));
+  if (g.skipped.length) { L.push("", "SKIPPED – do not complete (" + g.skipped.length + "):"); g.skipped.forEach(j => L.push("• " + j.client + " – " + ((visits[j.id] || {}).skipReason || "no reason"))); }
+  if (g.running.length) { L.push("", "STARTED, NOT FINISHED – ask crew (" + g.running.length + "):"); g.running.forEach(j => L.push("• " + j.client)); }
+  if (g.none.length) { L.push("", "NOTHING RECORDED – check first (" + g.none.length + "):"); g.none.forEach(j => L.push("• " + j.client + (j.address ? " – " + j.address : ""))); }
+  const withNotes = g.done.concat(g.extra, g.skipped).filter(j => (visits[j.id] || {}).note);
+  if (withNotes.length) { L.push("", "CREW NOTES:"); withNotes.forEach(j => L.push("• " + j.client + ": " + visits[j.id].note)); }
+  return L.join("\n");
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "prev") { date = shift(date, -1); listen(); }
+  else if (b.id === "next" && date < todayET()) { date = shift(date, 1); listen(); }
+  else if (b.id === "copy") {
+    const txt = checklist();
+    try { await navigator.clipboard.writeText(txt); b.textContent = "Copied ✓"; }
+    catch { const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); b.textContent = "Copied ✓"; } catch { b.textContent = "Couldn't copy"; } ta.remove(); }
+    setTimeout(() => { b.textContent = "Copy checklist for Sandra"; }, 2000);
+  }
+});
+document.addEventListener("change", async e => {
+  const id = e.target.dataset && e.target.dataset.sa; if (!id) return;
+  const v = visits[id]; if (!v) return;
+  const on = e.target.checked;
+  try {
+    await setDoc(doc(db, "visits", id), { ...stripMeta(v), saDone: on, saDoneBy: on ? myName : null, saDoneAt: on ? new Date().toISOString() : null, by: me.uid, byName: v.byName || myName, updatedAt: new Date().toISOString() });
+  } catch { e.target.checked = !on; alert("Couldn't save. Check your signal and try again."); }
+});
+function stripMeta(v) { const o = { ...v }; delete o._pending; delete o.id; return o; }
+
+function listen() {
+  unsubs.forEach(u => u()); unsubs = []; visits = {}; manual = [];
+  render();
+  if (!db) return;
+  unsubs.push(onSnapshot(query(collection(db, "calendarJobs"), where("date", "==", date)), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {}));
+  unsubs.push(onSnapshot(query(collection(db, "visits"), where("date", "==", date)), s => {
+    visits = {}; s.docs.forEach(d => { visits[d.id] = { id: d.id, ...d.data(), _pending: d.metadata.hasPendingWrites }; });
+    render();
+  }, () => {}));
+}
+
+render();
+try {
+  const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app);
+  try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch { db = getFirestore(app); }
+  onAuthStateChanged(auth, async u => {
+    if (!u) return;
+    me = u; myName = u.displayName || (u.email || "Staff").split("@")[0];
+    try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists() && s.data().name) myName = s.data().name; } catch {}
+    onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; render(); }, () => {});
+    listen();
+  });
+} catch (e) { console.warn(e); }
+</script>
+</body>
+</html>

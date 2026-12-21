@@ -142,3 +142,6 @@ Menu > **Crew** (`tools/crew.html`). Shows today's jobs from the Work Calendar (
 Each job card has **Start**, **Finish** and **Skip** (with a reason), plus a notes box. Start/finish times and notes are saved in Firestore `visits/{date}_{job hash}` and stamped with who tapped. Works offline and saves when the signal returns.
 **Set up:** publish the updated `firestore.rules` (new `visits` collection). The tool is `adminOnly: true` in `config.js`; set it to `false` to show it to the crew once tested.
 **Next:** SA's Job Completed event marks the matching visit done; the office dispatch board assigns crew and order; efficiency reads these times instead of SA's Completed Report.
+
+## Day Close (v1.22.0, admin-only while testing)
+Menu > **Day Close** (`tools/dayclose.html`). The office view of what the crew recorded on the Crew page, for any past day (‹ ›). Sections: Done in the field (complete these in SA), Skipped (do not complete, with reason), Started-not-finished, and Nothing recorded (scheduled but the crew never tapped Start or Skip). Each done job has an **In SA** checkbox (saved on the visit as `saDone`) so Sandra can tick them off as she completes them. **Copy checklist for Sandra** puts a ready text list on the clipboard for the day-close ticket. No new Firestore rules needed (uses `visits`).
