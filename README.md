@@ -175,3 +175,10 @@ Add `WS-PayrollClock.gs` to the **WS Push Relay** Apps Script project (no setup 
 ## New accounts need approval (v1.28.0)
 
 Email sign-up is switched off in Firebase (Authentication > Settings > User actions). As a second layer, a first sign-in now creates the profile with role `pending`, signs the person out with "waiting for Willie to approve", and the rules refuse everything until an admin changes the role in Profile > people (Waiting → Field crew / Office / …). Existing people are unaffected. To add a new hire: Authentication > Users > Add user, they sign in once, then approve them.
+
+## Text and email after a completed job (relay file WS-CompletedNotify.gs)
+
+SA's Job Completed event -> relay looks up the customer's email/phone in the WS Master Job List -> one POST to an EveryChat "Webhook Received" automation, which sends the text and email. Replaces the old Zapier step.
+- Off by default. Script properties: `EVERYCHAT_WEBHOOK` (secret, never in the repo), `NOTIFY_MODE` = `off` / `test` (everything goes to `NOTIFY_TEST_PHONE` / `NOTIFY_TEST_EMAIL`) / `live`.
+- `setupCompletedNotify` starts from the newest event, so past completions never send. Each job sends once (Firestore `notifyLog/{JobID}`; unmatched customers are logged as "no contact", never guessed).
+- Customers with only an email on file get the email only.
