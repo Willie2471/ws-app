@@ -93,7 +93,7 @@ const dayName = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", 
 const timeET = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ });
 const mapsUrl = a => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(a);
 const PIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14702F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
-const PHOTO_WORKER = "https://wsphotoupload.will-671.workers.dev/", MAX_PICS = 4;
+const PHOTO_WORKER = "https://wsphotoupload.will-671.workers.dev/", MAX_PICS = 8;
 const REP_GRASS = ["Bahia", "Bermuda", "St. Augustine", "Zoysia", "Centipede", "Unable To Identify"];
 const REP_HEIGHTS = ["2.00", "2.25", "2.50", "2.75", "3.00", "3.25", "3.50", "3.75", "4.00", "4.25", "4.50", "4.75", "5.00"];
 const REP_DIRS = ["12 to 6", "3 to 9", "2 to 8", "10 to 4", "1 to 7", "Varies"];
@@ -164,7 +164,7 @@ function repHtml(j, v, st) {
     "<label>Pet waste on property?</label>" + chips("pet", REP_PET) +
     "<label>Notes for the customer</label>" +
     '<textarea data-repnote="' + id + '"' + (locked ? " disabled" : "") + ' placeholder="Anything the customer should know (they will read this)">' + esc(cn) + "</textarea>" +
-    "<label>After photos (up to " + MAX_PICS + ")</label>" +
+    "<label>Before and after photos (up to " + MAX_PICS + ")</label>" +
     '<div class="pics">' + pics.map((u, i) => '<span class="pic"><a href="' + esc(u) + '" target="_blank" rel="noopener">Photo ' + (i + 1) + "</a>" + (locked ? "" : '<button data-picrm="' + id + '" data-i="' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button>') + "</span>").join("") +
     (busy ? '<span class="sync wait">Uploading ' + busy + "…</span>" : "") +
     (!locked && pics.length + busy < MAX_PICS ? '<span class="addpic">+ Add photo<input type="file" accept="image/*" capture="environment" multiple data-photo="' + id + '"></span>' : "") + "</div>" +
