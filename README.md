@@ -171,3 +171,7 @@ Add `WS-PayrollClock.gs` to the **WS Push Relay** Apps Script project (no setup 
 - **Everyone sees Crew and Crew Clock.** Dispatch and Day Close are for the Office role (and admin) only. Set a person's role to `office` in Profile > people or in the Firebase console (users > role).
 - **Lock a lost phone.** Admin: Profile > people > Lock. Sets `users/{uid}.disabled = true`. The person is signed out on the spot and every Firestore rule refuses them (`isLocked()`). Unlock turns it back on. Push alerts may still reach a locked phone until the relay skips disabled users.
 - **Who can edit a visit.** On a job that Dispatch has crew for, only that crew (and admin / office / lead) can start, finish, skip, undo or clear it. A job with no dispatch, or nobody assigned, stays open to everyone signed in.
+
+## New accounts need approval (v1.28.0)
+
+Email sign-up is switched off in Firebase (Authentication > Settings > User actions). As a second layer, a first sign-in now creates the profile with role `pending`, signs the person out with "waiting for Willie to approve", and the rules refuse everything until an admin changes the role in Profile > people (Waiting → Field crew / Office / …). Existing people are unaffected. To add a new hire: Authentication > Users > Add user, they sign in once, then approve them.

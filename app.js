@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.27.0";
+const VERSION = "1.28.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -73,7 +73,10 @@ onAuthStateChanged(auth, async user => {
   // Willie promotes himself to admin once in the Firebase console (see README).
   try {
     const s = await getDoc(ref);
-    if (!s.exists()) await setDoc(ref, { name: user.displayName || (user.email || "Staff").split("@")[0], email: user.email || "", role: "staff", createdAt: serverTimestamp() });
+    if (!s.exists()) await setDoc(ref, { name: user.displayName || (user.email || "Staff").split("@")[0], email: user.email || "", role: "pending", createdAt: serverTimestamp() });
+    // New accounts wait for Willie to approve them (Profile > people); until then the rules refuse everything.
+    const d = s.exists() ? s : await getDoc(ref);
+    if ((d.data() || {}).role === "pending") { await signOut(auth); setTimeout(() => say("loginMsg", "Your account is waiting for Willie to approve it.", "err"), 50); return; }
   } catch (e) { console.warn(e); }
   unsubMe = onSnapshot(ref, snap => {
       me = { uid: user.uid, ...(snap.data() || { role: "staff", name: user.displayName || "" }) }; render();
@@ -408,7 +411,7 @@ async function roleUI() {
     snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
     rows.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
     $("roleUsers").innerHTML = rows.map(u => `<div class="ru"><span>${esc(u.name || "(no name)")}<small>${esc(u.email || "")}</small></span><select data-uid="${u.id}"${u.id === me.uid ? ' disabled title="You cannot change your own role"' : ""}>` +
-      ROLES.map(r => `<option value="${r[0]}"${(u.role || "staff") === r[0] ? " selected" : ""}>${r[1]}</option>`).join("") + "</select>" +
+      ROLES.concat([["pending", "Waiting (no access)"]]).map(r => `<option value="${r[0]}"${(u.role || "staff") === r[0] ? " selected" : ""}>${r[1]}</option>`).join("") + "</select>" +
       (u.id === me.uid ? "" : `<button type="button" class="lockbtn${u.disabled ? " on" : ""}" data-lock="${u.id}" data-on="${u.disabled ? "1" : "0"}" data-n="${esc(u.name || "this person")}">${u.disabled ? "Unlock" : "Lock"}</button>`) + "</div>").join("");
   } catch (e) { rolesLoaded = false; say("roleMsg", "Can't load people: " + nice(e), "err"); }
 }
