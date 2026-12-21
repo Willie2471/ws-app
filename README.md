@@ -176,9 +176,13 @@ Add `WS-PayrollClock.gs` to the **WS Push Relay** Apps Script project (no setup 
 
 Email sign-up is switched off in Firebase (Authentication > Settings > User actions). As a second layer, a first sign-in now creates the profile with role `pending`, signs the person out with "waiting for Willie to approve", and the rules refuse everything until an admin changes the role in Profile > people (Waiting → Field crew / Office / …). Existing people are unaffected. To add a new hire: Authentication > Users > Add user, they sign in once, then approve them.
 
-## Text and email after a completed job (relay file WS-CompletedNotify.gs)
+## Visit report: text and email after the crew finishes (Crew page + relay file WS-CompletedNotify.gs)
 
-SA's Job Completed event -> relay looks up the customer's email/phone in the WS Master Job List -> the relay sends the visit-report EMAIL itself (MailApp, from the Google account that owns the script; optional visit summary and photo attachments) and makes one POST to an EveryChat "Webhook Received" automation, which sends the TEXT only. The EveryChat automation must have no Send Email step. Replaces the old Zapier step.
-- Off by default. Script properties: `EVERYCHAT_WEBHOOK` (secret, never in the repo), `NOTIFY_MODE` = `off` / `test` (everything goes to `NOTIFY_TEST_PHONE` / `NOTIFY_TEST_EMAIL`) / `live`.
-- `setupCompletedNotify` starts from the newest event, so past completions never send. Each job sends once (Firestore `notifyLog/{JobID}`; unmatched customers are logged as "no contact", never guessed).
-- Customers with only an email on file get the email, plus a text if EveryChat already holds a cell number for that email. If the email goes out but the text fails, the retry sends only the text.
+Crew page: while a job is running, the crew fills in the **Visit report for the customer** (grass type, cut height, mowing direction, weed control, hedges, perimeter, pet waste, customer notes, up to 4 after photos). Photos are shrunk on the phone and uploaded through the existing Cloudflare photo worker (the same one the old field form used). After **Finish**, **Send report to customer** sets `visits/{id}.rep.status = "ready"`. The report is stored in the visit record as `rep`; the "Note for the office" box is separate and never goes to the customer.
+
+Relay (every 5 minutes, `reportTick`): finds visits with `rep.status == "ready"`, looks up the customer's email/phone in the WS Master Job List, sends the visit-report EMAIL itself (MailApp, old crew-form layout, photos attached) and POSTs one small JSON to an EveryChat "Webhook Received" automation, which sends the TEXT (`{trigger.payload.firstName}`, `.address`, `.date`, `.photoLine` merge tags). Then it sets `rep.status` to `sent` (or `tested` / `nocontact`).
+- Off by default. Script properties: `EVERYCHAT_WEBHOOK` (secret, never in the repo), `NOTIFY_MODE` = `off` / `test` (everything goes to `NOTIFY_TEST_PHONE` / `NOTIFY_TEST_EMAIL`, even for unmatched customers) / `live`.
+- Each visit sends once (Firestore `notifyLog/v-{visitId}`). Unmatched customers are marked `nocontact` on the visit, never guessed.
+- EveryChat automation must have a Send Text step only (no Send Email step) and "Prevent duplicate enrollments" OFF.
+- If the email goes out but the text fails, the retry sends only the text.
+- `testCompletedNotify` sends one sample report to the test phone/email only.

@@ -1,10 +1,11 @@
 /**
  * WS-CompletedNotify.gs  -  add as a file in the "WS Push Relay" Apps Script project (next to WS-SAEvents.gs).
- * When SA reports a job as completed (rows the WS SA receiver logs in the "WS-SA Events Log" sheet), this finds the
+ * When the crew taps "Send report to customer" on the Crew page (the visit gets rep.status = "ready"), this finds the
  * customer's phone and email in the "WS Master Job List" sheet, then (1) sends the customer the visit-report EMAIL
  * itself from this Google account (so it can carry the after photos as real attachments) and (2) POSTs one small
  * JSON message to an EveryChat "Webhook Received" automation, which sends the TEXT. It replaces the old Zapier step.
- * The EveryChat automation must therefore have a Send Text step only (no Send Email step), or customers get two emails.
+ * The EveryChat automation must have a Send Text step only (no Send Email step), or customers get two emails, and
+ * "Prevent duplicate enrollments" must be OFF there (the same customer is texted after every visit).
  *
  * SAFE BY DEFAULT: nothing is sent until you choose a mode.
  *   NOTIFY_MODE = off   (default)  does nothing.
@@ -13,24 +14,18 @@
  * The webhook address is a secret: it lives only in Script properties (EVERYCHAT_WEBHOOK), never in the repo.
  *
  * SETUP (Project Settings > Script properties): EVERYCHAT_WEBHOOK, NOTIFY_MODE=test, NOTIFY_TEST_PHONE, NOTIFY_TEST_EMAIL.
- * Then pick  setupCompletedNotify  and Run once. It starts from the newest event, so old completions never send.
- * Each job is sent at most once (record: Firestore notifyLog/{JobID}). Customers it cannot match are logged as
- * "no contact" there, never guessed.
+ * Then pick  setupCompletedNotify  and Run once (it starts a 5-minute check). Each visit is sent at most once
+ * (record: Firestore notifyLog/v-{visitId}). Customers it cannot match are marked "nocontact" on the visit, never guessed.
  */
 var NOTIFY_JOBS_SHEET_ID = '1lrpevxZVOID322cxLzQzxuV-A5lJ12MsfGPO045ALDY';   // WS Master Job List (tab "Jobs")
-var NOTIFY_MAX_AGE_DAYS = 3;                                                   // ignore completions older than this
 var NOTIFY_REVIEW_URL = 'https://www.wslawncareservicesllc.com/customerexperience';
 
 function setupCompletedNotify() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'notifyTick') ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(function (t) { var h = t.getHandlerFunction(); if (h === 'notifyTick' || h === 'reportTick') ScriptApp.deleteTrigger(t); });
   var props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('NOTIFY_ROW')) {        // first time: start after the newest existing row
-    var t = SpreadsheetApp.openById(SA_EVENTS_SHEET_ID).getSheetByName('Events');
-    props.setProperty('NOTIFY_ROW', String(t ? t.getLastRow() : 1));
-  }
   if (!props.getProperty('NOTIFY_MODE')) props.setProperty('NOTIFY_MODE', 'off');
-  ScriptApp.newTrigger('notifyTick').timeBased().everyMinutes(5).create();
-  Logger.log('Mode: ' + props.getProperty('NOTIFY_MODE') + '. ' + notifyTick());
+  ScriptApp.newTrigger('reportTick').timeBased().everyMinutes(5).create();
+  Logger.log('Mode: ' + props.getProperty('NOTIFY_MODE') + '. ' + reportTick());
 }
 
 function nNorm_(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
@@ -79,20 +74,54 @@ function nState_(id) {                                    // '' = never seen, el
   try { return String(r.body.fields.status.stringValue || 'seen'); } catch (e) { return 'seen'; }
 }
 
-// The email. d = {firstName, address, date, summary:[ 'We cut your Zoysia at 2.00 inches', ... ], note, photoUrls:[...]}
+// Firestore REST value -> plain JS
+function nVal_(v) {
+  if (!v) return '';
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(nVal_);
+  if ('mapValue' in v) { var o = {}, f = v.mapValue.fields || {}; Object.keys(f).forEach(function (k) { o[k] = nVal_(f[k]); }); return o; }
+  return '';
+}
+
+// Links in the email. Leave '' to hide a link.
+var NOTIFY_LOGO_URL = 'https://app.wslawncareservicesllc.com/icons/icon-192.png';
+var NOTIFY_WEED_URL = 'https://www.wslawncareservicesllc.com/weedcontrol';
+var NOTIFY_HEDGE_URL = '';
+var NOTIFY_ASK_URL = 'mailto:support@wslawncareservicesllc.com?subject=Question%20about%20my%20visit';
+
+// The email, laid out like the old crew-form email. d = {firstName, address, date, rep:{grass,height,dir,weed,hedges,perim,pet,note}, photoUrls:[...]}
 function nEmailHtml_(d) {
   var esc = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
-  var rows = (d.summary || []).map(function (l) { return '<li style="margin:4px 0">' + esc(l) + '</li>'; }).join('');
-  return '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#222">' +
-    '<h2 style="color:#21A348;margin:0 0 8px">WS Lawn Care Services</h2>' +
-    '<p>Hello ' + esc(d.firstName) + ',</p>' +
-    '<p>We just completed work on your property' + (d.address ? ' at <b>' + esc(d.address) + '</b>' : '') + (d.date ? ' on ' + esc(d.date) : '') +
-    '. Feel free to contact us with any questions or concerns.</p>' +
-    '<p><a href="' + NOTIFY_REVIEW_URL + '" style="background:#21A348;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block">How Did We Do?</a></p>' +
-    (rows || d.note ? '<div style="background:#eef8f0;border-left:4px solid #21A348;padding:10px 14px;margin:16px 0"><b>Visit Summary</b>' +
-      (rows ? '<ul style="margin:8px 0;padding-left:20px">' + rows + '</ul>' : '') + (d.note ? '<p style="margin:6px 0">' + esc(d.note) + '</p>' : '') + '</div>' : '') +
-    ((d.photoUrls || []).length ? '<p>Photos from today\'s visit are attached.</p>' : '') +
-    '<p>Thank you for your business!<br>WS Lawn Care Services<br>321.209.0668 &middot; support@wslawncareservicesllc.com</p></div>';
+  var r = d.rep || {}, G = '#21A348';
+  var q = function (t) { return '<div style="color:' + G + ';font-weight:bold;font-size:13px;margin:14px 0 3px">' + esc(t) + '</div>'; };
+  var ans = function (icon, t) { return '<div style="font-size:13px;margin:2px 0">' + icon + ' ' + esc(t) + '</div>'; };
+  var link = function (u, t) { return u ? '<div style="font-size:12px;margin:3px 0">&#128073; <a href="' + u + '" style="color:#1a56c4">' + esc(t) + '</a></div>' : ''; };
+  var yn = function (v) { return v === 'Yes' ? ans('&#10004;&#65039;', 'Yes') : v === 'Next Visit' ? ans('&#128284;', 'Next Visit') : v === 'N/A' ? ans('', 'N/A') : ''; };
+  var sum = '';
+  if (r.grass || r.height) sum += '<div style="color:' + G + ';font-weight:bold;font-size:13px">We Cut Your ' + esc(r.grass || 'Lawn') + (r.height ? ' at ' + esc(r.height) + ' inches' : '') + '</div>';
+  if (r.dir) sum += '<div style="font-size:13px;margin-top:3px">Mowing direction: ' + esc(r.dir) + '</div>';
+  if (r.weed) sum += q('Applied Weed Control?') + yn(r.weed) + (r.weed !== 'N/A' ? link(NOTIFY_WEED_URL, 'Click Here For Estimate Price Weed Control') : '');
+  if (r.hedges) sum += q('Trimmed Hedges/Limbs?') + yn(r.hedges) + (r.hedges !== 'N/A' ? link(NOTIFY_HEDGE_URL, 'Click Here For Estimate Price Hedges/Shrubs Trimming') : '');
+  if (r.perim) sum += q('Walked perimeter for leaks, vandalism, or anything unusual?') + (r.perim === 'Clear' ? ans('&#10004;&#65039;', 'Clear') : ans('&#10060;', 'Issue found'));
+  if (r.pet === '1st Notice') sum += q('Pet waste on property?') + ans('&#9888;&#65039;', '1st Notice. Please keep the yard clear for our crew.');
+  if (r.note) sum += '<div style="color:' + G + ';font-weight:bold;font-style:italic;font-size:14px;margin:16px 0 3px">Overall, need to communicate</div><div style="font-size:13px">&#128073; ' + esc(r.note).replace(/\n/g, '<br>') + '</div>';
+  var hr = '<div style="border-top:2px solid ' + G + ';margin:16px 0"></div>';
+  return '<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#222;background:#fff;padding:10px">' +
+    (NOTIFY_LOGO_URL ? '<div style="text-align:center"><img src="' + NOTIFY_LOGO_URL + '" width="90" height="90" alt="WS Lawn Care Services" style="border-radius:12px"></div>' : '<h2 style="color:' + G + ';text-align:center">WS Lawn Care Services</h2>') +
+    '<p style="font-size:14px">Hello ' + esc(d.firstName) + ',</p>' +
+    '<p style="font-size:14px">We just completed work on your property' + (d.address ? ' at <b>' + esc(d.address) + '</b>' : '') + (d.date ? ' on ' + esc(d.date) : '') + '. Feel free to contact us with any questions or concerns.</p>' +
+    '<p style="text-align:center"><a href="' + NOTIFY_REVIEW_URL + '" style="background:#1e6b2e;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">How Did We Do?</a></p>' +
+    (sum ? hr + '<div style="text-align:center;color:' + G + ';font-weight:bold;font-size:20px;margin-bottom:6px">Visit Summary</div>' + sum : '') +
+    ((d.photoUrls || []).length ? '<p style="font-size:13px;margin-top:16px">&#128247; Photos from today\'s visit are attached.</p>' : '') +
+    hr + '<div style="color:' + G + ';font-weight:bold;font-size:14px">Anything You Need To Tell Us?</div>' +
+    '<div style="font-size:12px;margin:3px 0 10px">Feel free to reach out to us here with any special request including additional services.</div>' +
+    '<a href="' + NOTIFY_ASK_URL + '" style="background:#1e6b2e;color:#fff;padding:10px 18px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">Ask Us Here!</a>' +
+    '<div style="height:12px;background:' + G + ';border-radius:6px;margin:22px 0 12px"></div>' +
+    '<p style="font-size:12px;color:#555">WS Lawn Care Services, LLC &middot; 321.209.0668 &middot; support@wslawncareservicesllc.com</p></div>';
 }
 function nSendEmail_(to, d) {
   var attach = [];
@@ -103,47 +132,68 @@ function nSendEmail_(to, d) {
     body: 'We just completed work on your property. Contact us at 321.209.0668.', name: 'WS Lawn Care Services',
     replyTo: 'support@wslawncareservicesllc.com', attachments: attach });
 }
+function nPatchRep_(id, fields) {                          // change only some keys inside visits/{id}.rep
+  var mask = Object.keys(fields).map(function (k) { return 'updateMask.fieldPaths=rep.' + k; }).join('&'), f = {};
+  Object.keys(fields).forEach(function (k) { f[k] = { stringValue: String(fields[k]) }; });
+  api_(FS + '/visits/' + encodeURIComponent(id) + '?' + mask, { method: 'patch', payload: { fields: { rep: { mapValue: { fields: f } } } } });
+}
 
-function notifyTick() {
+// Every 5 minutes: visits the crew marked "Send report to customer" (rep.status = ready) go out once.
+function reportTick() {
   var props = PropertiesService.getScriptProperties(), mode = String(props.getProperty('NOTIFY_MODE') || 'off').toLowerCase();
   if (mode !== 'test' && mode !== 'live') return 'Notify is off.';
   var hook = props.getProperty('EVERYCHAT_WEBHOOK'); if (!hook) return 'No EVERYCHAT_WEBHOOK property.';
+  var testPhone = nPhone_(props.getProperty('NOTIFY_TEST_PHONE')), testEmail = String(props.getProperty('NOTIFY_TEST_EMAIL') || '').trim();
+  if (mode === 'test' && !testPhone && !testEmail) return 'Test mode needs NOTIFY_TEST_PHONE or NOTIFY_TEST_EMAIL.';
   var lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return 'Busy.';
   try {
-    var t = SpreadsheetApp.openById(SA_EVENTS_SHEET_ID).getSheetByName('Events');
-    if (!t) return 'No Events tab.';
-    var last = t.getLastRow(), from = Number(props.getProperty('NOTIFY_ROW') || last);
-    if (last <= from) return 'No new events.';
-    var v = t.getRange(from + 1, 1, last - from, 13).getValues(), book = null, sent = 0, skipped = 0, today = new Date();
-    var testPhone = nPhone_(props.getProperty('NOTIFY_TEST_PHONE')), testEmail = String(props.getProperty('NOTIFY_TEST_EMAIL') || '').trim();
-    if (mode === 'test' && !testPhone && !testEmail) return 'Test mode needs NOTIFY_TEST_PHONE or NOTIFY_TEST_EMAIL.';
-    for (var i = 0; i < v.length; i++) {
-      var r = v[i], status = String(r[1]).trim(), id = String(r[2]).trim();
-      if (!/^complete/i.test(status) || !id) continue;
-      var st = nState_(id);
-      if (st && st !== 'email sent') continue;                    // finished already; 'email sent' = email went, text still to do
-      var done = saIso_(r[8]) || saIso_(r[7]);
-      if (done && (today - new Date(done + 'T12:00:00')) / 86400000 > NOTIFY_MAX_AGE_DAYS) { nLog_(id, 'too old', { client: r[3] }); skipped++; continue; }
-      book = book || nContacts_();
-      var hit = nFind_(book, r[3], r[4]), client = String(r[3] || '').trim();
-      if (!hit) { nLog_(id, 'no contact', { client: client, address: r[4] }); skipped++; continue; }
+    var qr = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: { from: [{ collectionId: 'visits' }],
+      where: { fieldFilter: { field: { fieldPath: 'rep.status' }, op: 'EQUAL', value: { stringValue: 'ready' } } }, limit: 25 } } });
+    if (qr.code !== 200) return 'Query failed ' + qr.code;
+    var docs = (qr.body || []).filter(function (x) { return x.document; }).map(function (x) { return x.document; });
+    if (!docs.length) return 'No reports waiting.';
+    var book = nContacts_(), sent = 0, skipped = 0, today = new Date();
+    docs.forEach(function (doc) {
+      var id = doc.name.split('/').pop(), v = {};
+      Object.keys(doc.fields || {}).forEach(function (k) { v[k] = nVal_(doc.fields[k]); });
+      var r = v.rep || {}, logId = 'v-' + id, st = nState_(logId);
+      if (st === 'sent' || st === 'sent (test)') { nPatchRep_(id, { status: mode === 'test' ? 'tested' : 'sent' }); return; }
+      var hit = nFind_(book, v.client, v.address) || (mode === 'test' ? { email: '', phone: '' } : null), client = String(v.client || '').trim();   // test mode still sends to YOU when the customer isn't matched
+      if (!hit) { nLog_(logId, 'no contact', { client: client, address: v.address }); nPatchRep_(id, { status: 'nocontact' }); skipped++; return; }
       var first = client.indexOf(',') > -1 ? client.split(',')[1].trim().split(' ')[0] : client.split(' ')[0];
+      var photos = (r.photos || []).filter(Boolean);
       var body = {
-        jobId: id, client: client, firstName: first, address: String(r[4] || ''), service: String(r[5] || ''), crew: String(r[6] || ''),
-        date: nDate_(done) || Utilities.formatDate(today, SA_TZ, 'MM/dd/yyyy'),
-        phone: mode === 'test' ? testPhone : hit.phone, email: mode === 'test' ? testEmail : hit.email, mode: mode
+        jobId: id, client: client, firstName: first, address: String(v.address || ''), service: String(v.service || ''), crew: String(v.byName || ''),
+        date: nDate_(v.date) || Utilities.formatDate(today, SA_TZ, 'MM/dd/yyyy'),
+        phone: mode === 'test' ? testPhone : hit.phone, email: mode === 'test' ? testEmail : hit.email, mode: mode,
+        rep: r, photoUrls: photos,
+        photoLine: photos.length ? ('See your photos: ' + photos.join(' ')) : ''
       };
-      if (!body.phone && !body.email) { nLog_(id, 'no contact', { client: client, address: r[4] }); skipped++; continue; }
-      if (body.email && st !== 'email sent') { nSendEmail_(body.email, body); nLog_(id, 'email sent', { client: client, address: r[4] }); }
-      if (body.phone || body.email) {                                 // EveryChat: text only (matches the contact by phone or email)
+      if (!body.phone && !body.email) { nLog_(logId, 'no contact', { client: client, address: v.address }); nPatchRep_(id, { status: 'nocontact' }); skipped++; return; }
+      if (body.email && st !== 'email sent') { nSendEmail_(body.email, body); nLog_(logId, 'email sent', { client: client, address: v.address }); }
+      if (body.phone) {                                             // EveryChat: text only
         var res = UrlFetchApp.fetch(hook, { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
         var code = res.getResponseCode();
-        if (code < 200 || code >= 300) throw new Error('EveryChat webhook ' + code + ' ' + String(res.getContentText()).slice(0, 200));   // row stays unread, retries (email is not re-sent)
+        if (code < 200 || code >= 300) throw new Error('EveryChat webhook ' + code + ' ' + String(res.getContentText()).slice(0, 200));   // stays "ready", retries (email is not re-sent)
       }
-      nLog_(id, mode === 'test' ? 'sent (test)' : 'sent', { client: client, address: r[4] });
+      nLog_(logId, mode === 'test' ? 'sent (test)' : 'sent', { client: client, address: v.address });
+      nPatchRep_(id, { status: mode === 'test' ? 'tested' : 'sent', sentAt: new Date().toISOString() });
       sent++;
-    }
-    props.setProperty('NOTIFY_ROW', String(last));
-    return 'Sent ' + sent + ', skipped ' + skipped + ' of ' + v.length + ' new event row(s).';
+    });
+    return 'Sent ' + sent + ', skipped ' + skipped + ' of ' + docs.length + ' waiting report(s).';
   } finally { lock.releaseLock(); }
+}
+
+// One-click test: sends a sample visit report to NOTIFY_TEST_EMAIL and a sample webhook (text) to NOTIFY_TEST_PHONE only. Never touches customers.
+function testCompletedNotify() {
+  var props = PropertiesService.getScriptProperties(), hook = props.getProperty('EVERYCHAT_WEBHOOK');
+  var phone = nPhone_(props.getProperty('NOTIFY_TEST_PHONE')), email = String(props.getProperty('NOTIFY_TEST_EMAIL') || '').trim();
+  if (!hook) throw new Error('Set the EVERYCHAT_WEBHOOK script property first.');
+  if (!phone && !email) throw new Error('Set NOTIFY_TEST_PHONE and/or NOTIFY_TEST_EMAIL first.');
+  var d = { jobId: 'TEST-' + Date.now(), client: 'Test Customer', firstName: 'Willie', address: '123 Test St, Titusville', service: 'Lawn Maintenance',
+    crew: 'Test', date: Utilities.formatDate(new Date(), SA_TZ, 'MM/dd/yyyy'), phone: phone, email: email, mode: 'test',
+    rep: { grass: 'Bahia', height: '3.00', dir: '12 to 6', weed: 'Yes', hedges: 'Next Visit', perim: 'Clear', pet: 'Clear', note: 'This is a test message.' }, photoUrls: [], photoLine: '' };
+  if (email) nSendEmail_(email, d);
+  var res = UrlFetchApp.fetch(hook, { method: 'post', contentType: 'application/json', payload: JSON.stringify(d), muteHttpExceptions: true });
+  Logger.log('Email ' + (email ? 'sent' : 'skipped') + '; webhook HTTP ' + res.getResponseCode() + ' ' + String(res.getContentText()).slice(0, 200));
 }
