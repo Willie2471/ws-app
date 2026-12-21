@@ -155,3 +155,9 @@ The **Crew** page now sorts by dispatch order, shows "Crew: names" on each job, 
 ## Jobs completed in SA (v1.24.0)
 SA's **Job Completed** events (logged by the WS SA receiver into the "WS-SA Events Log" sheet) are copied into Firestore `saDone/{SA JobID}` every 5 minutes by `WS-SAEvents.gs` (add it as a file in the **WS Push Relay** Apps Script project, run `setupSAEvents` once; `saResync()` redoes everything). **Day Close** matches each event to a job by client + address + service (each event used once): matched jobs show "Completed in SA" and drop off Sandra's list, a job that SA says is done but the crew skipped or never recorded gets a red **Check this one** line (and a CHECK block in the copied checklist), and SA completions with no matching job are listed at the bottom.
 **Set up:** publish the updated `firestore.rules` (new `saDone` block, read-only for staff).
+
+## Crew Clock (v1.25.0, admin-only while testing)
+Menu > **Crew Clock** (`tools/pinclock.html`). Our own PIN clock, running alongside the SA wall clock (which stays for payroll until this is proven). First use: create a 4-digit PIN (stored only as a salted PBKDF2 hash in `pins/{uid}`, readable by that person alone; 5 wrong tries lock the keypad for 5 minutes on that phone; the admin can **Reset PIN** for someone). Clock in / out asks for the PIN and saves a punch in `punches` with the tap time (works offline).
+**Gate:** at clock-in the app checks today's Dispatch. Assigned = normal punch. Not assigned = the punch is still recorded but flagged "Needs approval" and shows to admin/office to **Approve** or **Void**. If no dispatch is set for the day, or it can't be checked offline, nothing is blocked (no dispatch = unflagged; offline = flagged for approval).
+**Set up:** publish the updated `firestore.rules` (`pins`, `punches`).
+**Later:** Day Close shows hours per person from punches; payroll reads punches + dispatch crew; flip `adminOnly` to false when ready.
