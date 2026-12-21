@@ -117,6 +117,14 @@ service cloud.firestore {
       allow delete: if canSchedule() && (resource.data.assignedTo == me() || resource.data.createdBy == me());
     }
 
+    // Crew page: one record per job per day (start, finish, skip reason, notes). The whole crew works one shared list,
+    // so any signed-in person may record, undo or clear a visit; each save is stamped with who did it.
+    match /visits/{id} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.resource.data.by == me();
+      allow delete: if signedIn();
+    }
+
     // Ticket categories etc. Only admins can change them.
     // Also: calendar / calendarMoney (see below), lineupChanges (office roles may post), lineupMoney (job prices, office roles only; the script writes it).
     match /config/{id} {

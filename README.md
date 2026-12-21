@@ -136,3 +136,9 @@ The search bar is gone. A round Lawn Wiz button at the bottom right opens the sa
 - SA's Completed Report now has an "Assigned Resources" line (a group line like "William, Willie" above the jobs it covers). `WS-Calendar.gs` reads it (new `Resources` column on the Completed tab) and `payAdd_` adds one row per person per day with completed jobs to the **Payroll** tab (Date, Name, 8 hours). The script only adds rows from reports it has not read; edit or delete rows freely, and add Dec 7-10 by hand (no crew on those reports).
 - Pay periods: two weeks Mon-Sun from Dec 7, 2026 (Dec 7-20, Dec 21 - Jan 3, ...). `payTick` runs daily at 5 AM and, the Monday after a period ends, makes the PDF (Drive folder "WS Payroll Records"), logs it on the **Payroll Periods** tab, and opens a Support Ticket (Schedule / Payroll, assigned to Sandra) through Firestore plus a ticket-feed note, which is what triggers the usual alert.
 - Setup: add the file, run `setupPayroll` once. `payPreview` shows the current period's PDF; `payRunFor('2026-12-07')` redoes a finished period.
+
+## Crew page (v1.21.0, admin-only while testing)
+Menu > **Crew** (`tools/crew.html`). Shows today's jobs from the Work Calendar (`config/calendar`, i.e. the SA emailed reports) plus jobs added in the app. One shared list for the whole crew.
+Each job card has **Start**, **Finish** and **Skip** (with a reason), plus a notes box. Start/finish times and notes are saved in Firestore `visits/{date}_{job hash}` and stamped with who tapped. Works offline and saves when the signal returns.
+**Set up:** publish the updated `firestore.rules` (new `visits` collection). The tool is `adminOnly: true` in `config.js`; set it to `false` to show it to the crew once tested.
+**Next:** SA's Job Completed event marks the matching visit done; the office dispatch board assigns crew and order; efficiency reads these times instead of SA's Completed Report.
