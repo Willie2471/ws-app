@@ -151,3 +151,7 @@ Menu > **Dispatch** (`tools/dispatch.html`). Pick a day (‹ › works for futur
 The **Crew** page now sorts by dispatch order, shows "Crew: names" on each job, and has **My jobs / All jobs** buttons (defaults to My jobs when you have been assigned something).
 **Set up:** publish the updated `firestore.rules` (new `dispatch` collection: everyone signed in reads, admin and office write).
 **Still to do:** payroll should read the crew from `dispatch` instead of SA's Assigned Resources; a "not assigned to anyone today" check for the PIN time clock.
+
+## Jobs completed in SA (v1.24.0)
+SA's **Job Completed** events (logged by the WS SA receiver into the "WS-SA Events Log" sheet) are copied into Firestore `saDone/{SA JobID}` every 5 minutes by `WS-SAEvents.gs` (add it as a file in the **WS Push Relay** Apps Script project, run `setupSAEvents` once; `saResync()` redoes everything). **Day Close** matches each event to a job by client + address + service (each event used once): matched jobs show "Completed in SA" and drop off Sandra's list, a job that SA says is done but the crew skipped or never recorded gets a red **Check this one** line (and a CHECK block in the copied checklist), and SA completions with no matching job are listed at the bottom.
+**Set up:** publish the updated `firestore.rules` (new `saDone` block, read-only for staff).

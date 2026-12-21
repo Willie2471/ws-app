@@ -123,6 +123,12 @@ service cloud.firestore {
       allow create, update, delete: if canSchedule();
     }
 
+    // SA "Job Completed" events copied in by the relay (WS-SAEvents.gs). Readable by staff, written only by the relay.
+    match /saDone/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     // Crew page: one record per job per day (start, finish, skip reason, notes). The whole crew works one shared list,
     // so any signed-in person may record, undo or clear a visit; each save is stamped with who did it.
     match /visits/{id} {
