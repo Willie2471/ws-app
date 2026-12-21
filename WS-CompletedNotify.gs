@@ -89,9 +89,10 @@ function nVal_(v) {
 
 // Links in the email. Leave '' to hide a link.
 var NOTIFY_LOGO_URL = 'https://app.wslawncareservicesllc.com/icons/icon-192.png';
-var NOTIFY_WEED_URL = 'https://www.wslawncareservicesllc.com/weedcontrol';
+var NOTIFY_WEED_URL = '';                      // estimate links are hidden until they have a new home
 var NOTIFY_HEDGE_URL = '';
-var NOTIFY_ASK_URL = 'mailto:support@wslawncareservicesllc.com?subject=Question%20about%20my%20visit';
+var NOTIFY_ASK_URL = 'sms:+13212090668';        // opens the customer's text app to our business number
+var NOTIFY_SHORT = 'https://app.wslawncareservicesllc.com';
 
 // The email, laid out like the old crew-form email. d = {firstName, address, date, rep:{grass,height,dir,weed,hedges,perim,pet,note}, photoUrls:[...]}
 function nEmailHtml_(d) {
@@ -120,7 +121,7 @@ function nEmailHtml_(d) {
     hr + '<div style="color:' + G + ';font-weight:bold;font-size:14px">Anything You Need To Tell Us?</div>' +
     '<div style="font-size:12px;margin:3px 0 10px">Feel free to reach out to us here with any special request including additional services.</div>' +
     '<a href="' + NOTIFY_ASK_URL + '" style="background:#1e6b2e;color:#fff;padding:10px 18px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">Ask Us Here!</a>' +
-    '<div style="height:12px;background:' + G + ';border-radius:6px;margin:22px 0 12px"></div>' +
+    '<div style="margin:18px 0 8px"><img src="' + NOTIFY_SHORT + '/email/grass.png" width="560" alt="" style="width:100%;max-width:560px;height:auto;display:block"></div>' +
     '<p style="font-size:12px;color:#555">WS Lawn Care Services, LLC &middot; 321.209.0668 &middot; support@wslawncareservicesllc.com</p></div>';
 }
 function nSendEmail_(to, d) {
@@ -131,6 +132,14 @@ function nSendEmail_(to, d) {
   MailApp.sendEmail({ to: to, subject: 'Your visit report from WS Lawn Care Services', htmlBody: nEmailHtml_(d),
     body: 'We just completed work on your property. Contact us at 321.209.0668.', name: 'WS Lawn Care Services',
     replyTo: 'support@wslawncareservicesllc.com', attachments: attach });
+}
+// Public photo page: the text links to NOTIFY_SHORT/v/?k=CODE. Doc id = random unguessable code; reused if the visit retries.
+function nGallery_(visitId, first, photos, date, address) {
+  var key = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'gal|' + visitId + '|' + PROJECT_ID + '|' + (PropertiesService.getScriptProperties().getProperty('GALLERY_SALT') || (function () { var s = Utilities.getUuid(); PropertiesService.getScriptProperties().setProperty('GALLERY_SALT', s); return s; })()))).replace(/[^A-Za-z0-9]/g, '').slice(0, 10);
+  var f = function (x) { return { stringValue: String(x == null ? '' : x) }; };
+  api_(FS + '/galleries/' + key, { method: 'patch', payload: { fields: { first: f(first), date: f(date), address: f(String(address || '').split(',')[0]),
+    photos: { arrayValue: { values: photos.map(f) } }, at: f(new Date().toISOString()) } } });
+  return key;
 }
 function nPatchRep_(id, fields) {                          // change only some keys inside visits/{id}.rep
   var mask = Object.keys(fields).map(function (k) { return 'updateMask.fieldPaths=rep.' + k; }).join('&'), f = {};
@@ -161,14 +170,16 @@ function reportTick() {
       if (st === 'sent' || st === 'sent (test)') { nPatchRep_(id, { status: mode === 'test' ? 'tested' : 'sent' }); return; }
       var hit = nFind_(book, v.client, v.address) || (mode === 'test' ? { email: '', phone: '' } : null), client = String(v.client || '').trim();   // test mode still sends to YOU when the customer isn't matched
       if (!hit) { nLog_(logId, 'no contact', { client: client, address: v.address }); nPatchRep_(id, { status: 'nocontact' }); skipped++; return; }
-      var first = client.indexOf(',') > -1 ? client.split(',')[1].trim().split(' ')[0] : client.split(' ')[0];
+      var after = client.indexOf(',') > -1 ? client.split(',')[1].trim() : '', biz = /^(llc|inc|co|corp|ltd|l\.l\.c)\b/i.test(after);
+      var first = biz ? client.split(',')[0].trim() : after ? after.split(' ')[0] : client.split(' ')[0];
       var photos = (r.photos || []).filter(Boolean);
+      var galleryKey = photos.length ? nGallery_(id, first, photos, nDate_(v.date) || Utilities.formatDate(today, SA_TZ, 'MM/dd/yyyy'), v.address) : '';
       var body = {
         jobId: id, client: client, firstName: first, address: String(v.address || ''), service: String(v.service || ''), crew: String(v.byName || ''),
         date: nDate_(v.date) || Utilities.formatDate(today, SA_TZ, 'MM/dd/yyyy'),
         phone: mode === 'test' ? testPhone : hit.phone, email: mode === 'test' ? testEmail : hit.email, mode: mode,
         rep: r, photoUrls: photos,
-        photoLine: photos.length ? ('See your photos: ' + photos.join(' ')) : ''
+        photoLine: galleryKey ? ('See your visit photos: ' + NOTIFY_SHORT + '/v/?k=' + galleryKey) : ''
       };
       if (!body.phone && !body.email) { nLog_(logId, 'no contact', { client: client, address: v.address }); nPatchRep_(id, { status: 'nocontact' }); skipped++; return; }
       if (body.email && st !== 'email sent') { nSendEmail_(body.email, body); nLog_(logId, 'email sent', { client: client, address: v.address }); }
