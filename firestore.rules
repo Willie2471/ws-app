@@ -176,5 +176,10 @@ service cloud.firestore {
       allow read: if signedIn() && ((id != 'lineupMoney' && id != 'calendarMoney') || isOffice());
       allow write: if isAdmin() || (id == 'lineupChanges' && isOffice());
     }
+    // Customer photo page (app.../v/?k=code): anyone with the unguessable code can read ONE page; no listing, no writes (the relay writes with its own key).
+    match /galleries/{id} {
+      allow get: if true;
+      allow list, write: if false;
+    }
   }
 }

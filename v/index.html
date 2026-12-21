@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Your visit photos | WS Lawn Care Services</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="icon" href="../icons/favicon.png">
+<style>body{margin:0;font-family:Arial,sans-serif;background:#f4f7f4;color:#222}header{background:#21A348;color:#fff;text-align:center;padding:16px 12px}
+header img{width:64px;height:64px;border-radius:12px}h1{font-size:20px;margin:8px 0 0}main{max-width:640px;margin:0 auto;padding:14px}
+.p{background:#fff;border-radius:10px;overflow:hidden;margin:0 0 14px;box-shadow:0 1px 4px rgba(0,0,0,.12)}.p img{width:100%;display:block}
+.btn{display:block;text-align:center;background:#1e6b2e;color:#fff;text-decoration:none;font-weight:bold;padding:13px;border-radius:6px;margin:10px 0}
+.sub{text-align:center;color:#555;font-size:14px;margin:4px 0 14px}</style></head><body>
+<header><img src="../icons/icon-192.png" alt="WS Lawn Care Services"><h1>Your visit photos</h1></header>
+<main><div id="sub" class="sub">Loading…</div><div id="ph"></div>
+<a class="btn" href="/r">How Did We Do?</a><a class="btn" href="sms:+13212090668">Text us a question</a>
+<p class="sub">WS Lawn Care Services, LLC &middot; 321.209.0668</p></main>
+<script>
+(async()=>{const k=new URLSearchParams(location.search).get("k")||"",sub=document.getElementById("sub");
+try{if(!/^[A-Za-z0-9]{6,20}$/.test(k))throw 0;
+const r=await fetch("https://firestore.googleapis.com/v1/projects/ws-staff-hub/databases/(default)/documents/galleries/"+k);if(!r.ok)throw 0;
+const f=(await r.json()).fields||{},v=o=>o&&o.stringValue||"";
+sub.textContent=(v(f.first)?"Hi "+v(f.first)+", here":"Here")+" are the photos from your visit"+(v(f.address)?" at "+v(f.address):"")+(v(f.date)?" on "+v(f.date):"")+". Each photo is date and time stamped.";
+const ph=document.getElementById("ph");((f.photos||{}).arrayValue||{}).values.forEach(x=>{const u=v(x);if(!/^https:\/\//.test(u))return;const d=document.createElement("div");d.className="p";const i=document.createElement("img");i.src=u;i.alt="Visit photo";i.loading="lazy";d.appendChild(i);ph.appendChild(d)});
+}catch(e){sub.textContent="This photo link could not be opened. Please call or text 321.209.0668 and we will send your photos.";}})();
+</script></body></html>
