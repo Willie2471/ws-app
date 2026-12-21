@@ -145,3 +145,9 @@ Each job card has **Start**, **Finish** and **Skip** (with a reason), plus a not
 
 ## Day Close (v1.22.0, admin-only while testing)
 Menu > **Day Close** (`tools/dayclose.html`). The office view of what the crew recorded on the Crew page, for any past day (‹ ›). Sections: Done in the field (complete these in SA), Skipped (do not complete, with reason), Started-not-finished, and Nothing recorded (scheduled but the crew never tapped Start or Skip). Each done job has an **In SA** checkbox (saved on the visit as `saDone`) so Sandra can tick them off as she completes them. **Copy checklist for Sandra** puts a ready text list on the clipboard for the day-close ticket. No new Firestore rules needed (uses `visits`).
+
+## Dispatch board (v1.23.0, admin-only while testing)
+Menu > **Dispatch** (`tools/dispatch.html`). Pick a day (‹ › works for future days too). Each job from the Work Calendar gets crew chips (tap a person to assign or remove) and ↑ ↓ to set the stop order. "Assign everyone not yet assigned to" does a whole day in two taps. Saved in Firestore `dispatch/{date}_{job hash}` (same job id as Crew and Day Close): `crew` (names), `crewIds` (user ids), `order`.
+The **Crew** page now sorts by dispatch order, shows "Crew: names" on each job, and has **My jobs / All jobs** buttons (defaults to My jobs when you have been assigned something).
+**Set up:** publish the updated `firestore.rules` (new `dispatch` collection: everyone signed in reads, admin and office write).
+**Still to do:** payroll should read the crew from `dispatch` instead of SA's Assigned Resources; a "not assigned to anyone today" check for the PIN time clock.

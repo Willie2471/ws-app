@@ -117,6 +117,12 @@ service cloud.firestore {
       allow delete: if canSchedule() && (resource.data.assignedTo == me() || resource.data.createdBy == me());
     }
 
+    // Dispatch: who works each job on a day and in what order. Admin and office set it; the crew only reads it.
+    match /dispatch/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if canSchedule();
+    }
+
     // Crew page: one record per job per day (start, finish, skip reason, notes). The whole crew works one shared list,
     // so any signed-in person may record, undo or clear a visit; each save is stamped with who did it.
     match /visits/{id} {
