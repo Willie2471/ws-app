@@ -73,7 +73,7 @@ const timeET = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric
 const mins = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
 const hm = m => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
 
-let date = todayET(), sheet = null, manual = [], visits = {}, saDocs = [], saMap = {}, db = null, me = null, myName = "Staff", unsubs = [];
+let date = todayET(), sheet = null, manual = [], visits = {}, saDocs = [], saMap = {}, punches = [], db = null, me = null, myName = "Staff", unsubs = [];
 
 /* Same job-to-visit id as the Crew page, so both pages see the same record. */
 function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
@@ -129,6 +129,20 @@ function section(title, hint, list, kind) {
   return list.length ? "<h2>" + esc(title) + " (" + list.length + ") <small>" + esc(hint) + "</small></h2>" + list.map(j => row(j, kind)).join("") : "";
 }
 
+// Crew Clock hours for the day, per person, from complete in/out pairs (voided and unapproved-flagged punches do not count)
+function clockHtml() {
+  const by = {};
+  punches.forEach(p => { if (p.voided) return; (by[p.uid] = by[p.uid] || { name: p.name, list: [], pend: 0 }); if (p.flag && !p.approved) by[p.uid].pend++; else by[p.uid].list.push(p); });
+  const ids = Object.keys(by).sort((a, b) => by[a].name.localeCompare(by[b].name));
+  if (!ids.length) return "";
+  return "<h2>Crew Clock <small>hours from PIN punches</small></h2>" + ids.map(id => {
+    const u = by[id], l = u.list.slice().sort((a, b) => a.at < b.at ? -1 : 1); let open = null, total = 0;
+    l.forEach(p => { if (p.type === "in") { if (!open) open = p.at; } else if (open) { total += mins(open, p.at); open = null; } });
+    const times = l.map(p => (p.type === "in" ? "In " : "Out ") + timeET(p.at)).join(" · ");
+    return '<div class="row"><div class="main"><h3>' + esc(u.name) + (open ? '<span class="tg">Still clocked in</span>' : "") + '</h3><div class="m">' + esc(times) + "</div>" +
+      (u.pend ? '<div class="bad">' + u.pend + " punch" + (u.pend > 1 ? "es" : "") + " waiting for approval (not counted). Approve on Crew Clock.</div>" : "") + '</div><div class="t" style="margin:0;white-space:nowrap">' + (open ? "open" : hm(total)) + "</div></div>";
+  }).join("");
+}
 function saLeftHtml(list) {
   return list.length ? "<h2>Completed in SA, not on the list (" + list.length + ") <small>SA says done; no matching job here</small></h2>" +
     list.map(x => '<div class="row closed"><div class="main"><h3>' + esc(x.client) + '<span class="tg">Completed in SA</span></h3><div class="m">' + [x.address, x.service].filter(Boolean).map(esc).join(" · ") + "</div></div></div>").join("") : "";
@@ -152,7 +166,7 @@ function render() {
   }
   $("sum").innerHTML = "<span>" + doneAll.length + " done</span>" + (todo ? "<span class='w'>" + todo + " to complete in SA</span>" : (doneAll.length ? "<span>All entered in SA</span>" : "")) +
     (g.skipped.length ? "<span>" + g.skipped.length + " skipped</span>" : "") + (g.none.length ? "<span class='w'>" + g.none.length + " not recorded</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "");
-  $("list").innerHTML =
+  $("list").innerHTML = clockHtml() +
     section("Done in the field", "Complete these in SA", g.done, "done") +
     section("Done, not on today's list", "Job was moved or removed after the crew started", g.extra, "extra") +
     section("Started, not finished", "Ask the crew", g.running, "running") +
@@ -199,10 +213,11 @@ document.addEventListener("change", async e => {
 function stripMeta(v) { const o = { ...v }; delete o._pending; delete o.id; return o; }
 
 function listen() {
-  unsubs.forEach(u => u()); unsubs = []; visits = {}; manual = []; saDocs = []; saMap = {};
+  unsubs.forEach(u => u()); unsubs = []; visits = {}; manual = []; saDocs = []; saMap = {}; punches = [];
   render();
   if (!db) return;
   unsubs.push(onSnapshot(query(collection(db, "calendarJobs"), where("date", "==", date)), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {}));
+  unsubs.push(onSnapshot(query(collection(db, "punches"), where("date", "==", date)), s => { punches = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {}));
   unsubs.push(onSnapshot(query(collection(db, "saDone"), where("jobDate", "==", date)), s => { saDocs = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {}));
   unsubs.push(onSnapshot(query(collection(db, "visits"), where("date", "==", date)), s => {
     visits = {}; s.docs.forEach(d => { visits[d.id] = { id: d.id, ...d.data(), _pending: d.metadata.hasPendingWrites }; });

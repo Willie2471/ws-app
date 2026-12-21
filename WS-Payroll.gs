@@ -79,13 +79,14 @@ function payPerTab_(ss) {
 // pairs: [[date, name, reportDate], ...]. Adds a row only if that person has none yet for that date.
 function payAdd_(ss, pairs) {
   if (!pairs || !pairs.length) return '';
+  try { pairs = payAdjust_(pairs); } catch (e) { console.error('payAdjust ' + e); }   // WS-PayrollClock.gs: dispatch crew + Crew Clock hours (falls back to the report if unavailable)
   var t = payTab_(ss), have = {};
   if (t.getLastRow() > 1) t.getRange(2, 1, t.getLastRow() - 1, 2).getValues().forEach(function (r) { have[String(r[0]) + '|' + cmpNorm_(r[1])] = 1; });
   var add = [], stamp = Utilities.formatDate(new Date(), CAL_TZ, 'yyyy-MM-dd HH:mm');
   pairs.forEach(function (p) {
     var k = p[0] + '|' + cmpNorm_(p[1]);
     if (have[k] || p[0] < PAY_ANCHOR) return;
-    have[k] = 1; add.push([p[0], p[1], PAY_HOURS, 'Report ' + p[2], stamp]);
+    have[k] = 1; add.push([p[0], p[1], p[3] || PAY_HOURS, p[4] || ('Report ' + p[2]), stamp]);
   });
   if (!add.length) return '';
   add.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1].localeCompare(b[1]); });
