@@ -78,7 +78,7 @@ const mapsUrl = a => "https://www.google.com/maps/dir/?api=1&destination=" + enc
 const PIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14702F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 const SKIP_REASONS = ["Customer not home / gate locked", "Weather", "Equipment problem", "Customer asked to skip", "Ran out of time", "Other"];
 
-let sheet = null, manual = [], visits = {}, me = null, myName = "Staff", db = null, offline = false;
+let sheet = null, manual = [], visits = {}, disp = {}, mineChoice = null, me = null, myName = "Staff", db = null, offline = false;
 let skipping = null;                        // job id whose skip form is open
 const drafts = {};                          // typed-but-unsaved notes per job id (survive a re-render)
 try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { sheet = c.sheet; manual = c.manual || []; offline = true; } } catch {}
@@ -93,7 +93,8 @@ const vid = (date, key) => date + "_" + hash(String(key));
 function todaysJobs(t) {
   const a = sheetJobs().filter(j => j.date === t && !gone(j)).map(j => ({ ...j, id: vid(t, j.key) }));
   const m = manual.filter(j => j.date === t && !j.cancelled).map(j => ({ key: "m:" + j.id, id: vid(t, "m:" + j.id), date: j.date, client: j.client, address: j.address || "", service: j.service || "", type: "", hours: 0, start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "", status: "", flag: "" }));
-  return a.concat(m).sort((x, y) => (x.start || "99") < (y.start || "99") ? -1 : 1);
+  const ord = j => (disp[j.id] && typeof disp[j.id].order === "number") ? disp[j.id].order : 1e6;
+  return a.concat(m).sort((x, y) => ord(x) - ord(y) || ((x.start || "99") < (y.start || "99") ? -1 : (x.start || "99") > (y.start || "99") ? 1 : 0));
 }
 
 /* ----- visit records (start / stop / skip), shared by the whole crew ----- */
@@ -136,7 +137,7 @@ function jobHtml(j) {
   const pend = v && v._pending ? '<div class="sync wait">⏳ Waiting for signal. It will save by itself.</div>' : (v ? '<div class="sync">Saved' + (v.byName ? " by " + esc(v.byName) : "") + "</div>" : "");
   return '<article class="job ' + st + '" id="j_' + esc(j.id) + '"><div class="top"><h3>' + esc(j.client) + '</h3><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + sa + tag + "</span></div>" +
     (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
-    '<div class="meta">' + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") + (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") +
+    '<div class="meta">' + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") + (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") + (disp[j.id] && (disp[j.id].crew || []).length ? "<span>Crew: " + esc(disp[j.id].crew.join(", ")) + "</span>" : "") +
     (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div>" +
     (j.note ? '<div class="jnote">' + esc(j.note) + "</div>" : "") + clock +
     '<textarea data-note="' + esc(j.id) + '" placeholder="Notes for the office (saved when you leave the box)">' + esc(n) + "</textarea>" +
@@ -144,14 +145,19 @@ function jobHtml(j) {
 }
 
 function render() {
-  const t = todayET(), jobs = todaysJobs(t);
+  const t = todayET(), allJobs = todaysJobs(t);
+  const mineJobs = allJobs.filter(j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid));
+  const anyDisp = allJobs.some(j => ((disp[j.id] || {}).crewIds || []).length);
+  const mine = anyDisp && (mineChoice !== null ? mineChoice : mineJobs.length > 0);
+  const jobs = mine ? mineJobs : allJobs;
   $("sub").textContent = dayName(t);
   const notes = [];
+  if (anyDisp) notes.push('<div class="acts"><button class="btn ' + (mine ? "" : "alt") + '" data-mine="1">My jobs (' + mineJobs.length + ')</button><button class="btn ' + (mine ? "alt" : "") + '" data-mine="0">All jobs (' + allJobs.length + ')</button></div>');
   if (offline) notes.push('<div class="note off">No connection: showing the list saved on this phone' + (sheet && sheet.syncedAt ? " (updated " + esc(timeET(sheet.syncedAt)) + ")" : "") + ". Start, Finish and notes still work and save when the signal returns.</div>");
   $("notes").innerHTML = notes.join("");
   if (!jobs.length) {
     $("sum").innerHTML = "";
-    $("list").innerHTML = sheet ? '<div class="empty"><b>No jobs for today</b>Nothing is scheduled in the Service Autopilot reports for today.</div>' : '<div class="empty"><b>No job list yet</b>The Work Calendar hasn\'t loaded. Check back in a few minutes.</div>';
+    $("list").innerHTML = mine ? '<div class="empty"><b>Nothing assigned to you today</b>Tap All jobs to see the full list.</div>' : sheet ? '<div class="empty"><b>No jobs for today</b>Nothing is scheduled in the Service Autopilot reports for today.</div>' : '<div class="empty"><b>No job list yet</b>The Work Calendar hasn\'t loaded. Check back in a few minutes.</div>';
     return;
   }
   const done = jobs.filter(j => stateOf(visits[j.id]) === "done").length, skp = jobs.filter(j => stateOf(visits[j.id]) === "skipped").length;
@@ -168,6 +174,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
   const find = id => todaysJobs(todayET()).find(j => j.id === id);
   const d = b.dataset;
+  if (d.mine) { mineChoice = d.mine === "1"; render(); return; }
   if (d.start) { const j = find(d.start); if (j) await act(j, { status: "started", startAt: new Date().toISOString(), endAt: null, skipReason: null }, b); }
   else if (d.stop) { const j = find(d.stop); if (j) await act(j, { status: "done", endAt: new Date().toISOString() }, b); }
   else if (d.skip) { skipping = d.skip; render(); }
@@ -195,6 +202,7 @@ try {
     try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists() && s.data().name) myName = s.data().name; } catch {}
     onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; offline = false; keep(); render(); }, () => { offline = !!sheet; render(); });
     onSnapshot(query(collection(db, "calendarJobs"), where("date", "==", todayET())), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); keep(); render(); }, () => {});
+    onSnapshot(query(collection(db, "dispatch"), where("date", "==", todayET())), s => { disp = {}; s.docs.forEach(d => { disp[d.id] = d.data(); }); render(); }, () => {});
     onSnapshot(query(collection(db, "visits"), where("date", "==", todayET())), { includeMetadataChanges: true }, s => {
       visits = {}; s.docs.forEach(d => { visits[d.id] = { ...d.data(), _pending: d.metadata.hasPendingWrites }; });
       render();

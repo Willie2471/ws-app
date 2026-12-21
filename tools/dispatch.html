@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dispatch</title>
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<style>
+:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--amber:#B45309;--amb-bg:#FEF3C7;--blue:#27458F;--blue-bg:#E8EEFB}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 calc(28px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:820px;margin:0 auto;padding:0 14px}
+.hd{padding:16px 0 4px}
+h1{margin:0;font-size:1.35rem;color:var(--gd)}
+.sub{color:var(--mut);font-size:.82rem;margin-top:3px}
+.nav{display:flex;align-items:center;gap:8px;margin:10px 0}
+.nav .day{flex:1;text-align:center;font-weight:700;color:var(--gd)}
+.btn{border:0;border-radius:12px;padding:10px 16px;font-weight:700;background:var(--g);color:#fff;min-height:44px}
+.btn.alt{background:#fff;color:var(--gd);border:1px solid var(--line)}
+.btn:disabled{opacity:.45}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.sum span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:.82rem;font-weight:600;color:var(--gd)}
+.sum span.w{color:var(--amber);border-color:#F6D58B;background:var(--amb-bg)}
+.bulk{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
+.bulk b{font-size:.86rem}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.chip{border:1px solid var(--line);background:#fff;color:var(--tx);border-radius:999px;padding:7px 13px;font-weight:600;font-size:.86rem;min-height:38px}
+.chip.on{background:var(--g);border-color:var(--g);color:#fff}
+.job{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:9px;display:flex;gap:10px}
+.job.un{border-color:#F6D58B}
+.job .main{flex:1;min-width:0}
+.job h3{margin:0;font-size:1rem}
+.job .m{color:var(--mut);font-size:.82rem;margin-top:3px;line-height:1.35}
+.mv{flex:none;display:flex;flex-direction:column;gap:6px;justify-content:center}
+.mv button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--gd);font-size:1rem;font-weight:700}
+.mv button:disabled{opacity:.3}
+.num{flex:none;width:26px;height:26px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-weight:700;font-size:.8rem;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.box{border-radius:12px;padding:10px 12px;margin:8px 0;font-size:.86rem;line-height:1.35}
+.box.warn{background:var(--amb-bg);color:#7C2D12;border:1px solid #F6D58B}
+.box.off{background:#EEF2EF;color:var(--mut);border:1px solid var(--line)}
+.empty{text-align:center;color:var(--mut);padding:30px 12px}
+.empty b{display:block;font-size:1.05rem;color:var(--tx);margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>Dispatch</h1><div class="sub">Who works each job and in what order. The Crew page shows this to the crew.</div></div>
+  <div class="nav"><button class="btn alt" id="prev" aria-label="Previous day">‹</button><div class="day" id="day"></div><button class="btn alt" id="next" aria-label="Next day">›</button></div>
+  <div id="notes"></div>
+  <div class="sum" id="sum"></div>
+  <div class="bulk" id="bulk" hidden><b>Assign everyone not yet assigned to:</b><div class="chips" id="bulkChips"></div><div class="chips"><button class="btn" id="bulkGo" disabled>Assign</button></div></div>
+  <div id="list"></div>
+</div>
+
+<script src="../firebase-config.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, writeBatch, onSnapshot, collection, query, where }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TZ = "America/New_York";
+const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+const shift = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dayName = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+
+let date = todayET(), sheet = null, manual = [], disp = {}, people = [], db = null, me = null, myName = "Staff", unsubs = [], bulkSel = new Set();
+
+function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+const vid = (d, key) => d + "_" + hash(String(key));   // same id the Crew page and Day Close use
+const gone = j => j.flag === "Moved" || j.flag === "Dropped" || j.flag === "Cancelled" || j.flag === "Left Pending";
+function sheetJobs() { try { return sheet ? JSON.parse(sheet.json || "[]") : []; } catch { return []; } }
+function jobsFor(d) {
+  const a = sheetJobs().filter(j => j.date === d && !gone(j)).map(j => ({ ...j, id: vid(d, j.key) }));
+  const m = manual.filter(j => j.date === d && !j.cancelled).map(j => ({ key: "m:" + j.id, id: vid(d, "m:" + j.id), date: d, client: j.client, address: j.address || "", service: j.service || "", start: j.start || "", hours: 0 }));
+  const all = a.concat(m);
+  // dispatch order first, then the time SA gave it
+  const ord = j => (disp[j.id] && typeof disp[j.id].order === "number") ? disp[j.id].order : 1e6;
+  return all.sort((x, y) => ord(x) - ord(y) || ((x.start || "99") < (y.start || "99") ? -1 : (x.start || "99") > (y.start || "99") ? 1 : 0));
+}
+const crewOf = j => (disp[j.id] && disp[j.id].crewIds) || [];
+
+function render() {
+  $("day").textContent = (date === todayET() ? "Today · " : "") + dayName(date);
+  $("prev").disabled = false;
+  const jobs = jobsFor(date);
+  $("notes").innerHTML = sheet ? "" : '<div class="box off">The Work Calendar list hasn\'t loaded yet.</div>';
+  if (!jobs.length) { $("sum").innerHTML = ""; $("bulk").hidden = true; $("list").innerHTML = '<div class="empty"><b>No jobs this day</b>Nothing is scheduled in the Service Autopilot reports for this date.</div>'; return; }
+  const un = jobs.filter(j => !crewOf(j).length);
+  const per = people.map(p => ({ p, n: jobs.filter(j => crewOf(j).includes(p.id)).length, h: jobs.filter(j => crewOf(j).includes(p.id)).reduce((s, j) => s + (+j.hours || 0), 0) })).filter(x => x.n);
+  $("sum").innerHTML = "<span>" + jobs.length + " job" + (jobs.length > 1 ? "s" : "") + "</span>" + (un.length ? "<span class='w'>" + un.length + " not assigned</span>" : "<span>All assigned</span>") +
+    per.map(x => "<span>" + esc(x.p.name) + ": " + x.n + (x.h ? " (" + (Math.round(x.h * 10) / 10) + " h)" : "") + "</span>").join("");
+  // bulk-assign bar
+  $("bulk").hidden = !un.length;
+  $("bulkChips").innerHTML = people.map(p => '<button class="chip' + (bulkSel.has(p.id) ? " on" : "") + '" data-bulk="' + esc(p.id) + '">' + esc(p.name) + "</button>").join("");
+  $("bulkGo").disabled = !bulkSel.size;
+  $("list").innerHTML = jobs.map((j, i) => {
+    const c = crewOf(j);
+    return '<div class="job' + (c.length ? "" : " un") + '"><div class="num">' + (i + 1) + '</div><div class="main"><h3>' + esc(j.client) + "</h3>" +
+      '<div class="m">' + [j.address, j.service, j.start ? "SA time " + j.start : "", +j.hours ? j.hours + " h" : ""].filter(Boolean).map(esc).join(" · ") + "</div>" +
+      '<div class="chips">' + people.map(p => '<button class="chip' + (c.includes(p.id) ? " on" : "") + '" data-tog="' + esc(j.id) + '" data-p="' + esc(p.id) + '">' + esc(p.name) + "</button>").join("") + "</div></div>" +
+      '<div class="mv"><button data-up="' + esc(j.id) + '"' + (i === 0 ? " disabled" : "") + ' aria-label="Move up">↑</button><button data-dn="' + esc(j.id) + '"' + (i === jobs.length - 1 ? " disabled" : "") + ' aria-label="Move down">↓</button></div></div>';
+  }).join("");
+}
+
+function baseRec(j, order) {
+  const prev = disp[j.id] || {};
+  return { date, key: String(j.key), client: j.client || "", address: j.address || "", service: j.service || "", crew: prev.crew || [], crewIds: prev.crewIds || [], order: typeof order === "number" ? order : (typeof prev.order === "number" ? prev.order : 0), by: me.uid, byName: myName, updatedAt: new Date().toISOString() };
+}
+const nameOf = id => (people.find(p => p.id === id) || {}).name || "Staff";
+async function setCrew(j, ids, order) {
+  const rec = baseRec(j, order); rec.crewIds = ids; rec.crew = ids.map(nameOf);
+  await setDoc(doc(db, "dispatch", j.id), rec);
+}
+async function move(id, dir) {
+  const jobs = jobsFor(date), i = jobs.findIndex(j => j.id === id), k = i + dir;
+  if (i < 0 || k < 0 || k >= jobs.length) return;
+  const arr = jobs.slice(); [arr[i], arr[k]] = [arr[k], arr[i]];
+  const b = writeBatch(db);
+  arr.forEach((j, n) => { const rec = baseRec(j, n); b.set(doc(db, "dispatch", j.id), rec); });
+  await b.commit();
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  try {
+    if (b.id === "prev") { date = shift(date, -1); listen(); }
+    else if (b.id === "next") { date = shift(date, 1); listen(); }
+    else if (d.bulk) { bulkSel.has(d.bulk) ? bulkSel.delete(d.bulk) : bulkSel.add(d.bulk); render(); }
+    else if (b.id === "bulkGo") {
+      const ids = [...bulkSel], jobs = jobsFor(date), bt = writeBatch(db);
+      jobs.forEach((j, n) => { if (!crewOf(j).length) { const rec = baseRec(j, n); rec.crewIds = ids; rec.crew = ids.map(nameOf); bt.set(doc(db, "dispatch", j.id), rec); } });
+      await bt.commit();
+    }
+    else if (d.tog) {
+      const j = jobsFor(date).find(x => x.id === d.tog); if (!j) return;
+      const cur = crewOf(j), ids = cur.includes(d.p) ? cur.filter(x => x !== d.p) : cur.concat(d.p);
+      await setCrew(j, ids, jobsFor(date).findIndex(x => x.id === j.id));
+    }
+    else if (d.up) await move(d.up, -1);
+    else if (d.dn) await move(d.dn, 1);
+  } catch (err) { console.warn(err); alert("Couldn't save. Only admin and office can dispatch. Check your signal and try again."); }
+});
+
+function listen() {
+  unsubs.forEach(u => u()); unsubs = []; disp = {}; manual = [];
+  render();
+  if (!db) return;
+  unsubs.push(onSnapshot(query(collection(db, "calendarJobs"), where("date", "==", date)), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {}));
+  unsubs.push(onSnapshot(query(collection(db, "dispatch"), where("date", "==", date)), s => { disp = {}; s.docs.forEach(d => { disp[d.id] = d.data(); }); render(); }, () => {}));
+}
+
+render();
+try {
+  const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app);
+  try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch { db = getFirestore(app); }
+  onAuthStateChanged(auth, async u => {
+    if (!u) return;
+    me = u; myName = u.displayName || (u.email || "Staff").split("@")[0];
+    try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists() && s.data().name) myName = s.data().name; } catch {}
+    onSnapshot(collection(db, "users"), s => { people = s.docs.map(d => ({ id: d.id, name: d.data().name || (d.data().email || "Staff").split("@")[0] })).sort((a, b) => a.name.localeCompare(b.name)); render(); }, () => {});
+    onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; render(); }, () => {});
+    listen();
+  });
+} catch (e) { console.warn(e); }
+</script>
+</body>
+</html>
