@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.26.0";
+const VERSION = "1.27.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -78,7 +78,11 @@ onAuthStateChanged(auth, async user => {
   unsubMe = onSnapshot(ref, snap => {
       me = { uid: user.uid, ...(snap.data() || { role: "staff", name: user.displayName || "" }) }; render();
     },
-    err => { toast("Can't load your profile: " + nice(err)); });
+    err => {
+      // A locked account is refused by the rules, so even its own profile can't be read: sign out and say why.
+      if (err && err.code === "permission-denied") { signOut(auth).then(() => setTimeout(() => say("loginMsg", "Your access has been paused. Please contact Willie.", "err"), 50)); return; }
+      toast("Can't load your profile: " + nice(err));
+    });
   watchTraining(user.uid);
   watchPerms();
   watchTipAcks(user.uid);
@@ -292,7 +296,15 @@ setInterval(tipNewDay, 60 * 1000);
 const ROLES = [["admin", "Admin"], ["office", "Office"], ["lead", "Crew lead"], ["staff", "Field crew"]];
 let perms = {};   // config/permissions: { apps: { office: [tool ids], lead: [...], staff: [...] } }
 const roleHas = (role, id) => { if (role === "admin") return true; const a = perms.apps && perms.apps[role]; return Array.isArray(a) ? a.includes(id) : true; };
-function visibleTools() { return TOOLS.filter(t => isAdmin() || (!t.adminOnly && roleHas(me ? me.role : "staff", t.id))); }
+// alwaysOn: every signed-in person (Crew, Crew Clock). officeOnly: admin and the Office role (Dispatch, Day Close). Neither depends on the role grid.
+function toolOk(t) {
+  if (isAdmin()) return true;
+  if (t.adminOnly) return false;
+  if (t.alwaysOn) return true;
+  if (t.officeOnly) return !!me && me.role === "office";
+  return roleHas(me ? me.role : "staff", t.id);
+}
+function visibleTools() { return TOOLS.filter(toolOk); }
 function openTool(id) {
   const t = visibleTools().find(x => x.id === id);
   if (!t) return false;
@@ -386,7 +398,7 @@ function watchPerms() {
 let rolesLoaded = false;
 async function roleUI() {
   const card = $("roleCard"); card.hidden = !isAdmin(); if (!isAdmin()) return;
-  const apps = TOOLS.filter(t => !t.adminOnly), cols = ROLES.slice(1);
+  const apps = TOOLS.filter(t => !t.adminOnly && !t.alwaysOn && !t.officeOnly), cols = ROLES.slice(1);
   $("roleGrid").innerHTML = "<tr><th>App</th>" + cols.map(c => `<th>${c[1]}</th>`).join("") + "</tr>" +
     apps.map(t => `<tr><td>${t.icon} ${t.name}</td>` + cols.map(c => `<td><input type="checkbox" data-role="${c[0]}" data-app="${t.id}" aria-label="${t.name} for ${c[1]}"${roleHas(c[0], t.id) ? " checked" : ""}></td>`).join("") + "</tr>").join("");
   if (rolesLoaded) return;
@@ -396,10 +408,19 @@ async function roleUI() {
     snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
     rows.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
     $("roleUsers").innerHTML = rows.map(u => `<div class="ru"><span>${esc(u.name || "(no name)")}<small>${esc(u.email || "")}</small></span><select data-uid="${u.id}"${u.id === me.uid ? ' disabled title="You cannot change your own role"' : ""}>` +
-      ROLES.map(r => `<option value="${r[0]}"${(u.role || "staff") === r[0] ? " selected" : ""}>${r[1]}</option>`).join("") + "</select></div>").join("");
+      ROLES.map(r => `<option value="${r[0]}"${(u.role || "staff") === r[0] ? " selected" : ""}>${r[1]}</option>`).join("") + "</select>" +
+      (u.id === me.uid ? "" : `<button type="button" class="lockbtn${u.disabled ? " on" : ""}" data-lock="${u.id}" data-on="${u.disabled ? "1" : "0"}" data-n="${esc(u.name || "this person")}">${u.disabled ? "Unlock" : "Lock"}</button>`) + "</div>").join("");
   } catch (e) { rolesLoaded = false; say("roleMsg", "Can't load people: " + nice(e), "err"); }
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// Lock = pause someone's whole account (lost or stolen phone, someone who left). Firestore rules then refuse everything they try, at once.
+$("roleUsers").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-lock]"); if (!b) return;
+  const lock = b.dataset.on !== "1";
+  if (lock && !confirm("Lock " + b.dataset.n + "? They are signed out of the app and can't see or save anything until you unlock them.")) return;
+  try { await updateDoc(doc(db, "users", b.dataset.lock), { disabled: lock }); say("roleMsg", (lock ? "Locked " : "Unlocked ") + b.dataset.n + ".", "ok"); rolesLoaded = false; roleUI(); }
+  catch (err) { say("roleMsg", "Couldn't change that: " + nice(err), "err"); }
+});
 $("roleUsers").addEventListener("change", async e => {
   const sel = e.target.closest("select[data-uid]"); if (!sel) return;
   try { await updateDoc(doc(db, "users", sel.dataset.uid), { role: sel.value }); say("roleMsg", "Saved.", "ok"); }
