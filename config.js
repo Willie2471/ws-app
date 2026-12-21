@@ -26,6 +26,7 @@ export const TOOLS = [
   { id: "survey",      name: "Field Survey",        icon: "📋", url: "https://willie2471.github.io/Survey/", native: "tools/survey.html", adminOnly: false },
   { id: "calendar",    name: "Work Calendar",     icon: "🗓️", url: "", native: "tools/calendar.html", adminOnly: false },
   { id: "lineup",      name: "Today's Lineup",     icon: "📅", url: "", native: "tools/lineup.html", adminOnly: false },
+  { id: "crew",        name: "Crew",                icon: "🧑‍🌾", url: "", native: "tools/crew.html", adminOnly: true },
   { id: "checkin",     name: "Monthly Check-in",    icon: "🤝", url: "", native: "tools/checkin.html", adminOnly: false },
   { id: "pulse",       name: "WS Pulse",            icon: "📈", url: "", native: "tools/pulse.html", adminOnly: true },
   { id: "health",      name: "App Health",          icon: "🩺", url: "", native: "tools/health.html", adminOnly: true },

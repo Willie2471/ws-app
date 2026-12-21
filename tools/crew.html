@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Crew</title>
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<style>
+:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--amber:#B45309;--amb-bg:#FEF3C7;--red:#B42318;--red-bg:#FDE8E6;--blue:#27458F;--blue-bg:#E8EEFB}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 calc(28px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+.hd{padding:16px 0 8px}
+h1{margin:0;font-size:1.35rem;color:var(--gd)}
+.sub{color:var(--mut);font-size:.82rem;margin-top:3px}
+.note{border-radius:12px;padding:10px 12px;margin:8px 0;font-size:.88rem;line-height:1.35}
+.note.warn{background:var(--amb-bg);color:#7C2D12;border:1px solid #F6D58B}
+.note.off{background:#EEF2EF;color:var(--mut);border:1px solid var(--line)}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.sum span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:.82rem;font-weight:600;color:var(--gd)}
+.job{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 13px;margin-bottom:10px}
+.job.done{opacity:.78}
+.job.skipped{opacity:.7}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.job h3{margin:0;font-size:1.05rem}
+.tg{flex:none;font-size:.66rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.tg.todo{background:#EEF2EF;color:var(--mut)}
+.tg.run{background:var(--blue-bg);color:var(--blue)}
+.tg.ok{background:var(--g);color:#fff}
+.tg.sk{background:var(--amb-bg);color:var(--amber)}
+.tg.sa{background:#E7ECE8;color:var(--mut)}
+.addr{display:flex;gap:6px;align-items:center;margin:6px 0 2px;color:var(--gd);font-size:.9rem;text-decoration:none;font-weight:600}
+.meta{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--mut);font-size:.82rem;margin-top:4px}
+.jnote{margin-top:8px;font-size:.84rem;background:#F6F9F6;border:1px solid var(--line);border-radius:10px;padding:7px 10px;color:#33463B}
+.clock{margin-top:10px;font-size:.9rem;color:var(--blue);font-weight:700}
+.clock small{color:var(--mut);font-weight:500}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:11px 18px;font-weight:700;background:var(--g);color:#fff;min-height:44px}
+.btn.big{flex:1 1 140px}
+.btn.alt{background:#fff;color:var(--gd);border:1px solid var(--line)}
+.btn.stop{background:var(--red)}
+.btn.warn{background:#fff;color:var(--amber);border:1px solid #F6D58B}
+.btn:disabled{opacity:.5}
+.lnk{background:none;border:0;color:var(--mut);text-decoration:underline;font-size:.8rem;padding:6px 2px}
+textarea,select{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;background:#fff}
+textarea{min-height:64px;resize:vertical}
+.sync{font-size:.74rem;color:var(--mut);margin-top:6px}
+.sync.wait{color:var(--amber);font-weight:700}
+.empty{text-align:center;color:var(--mut);padding:36px 12px}
+.empty b{display:block;font-size:1.05rem;color:var(--tx);margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>Crew</h1><div class="sub" id="sub"></div></div>
+  <div id="notes"></div>
+  <div class="sum" id="sum"></div>
+  <div id="list"></div>
+</div>
+
+<script src="../firebase-config.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, query, where }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TZ = "America/New_York", CACHE = "ws_crew_v1";
+const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+const dayName = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+const timeET = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ });
+const mapsUrl = a => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(a);
+const PIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14702F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+const SKIP_REASONS = ["Customer not home / gate locked", "Weather", "Equipment problem", "Customer asked to skip", "Ran out of time", "Other"];
+
+let sheet = null, manual = [], visits = {}, me = null, myName = "Staff", db = null, offline = false;
+let skipping = null;                        // job id whose skip form is open
+const drafts = {};                          // typed-but-unsaved notes per job id (survive a re-render)
+try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { sheet = c.sheet; manual = c.manual || []; offline = true; } } catch {}
+const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify({ sheet, manual })); } catch {} };
+
+/* ----- jobs for today: the Work Calendar's list (SA emailed reports) plus jobs added in the app ----- */
+function sheetJobs() { try { return sheet ? JSON.parse(sheet.json || "[]") : []; } catch { return []; } }
+const gone = j => j.flag === "Moved" || j.flag === "Dropped" || j.flag === "Cancelled" || j.flag === "Left Pending";
+// A short stable id for a job, so the same job always maps to the same visit record.
+function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+const vid = (date, key) => date + "_" + hash(String(key));
+function todaysJobs(t) {
+  const a = sheetJobs().filter(j => j.date === t && !gone(j)).map(j => ({ ...j, id: vid(t, j.key) }));
+  const m = manual.filter(j => j.date === t && !j.cancelled).map(j => ({ key: "m:" + j.id, id: vid(t, "m:" + j.id), date: j.date, client: j.client, address: j.address || "", service: j.service || "", type: "", hours: 0, start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "", status: "", flag: "" }));
+  return a.concat(m).sort((x, y) => (x.start || "99") < (y.start || "99") ? -1 : 1);
+}
+
+/* ----- visit records (start / stop / skip), shared by the whole crew ----- */
+const mins = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
+const hm = m => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
+async function save(j, patch) {
+  const t = todayET();
+  const prev = visits[j.id] || {};
+  const rec = {
+    key: String(j.key), date: t, client: j.client || "", address: j.address || "", service: j.service || "", hours: j.hours || 0,
+    ...prev, ...patch, by: me.uid, byName: myName, updatedAt: new Date().toISOString()
+  };
+  delete rec.id;
+  await setDoc(doc(db, "visits", j.id), rec);
+}
+async function act(j, patch, btn) {
+  if (btn) btn.disabled = true;
+  try { await save(j, patch); } catch (e) { console.warn(e); alert("Couldn't save. Check your signal and try again."); if (btn) btn.disabled = false; }
+}
+
+function stateOf(v) { return !v ? "todo" : v.status === "skipped" ? "skipped" : v.endAt ? "done" : v.startAt ? "running" : "todo"; }
+
+function jobHtml(j) {
+  const v = visits[j.id], st = stateOf(v), n = drafts[j.id] != null ? drafts[j.id] : (v && v.note) || "";
+  const tag = { todo: '<span class="tg todo">Not started</span>', running: '<span class="tg run">On site</span>', done: '<span class="tg ok">Done</span>', skipped: '<span class="tg sk">Skipped</span>' }[st];
+  const sa = /^complete/i.test(j.status || "") || j.done ? '<span class="tg sa">Completed in SA</span>' : "";
+  let clock = "";
+  if (st === "running") clock = '<div class="clock" data-run="' + esc(v.startAt) + '">Started ' + esc(timeET(v.startAt)) + ' · <span class="el">' + hm(mins(v.startAt, new Date().toISOString())) + '</span><small> on site</small></div>';
+  if (st === "done") clock = '<div class="clock">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (j.hours > 0 ? '<small> (budget ' + j.hours + ' h)</small>' : "") + '</div>';
+  if (st === "skipped") clock = '<div class="clock" style="color:var(--amber)">Skipped: ' + esc(v.skipReason || "no reason") + '</div>';
+  let acts = "";
+  if (st === "todo") acts = '<button class="btn big" data-start="' + esc(j.id) + '">▶ Start</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button>';
+  else if (st === "running") acts = '<button class="btn big stop" data-stop="' + esc(j.id) + '">■ Finish</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button>';
+  else acts = '<button class="lnk" data-undo="' + esc(j.id) + '">Undo</button>';
+  let skip = "";
+  if (skipping === j.id) {
+    skip = '<select id="skipWhy">' + SKIP_REASONS.map(r => "<option>" + esc(r) + "</option>").join("") + '</select>' +
+      '<div class="acts"><button class="btn big warn" data-skipok="' + esc(j.id) + '">Confirm skip</button><button class="btn alt" data-skipno="1">Cancel</button></div>';
+  }
+  const pend = v && v._pending ? '<div class="sync wait">⏳ Waiting for signal. It will save by itself.</div>' : (v ? '<div class="sync">Saved' + (v.byName ? " by " + esc(v.byName) : "") + "</div>" : "");
+  return '<article class="job ' + st + '" id="j_' + esc(j.id) + '"><div class="top"><h3>' + esc(j.client) + '</h3><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + sa + tag + "</span></div>" +
+    (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
+    '<div class="meta">' + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") + (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") +
+    (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div>" +
+    (j.note ? '<div class="jnote">' + esc(j.note) + "</div>" : "") + clock +
+    '<textarea data-note="' + esc(j.id) + '" placeholder="Notes for the office (saved when you leave the box)">' + esc(n) + "</textarea>" +
+    '<div class="acts">' + acts + "</div>" + skip + pend + "</article>";
+}
+
+function render() {
+  const t = todayET(), jobs = todaysJobs(t);
+  $("sub").textContent = dayName(t);
+  const notes = [];
+  if (offline) notes.push('<div class="note off">No connection: showing the list saved on this phone' + (sheet && sheet.syncedAt ? " (updated " + esc(timeET(sheet.syncedAt)) + ")" : "") + ". Start, Finish and notes still work and save when the signal returns.</div>");
+  $("notes").innerHTML = notes.join("");
+  if (!jobs.length) {
+    $("sum").innerHTML = "";
+    $("list").innerHTML = sheet ? '<div class="empty"><b>No jobs for today</b>Nothing is scheduled in the Service Autopilot reports for today.</div>' : '<div class="empty"><b>No job list yet</b>The Work Calendar hasn\'t loaded. Check back in a few minutes.</div>';
+    return;
+  }
+  const done = jobs.filter(j => stateOf(visits[j.id]) === "done").length, skp = jobs.filter(j => stateOf(visits[j.id]) === "skipped").length;
+  const onsite = jobs.reduce((s, j) => { const v = visits[j.id]; return s + (v && v.startAt && v.endAt ? mins(v.startAt, v.endAt) : 0); }, 0);
+  $("sum").innerHTML = "<span>" + jobs.length + " stop" + (jobs.length > 1 ? "s" : "") + "</span><span>" + done + " done</span>" + (skp ? "<span>" + skp + " skipped</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "");
+  // keep typing state and scroll position steady across live updates
+  const y = window.scrollY, active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.note : null;
+  $("list").innerHTML = jobs.map(jobHtml).join("");
+  if (active) { const el = document.querySelector('[data-note="' + active + '"]'); if (el) { el.focus(); const l = el.value.length; try { el.setSelectionRange(l, l); } catch {} } }
+  window.scrollTo(0, y);
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const find = id => todaysJobs(todayET()).find(j => j.id === id);
+  const d = b.dataset;
+  if (d.start) { const j = find(d.start); if (j) await act(j, { status: "started", startAt: new Date().toISOString(), endAt: null, skipReason: null }, b); }
+  else if (d.stop) { const j = find(d.stop); if (j) await act(j, { status: "done", endAt: new Date().toISOString() }, b); }
+  else if (d.skip) { skipping = d.skip; render(); }
+  else if (d.skipno) { skipping = null; render(); }
+  else if (d.skipok) { const j = find(d.skipok); const why = $("skipWhy") ? $("skipWhy").value : "Other"; skipping = null; if (j) await act(j, { status: "skipped", skipReason: why, startAt: null, endAt: null }, b); }
+  else if (d.undo) { const j = find(d.undo); if (j && confirm("Clear this visit and start over?")) { try { await deleteDoc(doc(db, "visits", j.id)); } catch { alert("Couldn't undo. Check your signal."); } } }
+});
+document.addEventListener("input", e => { const id = e.target.dataset && e.target.dataset.note; if (id) drafts[id] = e.target.value; });
+document.addEventListener("focusout", async e => {
+  const id = e.target.dataset && e.target.dataset.note; if (!id) return;
+  const j = todaysJobs(todayET()).find(x => x.id === id); if (!j) return;
+  const val = (e.target.value || "").trim(), prev = (visits[id] && visits[id].note) || "";
+  if (val === prev) { delete drafts[id]; return; }
+  try { await save(j, { note: val }); delete drafts[id]; } catch { alert("Couldn't save the note. Check your signal."); }
+});
+
+/* ----- live data ----- */
+render();
+try {
+  const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app);
+  try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch { db = getFirestore(app); }
+  onAuthStateChanged(auth, async u => {
+    if (!u) return;
+    me = u; myName = u.displayName || (u.email || "Staff").split("@")[0];
+    try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists() && s.data().name) myName = s.data().name; } catch {}
+    onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; offline = false; keep(); render(); }, () => { offline = !!sheet; render(); });
+    onSnapshot(query(collection(db, "calendarJobs"), where("date", "==", todayET())), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); keep(); render(); }, () => {});
+    onSnapshot(query(collection(db, "visits"), where("date", "==", todayET())), { includeMetadataChanges: true }, s => {
+      visits = {}; s.docs.forEach(d => { visits[d.id] = { ...d.data(), _pending: d.metadata.hasPendingWrites }; });
+      render();
+    }, () => {});
+  });
+} catch (e) { console.warn(e); }
+window.addEventListener("online", () => render());
+// tick the on-site minutes without redrawing the whole page; roll over at midnight
+setInterval(() => {
+  document.querySelectorAll("[data-run]").forEach(el => { const s = el.querySelector(".el"); if (s) s.textContent = hm(mins(el.dataset.run, new Date().toISOString())); });
+}, 30 * 1000);
+let shown = todayET();
+setInterval(() => { if (todayET() !== shown) location.reload(); }, 60 * 1000);
+</script>
+</body>
+</html>
