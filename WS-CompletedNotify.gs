@@ -104,6 +104,7 @@ function nEmailHtml_(d) {
   var yn = function (v) { return v === 'Yes' ? ans('&#10004;&#65039;', 'Yes') : v === 'Next Visit' ? ans('&#128284;', 'Next Visit') : v === 'N/A' ? ans('', 'N/A') : ''; };
   var sum = '';
   if (r.grass || r.height) sum += '<div style="color:' + G + ';font-weight:bold;font-size:13px">We Cut Your ' + esc(r.grass || 'Lawn') + (r.height ? ' at ' + esc(r.height) + ' inches' : '') + '</div>';
+  if (r.soil) sum += '<div style="font-size:13px;margin-top:3px">Soil Temps ' + esc(r.soil) + '&deg;F</div>';
   if (r.dir) sum += '<div style="font-size:13px;margin-top:3px">Mowing direction: ' + esc(r.dir) + '</div>';
   if (r.weed) sum += q('Applied Weed Control?') + yn(r.weed) + (r.weed !== 'N/A' ? link(NOTIFY_WEED_URL, 'Click Here For Estimate Price Weed Control') : '');
   if (r.hedges) sum += q('Trimmed Hedges/Limbs?') + yn(r.hedges) + (r.hedges !== 'N/A' ? link(NOTIFY_HEDGE_URL, 'Click Here For Estimate Price Hedges/Shrubs Trimming') : '');
@@ -204,7 +205,7 @@ function testCompletedNotify() {
   if (!phone && !email) throw new Error('Set NOTIFY_TEST_PHONE and/or NOTIFY_TEST_EMAIL first.');
   var d = { jobId: 'TEST-' + Date.now(), client: 'Test Customer', firstName: 'Willie', address: '123 Test St, Titusville', service: 'Lawn Maintenance',
     crew: 'Test', date: Utilities.formatDate(new Date(), SA_TZ, 'MM/dd/yyyy'), phone: phone, email: email, mode: 'test',
-    rep: { grass: 'Bahia', height: '3.00', dir: '12 to 6', weed: 'Yes', hedges: 'Next Visit', perim: 'Clear', pet: 'Clear', note: 'This is a test message.' }, photoUrls: [], photoLine: '' };
+    rep: { grass: 'Bahia', height: '3.00', soil: 64, dir: '12 to 6', weed: 'Yes', hedges: 'Next Visit', perim: 'Clear', pet: 'Clear', note: 'This is a test message.' }, photoUrls: [], photoLine: '' };
   if (email) nSendEmail_(email, d);
   var res = UrlFetchApp.fetch(hook, { method: 'post', contentType: 'application/json', payload: JSON.stringify(d), muteHttpExceptions: true });
   Logger.log('Email ' + (email ? 'sent' : 'skipped') + '; webhook HTTP ' + res.getResponseCode() + ' ' + String(res.getContentText()).slice(0, 200));

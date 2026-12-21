@@ -237,9 +237,21 @@ async function repSend(j, btn) {
   const filled = ["grass", "height", "dir", "weed", "hedges", "perim", "pet", "note"].some(k => r[k]) || (r.photos || []).length;
   if (!filled && !confirm("The report is empty. Send the customer a short message with no summary?")) return;
   if (btn) btn.disabled = true;
-  await repSave(j, { status: "ready", readyAt: new Date().toISOString(), readyBy: myName });
+  const soil = await soilTemp(j);
+  await repSave(j, { status: "ready", readyAt: new Date().toISOString(), readyBy: myName, soil });
 }
 // Shrinks the photo (long side 1200 px, JPEG) so it uploads fast on a cell signal.
+let WM = null;
+function loadWm() { if (!WM) WM = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = "watermark.png"; }); return WM; }
+// Soil temperature (Open-Meteo, 2.4 in deep, same source as the Home screen) for the job's town, taken when the report is sent.
+async function soilTemp(j) {
+  try {
+    const mims = /mims/i.test(j.address || "");
+    const u = "https://api.open-meteo.com/v1/forecast?latitude=" + (mims ? "28.6633" : "28.6122") + "&longitude=" + (mims ? "-80.8445" : "-80.8076") + "&current=soil_temperature_6cm&temperature_unit=fahrenheit&timezone=America%2FNew_York";
+    const x = await Promise.race([fetch(u).then(r => r.json()), new Promise((_, rej) => setTimeout(rej, 5000))]);
+    const t = Math.round(x.current.soil_temperature_6cm); return isNaN(t) ? "" : t;
+  } catch (e) { return ""; }
+}
 function shrink(file) {
   return new Promise((res, rej) => {
     const rd = new FileReader();
@@ -250,11 +262,14 @@ function shrink(file) {
         if (w > M || h > M) { if (w > h) { h = Math.round(h * M / w); w = M; } else { w = Math.round(w * M / h); h = M; } }
         const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.drawImage(img, 0, 0, w, h);
         const d = new Date(), t = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) + "  " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-        const fs = Math.max(16, Math.round(w / 34)); g.font = "bold " + fs + "px Arial, sans-serif"; g.textBaseline = "middle";
+        const fs = Math.max(14, Math.round(w / 46)); g.font = "bold " + fs + "px Arial, sans-serif"; g.textBaseline = "middle";
         const label = t + "  ·  WS Lawn Care Services", pad = Math.round(fs * .5), bw = Math.min(w, g.measureText(label).width + pad * 2);
         g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, h - fs - pad * 2, bw, fs + pad * 2);
         g.fillStyle = "#fff"; g.fillText(label, pad, h - (fs + pad * 2) / 2);
-        res(c.toDataURL("image/jpeg", .7).replace(/^data:image\/jpeg;base64,/, ""));
+        loadWm().then(wm => {
+          if (wm) { const sz = Math.round(Math.min(w, h) * .16), mg = Math.round(Math.min(w, h) * .025); g.drawImage(wm, w - sz - mg, h - sz - mg - 0, sz, sz); }
+          res(c.toDataURL("image/jpeg", .75).replace(/^data:image\/jpeg;base64,/, ""));
+        });
       };
       img.onerror = rej; img.src = ev.target.result;
     };
@@ -269,7 +284,7 @@ async function addPhotos(j, files) {
     try {
       const data = await shrink(f);
       const stamp = new Date().toLocaleString("en-US", { timeZone: TZ, month: "2-digit", day: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" }).replace(/\//g, "-").replace(",", " -");
-      const name = (j.client || "Customer") + " - " + stamp + " - After - " + (have.length + 1) + ".jpg";
+      const name = (j.client || "Customer") + " - " + stamp + " - Photo - " + (have.length + 1) + ".jpg";
       const r = await fetch(PHOTO_WORKER, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ photo: data, filename: name }) });
       const out = await r.json();
       if (!out.url) throw new Error("no url");
