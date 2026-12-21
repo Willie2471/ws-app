@@ -1127,7 +1127,7 @@ function wireThread() {
 /* ---------- Google review replies: suggested wording + post from the ticket ---------- */
 function reviewDrafts(t) {
   const st = Number(t.reviewStars) || 5, first = String(t.reviewer || "").trim().split(/\s+/)[0];
-  const hi = first ? "Hi " + first + "," : "Hello,", sign = "\n\nThe WS Lawn Care team";
+  const nm = first.replace(/[.,]/g, ""), hi = nm.length > 1 ? "Hi " + nm + "," : "Hello,", sign = "\n\nThe WS Lawn Care team";
   if (st >= 4) return [
     hi + " thank you so much for the kind words! We're so glad you're happy with your lawn and our crew. It's a blessing to serve you, and we look forward to taking care of your yard for a long time." + sign,
     hi + " thank you for taking the time to leave a review! Customers like you are why we do what we do. We'll share your kind words with the whole crew. See you on the next visit!" + sign,
