@@ -183,7 +183,7 @@ function nPetTicket_(visitId, v, r, isTest) {
   var c = api_(FS + ':commit', { method: 'post', payload: { writes: [{ transform: { document: base + '/counters/tickets', fieldTransforms: [{ fieldPath: 'n', increment: { integerValue: '1' } }] } }] } });
   if (c.code !== 200) throw new Error('ticket counter ' + c.code);
   var n = Number(JSON.parse(c.body).writeResults[0].transformResults[0].integerValue), code = 'WS-' + ('0000' + n).slice(-4), now = new Date();
-  var owner = isTest ? pwUser_('Will') : pwUser_('Sandra');
+  var owner = pwUser_('Sandra');
   var title = (isTest ? '(TEST) ' : '') + 'Pet Waste Warning - ' + label + ' - ' + client;
   var desc = ['Customer: ' + client, 'Address: ' + (v.address || ''), 'Notice sent: ' + label, 'Visit: ' + (v.date || '') + (v.byName ? ' (crew: ' + v.byName + ')' : ''),
     'Crew note: ' + (r.note || '(none)'), '',
