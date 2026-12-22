@@ -120,7 +120,7 @@ function row(j, kind) {
   const warn = (kind === "skipped" || kind === "none" || kind === "running") && saMap[j.id] ? '<div class="bad">Completed in SA, but the crew did not record it as done. Check this one.</div>' : "";
   const box = kind === "done" || kind === "extra"
     ? '<label class="chk"><input type="checkbox" data-sa="' + esc(j.id) + '"' + (v.saDone ? " checked" : "") + (inSA(j) ? " disabled checked" : "") + '>In SA</label>' : "";
-  return '<div class="row' + (closed && (kind === "done" || kind === "extra") ? " closed" : "") + '"><div class="main"><h3>' + esc(j.client) + (inSA(j) ? '<span class="tg">Completed in SA</span>' : "") + "</h3>" +
+  return '<div class="row' + (closed && (kind === "done" || kind === "extra") ? " closed" : "") + '"><div class="main"><h3><a href="customer.html?c=' + encodeURIComponent(j.client) + '" style="color:inherit;text-decoration:none">' + esc(j.client) + '</a>' + (inSA(j) ? '<span class="tg">Completed in SA</span>' : "") + "</h3>" +
     '<div class="m">' + [j.address, j.service].filter(Boolean).map(esc).join(" · ") + "</div>" + t +
     warn + (v.note ? '<div class="n">' + esc(v.note) + "</div>" : "") + "</div>" + box + "</div>";
 }
