@@ -124,11 +124,17 @@ function dnMessage_(jobs, late, greet, crewList) {
   if (late) return 'WS Lawn Care Services, LLC will also be at ' + (multi ? where : dnStreet_(jobs[0].address) + ' at ' + dnT12_(jobs[0].start)) + ' on ' + date + '. We will see you soon!';
   var when = (!multi || one) ? 'on ' + date + ', ' + dnWin_(jobs[0]) : 'on ' + date + ': ' + where;
   var names = (crewList || []).map(function (c) { return c.name; }).join(' & ');
-  var nm = String(greet || '').replace(/^(Dear|Hello)\s*/, '');
-  return (nm ? 'Hi ' + nm : 'Hello') + ', we wanted to remind you that WS Lawn Care Services, LLC will be coming ' + when + '.' +
-    (names ? ' Your crew: ' + names + '.' : '') +
-    '\nPlease leave the back gate open, pick up pet waste, move vehicles out of the mowers\' path and turn sprinklers off.' +
-    '\nQuestions? Call or text 321.209.0668. See you soon!';
+  // This text channel cuts messages off at about 200 characters, so build the fullest version that fits and drop extras in order.
+  var nm = String(greet || '').replace(/^(Dear|Hello)\s*/, ''), hi = nm ? 'Hi ' + nm : 'Hello';
+  var crewTxt = names ? ' Crew: ' + names + '.' : '', ph = ' Questions? Call/text 321.209.0668';
+  var opts = [
+    hi + ', we wanted to remind you that WS Lawn Care will be coming ' + when + '.' + crewTxt + ' Please open the back gate and move vehicles from the mowers\' path.' + ph,
+    hi + ', reminder: WS Lawn Care will be coming ' + when + '.' + crewTxt + ' Please open the back gate and move vehicles.' + ph,
+    hi + ', reminder: WS Lawn Care will be coming ' + when + '.' + crewTxt + ph,
+    hi + ', WS Lawn Care is coming ' + when + '.' + ph
+  ];
+  for (var k = 0; k < opts.length; k++) if (opts[k].length <= 195) return opts[k];
+  return opts[opts.length - 1];
 }
 function dnEmailHtml_(greet, jobs, late, crew) {
   var G = '#21A348', esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
