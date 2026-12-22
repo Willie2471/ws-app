@@ -185,7 +185,7 @@ function repHtml(j, v, st) {
     "<label>Walked perimeter?</label>" + chips("perim", REP_PERIM) +
     (r.perim === "Issue Found" ? '<textarea data-repx="perimNote|' + id + '"' + (locked ? " disabled" : "") + ' placeholder="Describe what you found (the customer will read this)">' + esc(drafts["x:perimNote|" + j.id] != null ? drafts["x:perimNote|" + j.id] : r.perimNote || "") + "</textarea>" : "") +
     "<label>Pet waste on property?</label>" + petChips(r, id, locked) +
-    (prior(r) ? '<div class="sync">Notices on file for this customer (last 90 days): up to ' + REP_PET[prior(r)] + ". Notices go in order, so the next one allowed is " + (prior(r) >= 3 ? "none (Final was already sent)" : REP_PET[prior(r) + 1]) + ".</div>" : '<div class="sync">Notices go in order: 1st, then 2nd, then Final.</div>') +
+    (prior(r) ? '<div class="sync">Notices on file for this customer (they never expire): up to ' + REP_PET[prior(r)] + ". Notices go in order, so the next one allowed is " + (prior(r) >= 3 ? "none (Final was already sent)" : REP_PET[prior(r) + 1]) + ".</div>" : '<div class="sync">Notices go in order: 1st, then 2nd, then Final.</div>') +
     "<label>Notes for the customer</label>" +
     '<textarea data-repnote="' + id + '"' + (locked ? " disabled" : "") + ' placeholder="Anything the customer should know (they will read this)">' + esc(cn) + "</textarea>" +
     "<label>After photos (" + MIN_PICS + " needed, up to " + MAX_PICS + ")</label>" +
@@ -272,8 +272,7 @@ async function startInfo(j) {
     const snap = await Promise.race([getDocs(query(collection(db, "visits"), where("client", "==", j.client || ""))), new Promise((_, rej) => setTimeout(rej, 2500))]);
     const prev = snap.docs.map(d => d.data()).filter(x => x.date && x.date < todayET() && x.status !== "skipped" && String(x.address || "") === String(j.address || "")).sort((a, b) => a.date < b.date ? 1 : -1);
     const withNote = prev.find(x => x.note); if (withNote) notes.push({ from: "Office note from " + withNote.date + (withNote.byName ? " (" + withNote.byName + ")" : ""), text: withNote.note });
-    const cutoff = new Date(Date.now() - 90 * 864e5).toLocaleDateString("en-CA", { timeZone: TZ });
-    prev.forEach(x => { const i = x.rep && ["1st Notice", "2nd Notice", "Final Notice"].indexOf(x.rep.pet) + 1; if (i > 0 && x.date >= cutoff && ["ready", "sent", "tested"].includes(x.rep.status)) petPrior = Math.max(petPrior, i); });
+    prev.forEach(x => { const i = x.rep && ["1st Notice", "2nd Notice", "Final Notice"].indexOf(x.rep.pet) + 1; if (i > 0 && ["ready", "sent", "tested"].includes(x.rep.status)) petPrior = Math.max(petPrior, i); });
     const r = (prev.find(x => x.rep && (x.rep.grass || x.rep.height)) || {}).rep;
     if (r) ["grass", "height", "dir"].forEach(k => { if (r[k]) prefill[k] = r[k]; });
   } catch (e) { /* offline or slow: start without it */ }
