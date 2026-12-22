@@ -136,7 +136,8 @@ function dnTick(dry) {
     var cal = api_(FS + '/config/calendar'); if (cal.code !== 200) return 'Could not read config/calendar (' + cal.code + ').';
     var jobs = []; try { jobs = JSON.parse(dnBody_(cal).fields.json.stringValue || '[]'); } catch (e) { return 'Job list unreadable: ' + e + ' ' + String(cal.body).slice(0, 120); }
     var byId = {}, byKey = {};
-    jobs.forEach(function (j) { byId[dnVid_(j.date, j.key)] = j; (byKey[j.key] = byKey[j.key] || []).push(j); });
+    var ident = function (j) { return nNorm_(j.client) + '|' + nStreet_(j.address) + '|' + nNorm_(j.service); };   // SA keys include the date, so a moved job is found by client + address + service
+    jobs.forEach(function (j) { byId[dnVid_(j.date, j.key)] = j; (byKey[ident(j)] = byKey[ident(j)] || []).push(j); });
     // dispatched docs from today on
     var q = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: { from: [{ collectionId: 'dispatch' }],
       where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'dispatched' } } }, limit: 400 } } });
@@ -153,7 +154,7 @@ function dnTick(dry) {
       if (!gone) { active.push(d); return; }
       // SA moved or dropped it: carry crew/time to the new date as Pending, tell Sandra only if the customer was already told
       var told = d.notice && d.notice.status && d.notice.status !== 'no contact', to = null;
-      (byKey[d.key] || []).forEach(function (j) { if (j.date >= today && j.date !== d.date && !DN_GONE[j.flag] && !to) to = j; });
+      (byKey[ident(d)] || []).forEach(function (j) { if (j.date >= today && j.date !== d.date && !DN_GONE[j.flag] && !to) to = j; });
       report.push('GONE ' + d.client + ' ' + d.date + (to ? ' -> moved to ' + to.date : ' -> no longer in SA') + (told ? ' (customer was told: ticket)' : ''));
       if (dry) return;
       if (to) {
