@@ -211,13 +211,13 @@ async function start() {
   const openSum = () => { if (day) summary(day, GOAL, lb.textContent); };
   pill.addEventListener('click', openSum);
   pill.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSum(); } });
-  // The pop-up: once per person per report day (kept on this phone). Only when the page opens or comes back to the front, never mid-screen.
+  // The pop-up: once per day on this phone. Only when the page opens or comes back to the front, never mid-screen.
   const maybeShow = demo => {
     if (!day || shown) return;
-    const key = 'ws_eff_seen_' + (uid || 'x');
-    try { if (!demo && localStorage.getItem(key) === day.date) return; } catch (e) {}
+    const key = 'ws_eff_seen_' + (uid || 'x'), tk = todayET();
+    try { if (!demo && (localStorage.getItem(key) === tk || localStorage.getItem('ws_eff_seen_x') === tk)) return; } catch (e) {}
     shown = true;
-    try { if (!demo) localStorage.setItem(key, day.date); } catch (e) {}
+    try { if (!demo) { localStorage.setItem(key, tk); localStorage.setItem('ws_eff_seen_x', tk); } } catch (e) {}
     overlay(pitch(day, GOAL, dayNo(day.date)));
   };
 
@@ -236,14 +236,15 @@ async function start() {
   const A = await import(V + 'firebase-app.js'), AU = await import(V + 'firebase-auth.js'), F = await import(V + 'firebase-firestore.js');
   const app = A.getApps && A.getApps().length ? A.getApp() : A.initializeApp(cfg);
   const auth = AU.getAuth(app), db = F.getFirestore(app);
-  let unsubs = [], saDays = [], vis = {}, dsp = {};
+  let unsubs = [], saDays = [], vis = {}, dsp = {}, got = { c: 0, v: 0, d: 0 };
   // The app's own start/stop stamps and budget hours are the record. Days that have them replace SA's numbers; older days keep SA's.
   const hhmm = iso => new Date(iso).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
   const r2 = n => Math.round(n * 100) / 100;
   const merge = () => {
+    if (!(got.c && got.v && got.d)) return;      // wait for all three sources so the day cannot change under the pop-up
     const by = {};
     Object.keys(vis).forEach(id => {
-      const v = vis[id]; if (!v.startAt || !v.endAt || v.status === 'skipped') return;
+      const v = vis[id]; if (!v.startAt || !v.endAt || v.status === 'skipped' || v.date >= todayET()) return;
       const hrs = (Date.parse(v.endAt) - Date.parse(v.startAt)) / 36e5; if (!(hrs > 0)) return;
       const men = (v.crewNames || []).length || 1, b = dsp[id] && typeof dsp[id].budgetHrs === 'number' ? dsp[id].budgetHrs : (+v.hours || 0);
       const d = by[v.date] || (by[v.date] = { date: v.date, jobs: 0, budget: 0, clocked: 0, first: '', last: '', v: [] });
@@ -258,16 +259,16 @@ async function start() {
     paint(); maybeShow(false);
   };
   AU.onAuthStateChanged(auth, u => {
-    unsubs.forEach(f => f()); unsubs = [];
+    unsubs.forEach(f => f()); unsubs = []; got = { c: 0, v: 0, d: 0 };
     if (!u) { uid = ''; return; }
     uid = u.uid;
     const from = new Date(Date.now() - 20 * 864e5).toLocaleDateString('en-CA', { timeZone: TZ });
     unsubs.push(F.onSnapshot(F.doc(db, 'config', 'efficiency'), s => {
       try { const j = s.exists() ? JSON.parse(s.data().json || '[]') : []; saDays = Array.isArray(j) ? j : []; } catch (e) { saDays = []; }
-      merge();
+      got.c = 1; merge();
     }, () => {}));
-    unsubs.push(F.onSnapshot(F.query(F.collection(db, 'visits'), F.where('date', '>=', from)), s => { vis = {}; s.docs.forEach(d => { vis[d.id] = d.data(); }); merge(); }, () => {}));
-    unsubs.push(F.onSnapshot(F.query(F.collection(db, 'dispatch'), F.where('date', '>=', from)), s => { dsp = {}; s.docs.forEach(d => { dsp[d.id] = d.data(); }); merge(); }, () => {}));
+    unsubs.push(F.onSnapshot(F.query(F.collection(db, 'visits'), F.where('date', '>=', from)), s => { vis = {}; s.docs.forEach(d => { vis[d.id] = d.data(); }); got.v = 1; merge(); }, () => {}));
+    unsubs.push(F.onSnapshot(F.query(F.collection(db, 'dispatch'), F.where('date', '>=', from)), s => { dsp = {}; s.docs.forEach(d => { dsp[d.id] = d.data(); }); got.d = 1; merge(); }, () => {}));
   });
   setInterval(paint, 5 * 60 * 1000);      // the date rolls over at midnight: the pill moves to the newest finished day
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { paint(); shown = false; maybeShow(false); } });

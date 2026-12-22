@@ -153,7 +153,7 @@ function allJobs() {
   const am = isOffice ? amounts() : {};
   // Match the latest reports: a job that has left the Pending report, or was not on that day's dispatch, is not shown.
   const a = sheetJobs().filter(j => j.flag !== "Left Pending" && j.flag !== "Dropped").map(j => ({ ...j, mine: false, amount: am[j.key] || 0 }));
-  const m = manual.map(j => ({ key: "m:" + j.id, id: j.id, mine: true, date: j.date, client: j.client, address: j.address || "", service: j.service || "", type: "", hours: 0, start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "", status: "", flag: j.cancelled ? "Cancelled" : "", amount: 0 }));
+  const m = manual.map(j => ({ key: "m:" + j.id, id: j.id, mine: true, date: j.date, client: j.client, address: j.address || "", service: j.service || "", type: "", hours: 0, start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "", status: "", flag: j.cancelled ? "Cancelled" : "", amount: isOffice ? (+j.amount || 0) : 0 }));
   const ev = events.map(e => ({ key: "e:" + e.id, id: e.id, event: true, date: e.date, title: e.title || "Appointment", client: e.client || "", address: e.address || "", service: "", type: "", hours: 0, start: e.start || "", end: e.end || "", phone: e.phone || "", note: e.note || "", assignedTo: e.assignedTo, assignedName: e.assignedName || "", remind: !!e.remind, repeat: e.repeat || "", status: "", flag: e.cancelled ? "Cancelled" : "", amount: 0 }));
   return a.concat(m).map(overlay).concat(ev);
 }
@@ -259,11 +259,13 @@ function formHtml() {
     '<label for="fSvc">Service</label><input id="fSvc" type="text" maxlength="80" value="' + esc(f.service) + '" placeholder="e.g. Mowing Service">' +
     '<div class="two"><div><label for="fStart">Start time (optional)</label><input id="fStart" type="time" value="' + esc(f.start) + '"></div><div><label for="fEnd">End time (optional)</label><input id="fEnd" type="time" value="' + esc(f.end) + '"></div></div>' +
     '<label for="fPhone">Phone (optional)</label><input id="fPhone" type="tel" maxlength="30" value="' + esc(f.phone) + '">' +
+    (isOffice ? '<label for="fAmt">Price in dollars (optional, office only)</label><input id="fAmt" type="number" min="0" step="0.01" inputmode="decimal" value="' + (f.amount || "") + '">' : "") +
     '<label for="fNote">Note (optional)</label><textarea id="fNote" rows="2" maxlength="300">' + esc(f.note) + "</textarea>" +
     '<div class="row"><button class="btn ghost" id="fCancel">Close</button><button class="btn" id="fSave">' + (f.id ? "Save changes" : "Add job") + "</button></div></div>";
 }
 function readForm() {
   const f = { date: $("fDate").value, client: $("fClient").value.trim(), address: $("fAddr").value.trim(), start: $("fStart").value, end: $("fEnd").value, phone: $("fPhone").value.trim(), note: $("fNote").value.trim() };
+  if ($("fAmt")) f.amount = Math.max(0, +$("fAmt").value || 0);
   if ($("fWho")) {
     const o = $("fWho").selectedOptions[0];
     Object.assign(f, { title: $("fTitle").value.trim(), assignedTo: $("fWho").value, assignedName: o ? o.textContent : "", remind: $("fRem").checked });
@@ -358,7 +360,7 @@ document.addEventListener("click", async e => {
   } else if (t.dataset.edit) {
     const j = manual.find(x => x.id === t.dataset.edit); if (!j) return;
     $("addArea").innerHTML = "";
-    form = { kind: "job", id: j.id, date: j.date, client: j.client, address: j.address || "", service: j.service || "", start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "" };
+    form = { kind: "job", id: j.id, date: j.date, client: j.client, address: j.address || "", service: j.service || "", start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "", amount: j.amount || 0 };
     render(); window.scrollTo({ top: 0, behavior: "smooth" });
   } else if (t.dataset.evedit) {
     const j = events.find(x => x.id === t.dataset.evedit); if (!j) return;

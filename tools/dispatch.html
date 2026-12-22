@@ -147,13 +147,15 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, writeBatch, onSnapshot, collection, query, where }
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, writeBatch, onSnapshot, collection, query, where, addDoc, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const TZ = "America/New_York";
 const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+const amtOf = k => +money[k] || +manAmt[k] || 0;     // SA's figure, else the amount typed on an app-only job
+const nkey = j => String(j.client || "").trim().toLowerCase() + "|" + String(j.address || "").trim().toLowerCase();
 const shift = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const dow = iso => new Date(iso + "T12:00:00Z").getUTCDay();
 const weekStart = iso => shift(iso, -dow(iso));
@@ -164,7 +166,7 @@ const dayNum = iso => +iso.slice(8, 10);
 const t12 = t => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return ((h % 12) || 12) + ":" + String(m).padStart(2, "0") + " " + (h < 12 ? "AM" : "PM"); };
 const addMin = (t, n) => { const [h, m] = t.split(":").map(Number); const x = Math.max(0, Math.min(23 * 60 + 59, h * 60 + m + n)); return String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0"); };
 
-let money = {}, date = todayET(), sheet = null, manual = [], disp = {}, people = [], db = null, me = null, myName = "Staff", unsubs = [];
+let rnotes = [], manAmt = {}, money = {}, date = todayET(), sheet = null, manual = [], disp = {}, people = [], db = null, me = null, myName = "Staff", unsubs = [];
 const F = { q: "", crew: "", svc: "", st: "" };
 let visitsAll = {};
 let sel = new Set(), pop = null, openId = null, popMode = "same";
@@ -277,7 +279,7 @@ function onSiteCell(j) {
 
 /* ---------- board columns: last service, budget, amount, profit ---------- */
 function moneyCells(j) {
-  const l = lastOf(j), amt = +money[j.key] || 0, b = budgetOf(j), men = crewOf(j).length;
+  const l = lastOf(j), amt = amtOf(j.key), b = budgetOf(j), men = crewOf(j).length;
   const last = l ? esc(dayLbl(l.date)) + '<span class="sm">' + (l.amt ? "$" + Math.round(l.amt) : "no amount") + (l.hrs ? " · " + l.hrs.toFixed(1) + " h" : "") + "</span>" : '<span class="sm">None in 31 days</span>';
   // profit: what the last visit really earned per crew-hour; else an estimate from this job's amount and budget hours
   let pf;
@@ -300,13 +302,13 @@ function lastOf(j) {
   const vs = Object.values(visitsAll).filter(v => v.startAt && v.endAt && v.status !== "skipped" && v.date < j.date && nrm(v.client) === nrm(j.client) && addrMatch(v.address, j.address)).sort((a, b) => a.date < b.date ? 1 : -1)[0];
   const all = sheetJobs().filter(x => x.done && x.date < j.date && nrm(x.client) === nrm(j.client) && addrMatch(x.address, j.address));
   if (vs && !all.some(x => x.date > vs.date)) {   // the app's own clock times win over SA's
-    const hrs = (Date.parse(vs.endAt) - Date.parse(vs.startAt)) / 36e5, men = (vs.crewNames || []).length || 1, amt = +money[vs.key] || 0;
-    const sa = all.find(x => x.date === vs.date), a2 = amt || (sa ? +money[sa.key] || 0 : 0);
+    const hrs = (Date.parse(vs.endAt) - Date.parse(vs.startAt)) / 36e5, men = (vs.crewNames || []).length || 1, amt = amtOf(vs.key);
+    const sa = all.find(x => x.date === vs.date), a2 = amt || (sa ? amtOf(sa.key) : 0);
     return { date: vs.date, start: hhmm(vs.startAt), end: hhmm(vs.endAt), hrs, men, amt: a2, budget: +(hist.find(r => r.date === vs.date && r.key === String(vs.key)) || {}).budgetHrs || (sa ? +sa.hours || 0 : 0), service: vs.service, p: profitOf(a2, hrs, men) };
   }
   if (!all.length) return null;
   const same = all.filter(x => nrm(x.service) === nrm(j.service)), pick = (same.length ? same : all).sort((a, b) => a.date < b.date ? 1 : -1)[0];
-  const men = +pick.men || 0, crewH = +pick.clocked > 0 && men ? pick.clocked / men : 0, amt = +money[pick.key] || 0;
+  const men = +pick.men || 0, crewH = +pick.clocked > 0 && men ? pick.clocked / men : 0, amt = amtOf(pick.key);
   return { date: pick.date, start: pick.start, end: pick.end, hrs: crewH, men, amt, budget: +pick.hours || 0, service: pick.service, p: profitOf(amt, crewH, men) };
 }
 const tShort = t => t ? t12(String(t).slice(0, 5)).replace(":00", "").replace(" ", "").toLowerCase() : "";
@@ -315,7 +317,7 @@ function lastLine(j) {
   return "Last " + esc(dayLbl(l.date)) + (l.amt ? " · $" + Math.round(l.amt) : "") + (l.p ? ' · <span class="pr ' + l.p.cls + '">$' + Math.round(l.p.rate) + "/h</span>" : "");
 }
 function lastBlock(j) {
-  const l = lastOf(j), now = +money[j.key] || 0;
+  const l = lastOf(j), now = amtOf(j.key);
   let h = '<div class="sec"><b>Last service</b>';
   if (!l) return h + '<div class="kv">No completed visit in the last 31 days for this customer.</div></div>';
   h += '<div class="kv">' + esc(dayLbl(l.date)) + (l.start ? " · crew " + esc(tShort(l.start)) + (l.end ? "–" + esc(tShort(l.end)) : "") : "") + "<br>" +
@@ -500,7 +502,17 @@ function renderSide() {
     '<div class="sec"><b>Status</b><div>' + stPill(j) + '</div><div style="margin-top:8px">' +
     (isDisp(j) ? '<button class="btn alt sm" data-act="undo1">Back to pending</button>' : saDisp(j) ? "" : '<button class="btn sm" data-act="dispatch1">Dispatch this job</button>') + "</div></div>" +
     lastBlock(j) + '<div class="sec"><b>Budget hours (required)</b><div class="two"><input type="number" id="bH" min="0" step="0.25" value="' + esc(budgetOf(j) || "") + '" aria-label="Budget hours"><button class="btn sm" data-act="savebudget">Save hours</button></div><div class="kv" style="margin-top:6px">This number is the one the app and the reports use. SA\'s figure (' + (+j.hours || 0) + ' h) was only the starting value.</div></div>' +
-    '<div class="sec"><b>Note for the crew</b><textarea id="cN" rows="3" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit" placeholder="Gate code, dog in yard, skip the back beds...">' + esc(recOf(j).crewNote || "") + '</textarea><div style="margin-top:6px"><button class="btn sm" data-act="savenote">Save note</button></div><div class="kv" style="margin-top:6px">The crew must tap "I read this" before they can start the job.</div></div>' +
+    (() => {
+      const k = nkey(j), act = rnotes.filter(n => n.nkey === k && n.to >= todayET()).sort((a, b) => a.from < b.from ? -1 : 1);
+      const inp = 'border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit';
+      return '<div class="sec"><b>Note for the crew</b><textarea id="cN" rows="3" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit" placeholder="Gate code, dog in yard, skip the back beds...">' + esc(recOf(j).crewNote || "") + '</textarea>' +
+        '<div style="margin:8px 0 4px"><label><input type="radio" name="cNm" value="once" checked> This visit only</label> <label style="margin-left:14px"><input type="radio" name="cNm" value="rep"> Repeat on every visit</label></div>' +
+        '<div id="cNr" style="display:none;margin:4px 0 6px">From <input type="date" id="cNf" value="' + date + '" style="' + inp + '"> to <input type="date" id="cNt" value="' + shift(date, 14) + '" style="' + inp + '"></div>' +
+        '<div style="margin-top:6px"><button class="btn sm" data-act="savenote">Save note</button></div>' +
+        '<div class="kv" style="margin-top:6px">The crew must tap "I read this" before they can start the job. A one-visit note shows on this day only. A repeating note shows on every visit to this customer between the dates.</div>' +
+        (act.length ? '<div style="margin-top:8px"><b>Repeating notes for this customer</b>' + act.map(n => '<div class="kv" style="display:flex;gap:8px;align-items:center;margin-top:4px"><span style="flex:1">' + esc(n.text) + " <i>(" + esc(n.from) + " to " + esc(n.to) + ")</i></span><button class=\"btn sm\" data-act=\"rnrm\" data-id=\"" + esc(n.id) + '">Remove</button></div>').join("") + "</div>" : "") +
+        "</div>";
+    })() +
     '<div class="sec"><b>Customer notice</b><div class="kv">' + nt + "</div>" + (changed ? '<div class="box warn" style="margin-top:8px">The customer was told ' + esc(n.window) + ". The time is now " + esc(winText(j)) + ".</div>" : "") + "</div>" +
     '<div class="sec"><b>Schedule changes</b><div class="kv">To move, skip or cancel this job, change it in SA. It shows here after SA\'s next report. The app only holds the time window, crew and dispatch status.</div></div>' +
     '<div class="sec"><b>Order for the crew</b><div class="chips"><button class="btn alt sm" data-up="' + esc(j.id) + '"' + (i === 0 ? " disabled" : "") + '>↑ Earlier</button><button class="btn alt sm" data-dn="' + esc(j.id) + '"' + (i === list.length - 1 ? " disabled" : "") + ">↓ Later</button></div></div></aside>";
@@ -581,7 +593,19 @@ document.addEventListener("click", async e => {
         if (en && s && en <= s) return alert("The end time must be after the start.");
         await commit([[j, { start: s, end: en }]]); await reorderByTime();
       }
-      else if (a === "savenote") { const j = jobsFor(date).find(x => x.id === openId); if (j) { await commit([[j, { crewNote: $("cN").value.trim(), crewNoteBy: myName }]]); alert("Saved. The crew will see it when they start."); } }
+      else if (a === "savenote") {
+        const j = jobsFor(date).find(x => x.id === openId); if (!j) return;
+        const text = $("cN").value.trim(), rep = (document.querySelector('input[name="cNm"]:checked') || {}).value === "rep";
+        if (!rep) { await commit([[j, { crewNote: text, crewNoteBy: myName }]]); alert("Saved for this visit only. The crew will see it when they start."); }
+        else {
+          const f = $("cNf").value, t = $("cNt").value;
+          if (!text) return alert("Type the note first.");
+          if (!f || !t || t < f) return alert("Pick a start date and an end date that is the same or later.");
+          await addDoc(collection(db, "dispatch"), { kind: "repeatNote", nkey: nkey(j), client: j.client || "", address: j.address || "", text, from: f, to: t, by: me.uid, byName: myName, createdAt: new Date().toISOString() });
+          $("cN").value = ""; alert("Saved. The crew will see it on every visit to this customer from " + f + " to " + t + ".");
+        }
+      }
+      else if (a === "rnrm") { if (confirm("Remove this repeating note?")) await deleteDoc(doc(db, "dispatch", d.id)); }
       else if (a === "savebudget") { const j = jobsFor(date).find(x => x.id === openId); const v = parseFloat($("bH").value); if (j && v > 0) await commit([[j, { budgetHrs: v }]]); else alert("Budget hours are required, for example 1 or 0.5."); }
       else if (a === "dispatch1") { const j = jobsFor(date).find(x => x.id === openId); if (j) await dispatchJobs([j]); }
       else if (a === "undo1") { const j = jobsFor(date).find(x => x.id === openId); if (j) await commit([[j, { status: "pending" }]]); }
@@ -602,7 +626,9 @@ document.addEventListener("click", async e => {
 });
 function keepTime() { const g = id => $(id) && $(id).value; window._tS = g("tS") || window._tS; window._tE = g("tE") || window._tE; window._tL = g("tL") || window._tL; window._tG = g("tG") || window._tG; }
 document.addEventListener("change", async e => {
-  const t = e.target; if (!t.dataset || !t.dataset.bud) return;
+  const t = e.target;
+  if (t.name === "cNm") { const r = $("cNr"); if (r) r.style.display = t.value === "rep" ? "block" : "none"; return; }
+  if (!t.dataset || !t.dataset.bud) return;
   const j = jobsFor(date).find(x => x.id === t.dataset.bud), v = parseFloat(t.value);
   if (!j) return;
   if (!(v > 0)) { alert("Budget hours are required. Enter the hours from the mowing estimator, for example 1 or 0.5."); render(); return; }
@@ -638,7 +664,8 @@ try {
     onSnapshot(doc(db, "config", "calendarMoney"), s => { try { money = s.exists() ? JSON.parse(s.data().json || "{}") : {}; } catch { money = {}; } render(); }, () => {});
     onSnapshot(doc(db, "config", "geo"), s => { try { cfgGeo = s.exists() ? JSON.parse(s.data().json || "{}") : {}; } catch { cfgGeo = {}; } renderMap(); }, () => {});
     onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; render(); }, () => {});
-    onSnapshot(collection(db, "calendarJobs"), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {});
+    onSnapshot(collection(db, "calendarJobs"), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); manAmt = {}; manual.forEach(j => { if (+j.amount) manAmt["m:" + j.id] = +j.amount; }); render(); }, () => {});
+    onSnapshot(query(collection(db, "dispatch"), where("kind", "==", "repeatNote")), s => { rnotes = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {});
     wkKey = ""; listen();
   });
 } catch (e) { console.warn(e); }
