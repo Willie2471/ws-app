@@ -122,7 +122,7 @@ const REP_YNN = ["Yes", "Next Visit", "N/A"], REP_PERIM = ["Clear", "Issue Found
 const SKIP_REASONS = ["Customer not home / gate locked", "Weather", "Equipment problem", "Customer asked to skip", "Ran out of time", "Other"];
 
 let sheet = null, manual = [], visits = {}, disp = {}, mineChoice = null, me = null, myName = "Staff", db = null, offline = false;
-let photoJob = null, skipping = null, uploading = {}, acking = null;      // acking: {id, notes, prefill}
+let rnotes = [], photoJob = null, skipping = null, uploading = {}, acking = null;      // acking: {id, notes, prefill}
 const MIN_PICS = 2;                        // job id whose skip form is open
 const drafts = {};                          // typed-but-unsaved notes per job id (survive a re-render)
 try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { sheet = c.sheet; manual = c.manual || []; offline = true; } } catch {}
@@ -278,7 +278,7 @@ function deniedHtml() {
   const tip = (todaysTip() || {}).text || "";
   return '<div class="shade"><div class="sheet"><h2>Clock in first</h2><div class="n" style="background:#FDF0EE;border-color:#E9B4AC;color:#7A1F14">You are not clocked in. You cannot start a job until you clock in on the Crew Clock with your PIN.</div>' +
     (tip ? '<div class="n"><small>Safety tip for today</small>' + esc(tip) + "</div>" : "") +
-    '<div class="n"><small>Before you roll</small>Wear your eye and ear protection. Walk the property and look for hazards. Check for pets, children and people in the work area. Never mow or trim over pet waste.</div>' +
+    '<div class="n"><small>Before you roll</small>Walk the property and look for hazards. Check for pets, children and people in the work area. Never mow or trim over pet waste.</div>' +
     '<div class="acts"><button class="btn big" data-goclock="1">⏱ Open Crew Clock</button>' + (myRole === "admin" ? '<button class="btn alt" data-adminstart="1">Start anyway (admin)</button>' : "") + '<button class="btn alt" data-denyno="1">Close</button></div></div></div>';
 }
 function ackHtml() {
@@ -292,6 +292,8 @@ function ackHtml() {
 async function startInfo(j) {
   const notes = [];
   const cn = (disp[j.id] || {}).crewNote; if (cn) notes.push({ from: "Note from the office" + ((disp[j.id] || {}).crewNoteBy ? " (" + disp[j.id].crewNoteBy + ")" : ""), text: cn });
+  const nk = String(j.client || "").trim().toLowerCase() + "|" + String(j.address || "").trim().toLowerCase(), td = todayET();
+  rnotes.filter(n => n.nkey === nk && n.from <= td && n.to >= td).forEach(n => notes.push({ from: "Standing note from the office" + (n.byName ? " (" + n.byName + ")" : "") + ", until " + n.to, text: n.text }));
   if (j.note) notes.push({ from: "Job note", text: j.note });
   let prefill = {}, petPrior = 0;
   try {
@@ -318,6 +320,15 @@ async function finishJob(j, btn) {
   if (btn) btn.disabled = true;
   const soil = await soilTemp(j), now = new Date().toISOString();
   await act(j, { status: "done", endAt: now, crewNames: ((disp[j.id] || {}).crew || []).slice(), photoWaived: np < MIN_PICS, rep: { ...r, status: "ready", readyAt: now, readyBy: myName, soil } }, btn);
+  toTop();
+}
+// After a job is finished the list re-sorts (done jobs sink), so jump to the top where the next job waits.
+function toTop() {
+  const go = () => {
+    try { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } catch (e) {}
+    try { for (let el = window.frameElement; el; el = el.parentElement) { if (el.scrollTop) el.scrollTop = 0; } window.top.scrollTo(0, 0); } catch (e) {}
+  };
+  go(); setTimeout(go, 200); setTimeout(go, 700);
 }
 
 /* visit report helpers */
@@ -502,6 +513,7 @@ try {
     try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists() && s.data().name) myName = s.data().name; if (s.exists() && s.data().role) myRole = s.data().role; } catch {}
     onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; offline = false; keep(); render(); }, () => { offline = !!sheet; render(); });
     onSnapshot(query(collection(db, "calendarJobs"), where("date", "==", todayET())), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); keep(); render(); }, () => {});
+    onSnapshot(query(collection(db, "dispatch"), where("kind", "==", "repeatNote")), s => { rnotes = s.docs.map(d => d.data()); }, () => {});
     onSnapshot(query(collection(db, "dispatch"), where("date", "==", todayET())), s => { disp = {}; s.docs.forEach(d => { disp[d.id] = d.data(); }); render(); }, () => {});
     onSnapshot(query(collection(db, "punches"), where("date", "==", todayET()), where("uid", "==", u.uid)), s => { myPunches = s.docs.map(d => d.data()); render(); }, () => {});
     onSnapshot(query(collection(db, "visits"), where("date", "==", todayET())), { includeMetadataChanges: true }, s => {
