@@ -53,6 +53,14 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 .row .ck{display:flex;align-items:center}
 .row input[type=checkbox]{width:18px;height:18px;accent-color:var(--g)}
 .muted{color:var(--mut)}
+.mapcard{margin-bottom:12px}
+#map{height:380px;border-bottom:1px solid var(--line);background:#EEF2EF}
+.mbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px}
+.mbar .hint{color:var(--mut);font-size:.82rem;flex:1;min-width:180px}
+.stop{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
+.stop small{display:block;color:var(--mut);font-size:.8rem}
+.pin{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;font-size:.85rem;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.pin.shop{background:#111;font-size:.7rem}
 .pr{display:inline-block;border-radius:6px;padding:1px 6px;font-weight:700;font-size:.74rem}
 .pr.g{background:#DDF3E3;color:#166534}.pr.y{background:#FFF1C9;color:#7A5200}.pr.r{background:#FDE0E0;color:#9B1C1C}.pr.n{background:#EEF2EF;color:var(--mut)}
 .pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:700;white-space:nowrap}
@@ -109,7 +117,7 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 <div class="wrap">
   <div class="top">
     <div><h1>Dispatch</h1><div class="sub">Set times, assign crews and dispatch jobs. Customers get their notice the day before.</div></div>
-    <div style="display:flex;gap:8px"><input id="pick" type="date" class="btn alt" style="font-weight:600" aria-label="Pick a date"><button class="btn alt" id="today">Today</button></div>
+    <div style="display:flex;gap:8px"><input id="pick" type="date" class="btn alt" style="font-weight:600" aria-label="Pick a date"><button class="btn alt" id="mapbtn">Route map</button><button class="btn alt" id="today">Today</button></div>
   </div>
   <div class="week"><button class="nv" id="pw" aria-label="Previous week">‹</button><div class="days" id="days"></div><button class="nv" id="nw" aria-label="Next week">›</button></div>
   <div id="notes"></div>
@@ -122,6 +130,7 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
     </select>
   </div>
   <div class="stats" id="stats"></div>
+  <div class="card mapcard" id="mapBox" hidden><div id="map"></div><div class="mbar"><button class="btn sm" id="optim">Order for me</button><span class="hint" id="mhint"></span></div><div id="stops"></div></div>
   <div class="card" id="list"></div>
 </div>
 
@@ -223,8 +232,8 @@ function render() {
   const noTime = all.filter(j => !winOf(j).s && !saDisp(j)).length, noCrew = all.filter(j => !crewOf(j).length).length;
   $("stats").innerHTML = all.length ? "<span><b>" + all.length + "</b> job" + (all.length > 1 ? "s" : "") + " · " + longDay(date) + "</span><span><b>" + nDisp + "</b> dispatched</span>" +
     (noTime ? '<span class="w"><b>' + noTime + "</b> need a time</span>" : "") + (noCrew ? '<span class="w"><b>' + noCrew + "</b> not assigned</span>" : "") : "";
-  if (!all.length) { $("list").innerHTML = '<div class="empty"><b>No jobs this day</b>Nothing is scheduled in the Service Autopilot reports for ' + esc(longDay(date)) + ".</div>"; renderBar(); renderPop(); renderSide(); return; }
-  if (!jobs.length) { $("list").innerHTML = '<div class="empty"><b>No jobs match</b>Clear a filter to see the rest.</div>'; renderBar(); renderPop(); renderSide(); return; }
+  if (!all.length) { $("list").innerHTML = '<div class="empty"><b>No jobs this day</b>Nothing is scheduled in the Service Autopilot reports for ' + esc(longDay(date)) + ".</div>"; renderBar(); renderPop(); renderSide(); renderMap(); return; }
+  if (!jobs.length) { $("list").innerHTML = '<div class="empty"><b>No jobs match</b>Clear a filter to see the rest.</div>'; renderBar(); renderPop(); renderSide(); renderMap(); return; }
   const allOn = jobs.every(j => sel.has(j.id));
   $("list").innerHTML = '<div class="row hd"><div class="ck"><input type="checkbox" id="all" aria-label="Select all"' + (allOn ? " checked" : "") + '></div><div>Client</div><div>Service</div><div>Time window</div><div>Crew</div><div>Status</div><div>Customer notice</div></div>' +
     jobs.map(j => {
@@ -236,7 +245,7 @@ function render() {
         '<div class="crw">' + (c.length ? '<div class="crew">' + c.map(id => "<em>" + esc(nameOf(id)) + "</em>").join("") + "</div>" : '<span class="pill none">Assign</span>') + "</div>" +
         '<div class="st">' + stPill(j) + '</div><div class="nt sv">' + noticeCell(j) + "</div></div>";
     }).join("");
-  renderBar(); renderPop(); renderSide();
+  renderBar(); renderPop(); renderSide(); renderMap();
 }
 
 
@@ -271,6 +280,85 @@ function lastBlock(j) {
     (l.amt ? "Charged $" + l.amt.toFixed(2) : "Amount not on file") + (now && now !== l.amt ? " (this visit $" + now.toFixed(2) + ")" : "") + "</div>";
   if (l.p) h += '<div style="margin-top:6px"><span class="pr ' + l.p.cls + '">$' + l.p.rate.toFixed(0) + " per crew-hour · " + l.p.word + "</span></div>";
   return h + "</div>";
+}
+
+
+/* ---------- route map ---------- */
+const SHOP_ADDR = "5780 Palm St, Mims, FL 32754";
+const PAL = ["#2563EB", "#D97706", "#7C3AED", "#DB2777", "#0891B2"], GREY = "#6B7280";
+let mapOn = false, map = null, mlayer = null, mSig = "", geo = {}, gq = Promise.resolve();
+try { geo = JSON.parse(localStorage.getItem("wsGeo") || "{}"); } catch { geo = {}; }
+const gkey = a => nrm(a);
+function geoOf(a) { const g = geo[gkey(a)]; return g && g.lat ? g : null; }
+function geocode(a) {   // one at a time, about one a second (OpenStreetMap's rule); results are remembered on this device
+  const k = gkey(a), g = geo[k];
+  if (!a || (g && (g.lat || Date.now() - (g.t || 0) < 864e5)) || (window._gp = window._gp || {})[k]) return;
+  window._gp[k] = 1;
+  gq = gq.then(async () => {
+    try {
+      const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=" + encodeURIComponent(a));
+      const j = await r.json();
+      geo[k] = j && j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : { t: Date.now() };
+      try { localStorage.setItem("wsGeo", JSON.stringify(geo)); } catch {}
+    } catch { /* try again next time */ }
+    delete window._gp[k];
+    renderMap();
+    await new Promise(r => setTimeout(r, 1100));
+  });
+}
+function loadLeaflet() {
+  return new Promise((res, rej) => {
+    if (window.L) return res();
+    const c = document.createElement("link"); c.rel = "stylesheet"; c.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(c);
+    const t = document.createElement("script"); t.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; t.onload = res; t.onerror = rej; document.head.appendChild(t);
+  });
+}
+const miles = (a, b) => { const R = 3958.8, r = x => x * Math.PI / 180, dl = r(b.lat - a.lat), dg = r(b.lng - a.lng), h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dg / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+const crewColor = id => { const i = people.findIndex(p => p.id === id); return i < 0 ? GREY : PAL[i % PAL.length]; };
+// jobs for the day grouped by first crew member, each numbered 1..n in dispatch order
+function stopsOf() {
+  const groups = {}; jobsFor(date).forEach(j => { const c = crewOf(j)[0] || ""; (groups[c] = groups[c] || []).push(j); });
+  const out = []; Object.keys(groups).forEach(c => groups[c].forEach((j, n) => out.push({ j, n: n + 1, c, color: c ? crewColor(c) : GREY, g: geoOf(j.address) })));
+  return out;
+}
+// Within each crew: keep the customer's time windows in order, and inside a window chain the nearest stop next, starting from the shop.
+function routePlan() {
+  const shop = geoOf(SHOP_ADDR), groups = {};
+  jobsFor(date).forEach(j => { const c = crewOf(j)[0] || ""; (groups[c] = groups[c] || []).push(j); });
+  const ids = people.map(p => p.id).concat([""]).filter(c => groups[c]), plan = [];
+  ids.forEach(c => {
+    let cur = shop; const bySt = {};
+    groups[c].forEach(j => { const k = winOf(j).s || "99:99"; (bySt[k] = bySt[k] || []).push(j); });
+    Object.keys(bySt).sort().forEach(k => {
+      const left = bySt[k].slice();
+      while (left.length) {
+        let bi = 0;
+        if (cur) { let bd = 1e9; left.forEach((j, i) => { const g = geoOf(j.address), d = g ? miles(cur, g) : 5e8; if (d < bd) { bd = d; bi = i; } }); }
+        const j = left.splice(bi, 1)[0]; plan.push(j); cur = geoOf(j.address) || cur;
+      }
+    });
+  });
+  return plan;
+}
+async function renderMap() {
+  $("mapBox").hidden = !mapOn; $("mapbtn").textContent = mapOn ? "Hide map" : "Route map";
+  if (!mapOn) return;
+  const st = stopsOf(); geocode(SHOP_ADDR); st.forEach(x => geocode(x.j.address));
+  const missing = st.filter(x => !x.g && geo[gkey(x.j.address)] && !geo[gkey(x.j.address)].lat), wait = st.filter(x => !x.g && !geo[gkey(x.j.address)]).length;
+  $("mhint").textContent = (wait ? "Placing " + wait + " address" + (wait > 1 ? "es" : "") + " on the map… " : "") + (missing.length ? missing.length + " address" + (missing.length > 1 ? "es" : "") + " could not be placed. " : "") + "Pin numbers follow each crew's order. Colors are crews. Order for me keeps the customer's time windows, then picks the nearest stop.";
+  $("stops").innerHTML = st.map(x => '<div class="stop"><span class="pin" style="background:' + x.color + '">' + x.n + '</span><div><b>' + esc(x.j.client) + '</b><small>' + esc(winText(x.j) || "No time yet") + " · " + esc(crewOf(x.j).map(nameOf).join(", ") || "Not assigned") + (x.g ? "" : " · not on map") + '</small></div><div class="chips"><button class="btn alt sm" data-up="' + esc(x.j.id) + '" aria-label="Earlier">↑</button><button class="btn alt sm" data-dn="' + esc(x.j.id) + '" aria-label="Later">↓</button></div></div>').join("");
+  try { await loadLeaflet(); } catch { $("mhint").textContent = "The map could not load. Check your signal."; return; }
+  if (!map) { map = L.map("map", { scrollWheelZoom: false }).setView([28.6, -80.8], 10); L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(map); mlayer = L.layerGroup().addTo(map); }
+  map.invalidateSize(); mlayer.clearLayers();
+  const pts = [], shop = geoOf(SHOP_ADDR);
+  if (shop) { L.marker([shop.lat, shop.lng], { icon: L.divIcon({ className: "", html: '<div class="pin shop">Shop</div>', iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(mlayer); pts.push([shop.lat, shop.lng]); }
+  st.forEach(x => { if (!x.g) return; pts.push([x.g.lat, x.g.lng]); L.marker([x.g.lat, x.g.lng], { icon: L.divIcon({ className: "", html: '<div class="pin" style="background:' + x.color + '">' + x.n + "</div>", iconSize: [28, 28], iconAnchor: [14, 14] }) }).bindPopup("<b>" + esc(x.j.client) + "</b><br>" + esc(x.j.address || "") + "<br>" + esc(winText(x.j) || "No time yet")).addTo(mlayer); });
+  const sig = date + "|" + pts.length; if (pts.length && sig !== mSig) { mSig = sig; map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 }); }
+}
+async function optimize() {
+  const plan = routePlan(); if (!plan.length) return;
+  if (plan.some(j => !geoOf(j.address)) && !confirm("Some addresses are not on the map yet. Those stay in their current order within their time window. Continue?")) return;
+  await commit(plan.map((j, n) => [j, { order: n }]));
 }
 
 /* ---------- batch bar and pop-ups ---------- */
@@ -392,6 +480,8 @@ document.addEventListener("click", async e => {
     if (b && b.id === "pw") { date = shift(date, -7); listen(); }
     else if (b && b.id === "nw") { date = shift(date, 7); listen(); }
     else if (b && b.id === "today") { date = todayET(); listen(); }
+    else if (b && b.id === "mapbtn") { mapOn = !mapOn; renderMap(); }
+    else if (b && b.id === "optim") { await optimize(); }
     else if (b && d.day) { date = d.day; sel.clear(); pop = null; openId = null; listen(); }
     else if (b && d.contacted) { try { await setDoc(doc(db, "dispatch", d.contacted), { notice: { contacted: { by: myName, at: new Date().toISOString() } } }, { merge: true }); } catch { alert("Couldn't save. Check your signal and try again."); } }
     else if (b && d.pop !== undefined) { pop = d.pop || null; if (pop === "crew") window._pc = new Set(); render(); }
