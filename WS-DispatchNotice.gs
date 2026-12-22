@@ -16,7 +16,8 @@
  * SETUP: pick  setupDispatchNotice  and Run once. Use  dispatchNoticePreview  to see what WOULD be sent without sending anything.
  */
 var DN_TZ = 'America/New_York';
-var DN_STALE_H = 3;      // no notices if SA's Pending report is older than this many hours
+var DN_RUNS = [2, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];   // hours (New York) SA's Pending report is scheduled to run
+var DN_GRACE_MIN = 45;   // a run counts as missed if its report has not arrived this long after the scheduled time
 var DN_HOUR = 9;                      // notice goes out at 9 AM the day before
 var DN_FROM_NAME = 'WS Lawn Care Services';
 var DN_GONE = { 'Moved': 1, 'Dropped': 1, 'Cancelled': 1, 'Left Pending': 1 };
@@ -158,6 +159,17 @@ function dnEmailHtml_(greet, jobs, late, crew) {
 }
 
 /** One check. dry=true only reports what it would do. */
+
+// Most recent scheduled SA Pending report run (ms), looking back across yesterday.
+function dnLastRun_() {
+  var best = 0, now = Date.now();
+  for (var back = 0; back <= 1; back++) {
+    var day = Utilities.formatDate(new Date(now - back * 864e5), DN_TZ, 'yyyy-MM-dd');
+    DN_RUNS.forEach(function (h) { var t = Utilities.parseDate(day + 'T' + (h < 10 ? '0' : '') + h + ':00', DN_TZ, "yyyy-MM-dd'T'HH:mm").getTime(); if (t <= now && t > best) best = t; });
+  }
+  return best;
+}
+
 function dnTick(dry) {
   var props = PropertiesService.getScriptProperties(), mode = String(props.getProperty('NOTIFY_MODE') || 'off').toLowerCase();
   if (!dry && mode !== 'test' && mode !== 'live') return 'Dispatch notices are off (NOTIFY_MODE).';
@@ -174,7 +186,8 @@ function dnTick(dry) {
     var seen = String((((dnBody_(cal) || {}).fields || {}).saSeen || {}).stringValue || '');
     if (seen && !dry) {
       var seenMs = 0; try { seenMs = Utilities.parseDate(seen, DN_TZ, "yyyy-MM-dd'T'HH:mm").getTime(); } catch (e) {}
-      if (seenMs && (Date.now() - seenMs) / 36e5 > DN_STALE_H) return 'Paused: SA schedule is older than ' + DN_STALE_H + ' hours (last report ' + seen + '). Notices resume after the next SA Pending report.';
+      var lastRun = dnLastRun_();
+      if (seenMs && lastRun && seenMs < lastRun && Date.now() - lastRun > DN_GRACE_MIN * 6e4) return 'Paused: SA\'s Pending report did not arrive at its scheduled time (last report ' + seen + '). Notices resume after the next SA Pending report.';
     }
     var byId = {}, byKey = {};
     var ident = function (j) { return nNorm_(j.client) + '|' + nStreet_(j.address) + '|' + nNorm_(j.service); };   // SA keys include the date, so a moved job is found by client + address + service
