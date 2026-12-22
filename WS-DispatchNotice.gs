@@ -16,7 +16,7 @@
  * SETUP: pick  setupDispatchNotice  and Run once. Use  dispatchNoticePreview  to see what WOULD be sent without sending anything.
  */
 var DN_TZ = 'America/New_York';
-var DN_RUNS = [2, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];   // hours (New York) SA's Pending report is scheduled to run
+var DN_RUNS = [2, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17];   // hours (New York) SA's Pending report is scheduled to run
 var DN_GRACE_MIN = 45;   // a run counts as missed if its report has not arrived this long after the scheduled time
 var DN_HOUR = 9;                      // notice goes out at 9 AM the day before
 var DN_FROM_NAME = 'WS Lawn Care Services';
