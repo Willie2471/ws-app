@@ -92,8 +92,8 @@ var NOTIFY_LOGO_URL = 'https://app.wslawncareservicesllc.com/icons/icon-192.png'
 var NOTIFY_WEED_URL = '';                      // estimate links are hidden until they have a new home
 var NOTIFY_HEDGE_URL = '';
 var NOTIFY_POLICY_URL = 'https://app.wslawncareservicesllc.com/policy/pet-waste-policy.pdf';   // Pet Waste & Property Readiness Policy (also attached to notice emails)
-var NOTIFY_ASK_URL = 'sms:+13212090668';        // opens the customer's text app to our business number
 var NOTIFY_SHORT = 'https://app.wslawncareservicesllc.com';
+var NOTIFY_ASK_URL = NOTIFY_SHORT + '/ask/';      // small page with Text / Call buttons (email apps like Gmail block sms: links)
 
 // The email, laid out like the old crew-form email. d = {firstName, address, date, rep:{grass,height,dir,weed,hedges,perim,pet,note}, photoUrls:[...]}
 function nPetLevel_(v) { return v === '1st Notice' ? 1 : v === '2nd Notice' ? 2 : v === 'Final Notice' ? 3 : 0; }
@@ -106,7 +106,10 @@ function nEmailHtml_(d) {
   var yn = function (v) { return v === 'Yes' ? ans('&#10004;&#65039;', 'Yes') : v === 'Next Visit' ? ans('&#128284;', 'Next Visit') : v === 'N/A' ? ans('', 'N/A') : ''; };
   var sum = '';
   if (r.grass || r.height) sum += '<div style="color:' + G + ';font-weight:bold;font-size:13px">We Cut Your ' + esc(r.grass || 'Lawn') + (r.height ? ' at ' + esc(r.height) + ' inches' : '') + '</div>';
-  if (r.soil) sum += '<div style="font-size:13px;margin-top:3px">Soil Temps ' + esc(r.soil) + '&deg;F</div>';
+  var gl = function (t) { return '<div style="color:' + G + ';font-weight:bold;font-size:13px;margin-top:3px">' + t + '</div>'; };
+  if (r.soil) sum += gl('Soil Temps ' + esc(r.soil) + '&deg;F');
+  var crew = (d.crewNames || []).map(function (n) { n = String(n || '').trim(); return n.charAt(0).toUpperCase() + n.slice(1); }).filter(Boolean);
+  if (crew.length) sum += gl('Your Crew Today Was ' + esc(crew.length > 1 ? crew.slice(0, -1).join(', ') + ' and ' + crew[crew.length - 1] : crew[0]));
   // weed control and hedges only show when they were done or are coming next visit (those are paid services); N/A and blank stay out
   if (r.weed === 'Yes' || r.weed === 'Next Visit') sum += q('Applied Weed Control?') + yn(r.weed) + link(NOTIFY_WEED_URL, 'Click Here For Estimate Price Weed Control');
   if (r.hedges === 'Yes' || r.hedges === 'Next Visit') sum += q('Trimmed Hedges/Limbs?') + yn(r.hedges) + link(NOTIFY_HEDGE_URL, 'Click Here For Estimate Price Hedges/Shrubs Trimming');
@@ -129,7 +132,7 @@ function nEmailHtml_(d) {
     ((d.photoUrls || []).length ? '<p style="font-size:13px;margin-top:16px">&#128247; Photos from today\'s visit are attached.</p>' : '') +
     hr + '<div style="color:' + G + ';font-weight:bold;font-size:14px">Anything You Need To Tell Us?</div>' +
     '<div style="font-size:12px;margin:3px 0 10px">Feel free to reach out to us here with any special request including additional services.</div>' +
-    '<a href="' + NOTIFY_ASK_URL + '" style="background:#1e6b2e;color:#fff;padding:10px 18px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">Ask Us Here!</a>' +
+    '<a href="' + NOTIFY_ASK_URL + (d.address ? '?a=' + encodeURIComponent(String(d.address).split(',')[0]) : '') + '" style="background:#1e6b2e;color:#fff;padding:10px 18px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">Ask Us Here!</a>' +
     '<div style="margin:18px 0 8px"><img src="' + NOTIFY_SHORT + '/email/grass.png" width="560" alt="" style="width:100%;max-width:560px;height:auto;display:block"></div>' +
     '<p style="font-size:12px;color:#555">WS Lawn Care Services, LLC &middot; 321.209.0668 &middot; support@wslawncareservicesllc.com</p></div>';
 }
@@ -225,7 +228,7 @@ function reportTick() {
       var photos = (r.photos || []).filter(Boolean);
       var galleryKey = photos.length ? nGallery_(id, first, photos, nDate_(v.date) || Utilities.formatDate(today, SA_TZ, 'MM/dd/yyyy'), v.address) : '';
       var body = {
-        jobId: id, client: client, firstName: first, address: String(v.address || ''), service: String(v.service || ''), crew: String(v.byName || ''),
+        jobId: id, client: client, firstName: first, address: String(v.address || ''), service: String(v.service || ''), crew: String(v.byName || ''), crewNames: Array.isArray(v.crewNames) && v.crewNames.length ? v.crewNames : (v.byName ? [String(v.byName)] : []),
         date: nDate_(v.date) || Utilities.formatDate(today, SA_TZ, 'MM/dd/yyyy'),
         phone: mode === 'test' ? testPhone : hit.phone, email: mode === 'test' ? testEmail : hit.email, mode: mode,
         rep: r, photoUrls: photos, petNotice: nPetLevel_(r.pet) ? r.pet : '',

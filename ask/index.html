@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ask Us Here | WS Lawn Care Services</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<style>
+body{margin:0;background:#F4F7F4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#14201A;text-align:center}
+.c{max-width:440px;margin:0 auto;padding:30px 18px}
+img{width:88px;height:88px;border-radius:14px}
+h1{color:#14702F;font-size:1.4rem;margin:14px 0 6px}
+p{color:#4d5f54;line-height:1.45;margin:6px 0 18px}
+a.b{display:block;background:#1e6b2e;color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:16px;margin:10px 0;font-size:1.05rem}
+a.b.alt{background:#fff;color:#14702F;border:1px solid #cfdcd2}
+small{color:#5F6F65;display:block;margin-top:18px;line-height:1.4}
+</style></head><body><div class="c">
+<img src="../icons/icon-192.png" alt="WS Lawn Care Services">
+<h1>Anything you need to tell us?</h1>
+<p>Send our office a text with any special request, question or additional service. We read every message.</p>
+<a class="b" id="sms" href="sms:+13212090668">Text our office</a>
+<a class="b alt" href="tel:+13212090668">Call 321.209.0668</a>
+<small id="pc" hidden>On a computer? Text <b>321.209.0668</b> from your phone, or email <b>support@wslawncareservicesllc.com</b>.</small>
+<small>WS Lawn Care Services, LLC<br>You Grow It, We Mow It!&reg;</small>
+</div>
+<script>
+(function () {
+  var a = (new URLSearchParams(location.search).get("a") || "").slice(0, 120);
+  var msg = "Hi WS Lawn Care, this is about my service" + (a ? " at " + a : "") + ": ";
+  document.getElementById("sms").href = "sms:+13212090668?&body=" + encodeURIComponent(msg);
+  if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) document.getElementById("pc").hidden = false;
+})();
+</script></body></html>
