@@ -77,6 +77,16 @@ textarea{min-height:64px;resize:vertical}
 .bud{font-weight:700;color:var(--gd)}
 .need{margin-top:10px;background:var(--amb-bg);border:1px solid #F6D58B;color:#7C2D12;border-radius:12px;padding:9px 12px;font-size:.88rem;font-weight:600}
 .need.ok{background:#E7F5EC;border-color:#BFE3CB;color:var(--gd)}
+
+.an{position:fixed;inset:0;z-index:9999;background:#111;display:flex;flex-direction:column}
+.an .bar{display:flex;gap:6px;align-items:center;padding:8px;background:#1b1b1b;flex-wrap:wrap}
+.an .bar button{border:0;border-radius:8px;padding:10px 12px;font-size:14px;font-weight:700;background:#333;color:#fff}
+.an .bar button.on{background:#21A348}
+.an .bar .sp{flex:1}
+.an .bar button.go{background:#21A348}
+.an .stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px}
+.an canvas{max-width:100%;max-height:100%;touch-action:none;background:#000}
+.an .hint{color:#bbb;font-size:12px;text-align:center;padding:6px}
 </style>
 </head>
 <body>
@@ -360,10 +370,60 @@ function shrink(file) {
     rd.onerror = rej; rd.readAsDataURL(file);
   });
 }
+// Photo annotator: pen, circle, arrow on a photo before it uploads (e.g. circle a broken sprinkler head).
+function annotate(file) {
+  return new Promise(resolve => {
+    const rd = new FileReader();
+    rd.onerror = () => resolve(file);
+    rd.onload = ev => {
+      const img = new Image();
+      img.onerror = () => resolve(file);
+      img.onload = () => {
+        const M = 1200; let w = img.width, h = img.height;
+        if (w > M || h > M) { if (w > h) { h = Math.round(h * M / w); w = M; } else { w = Math.round(w * M / h); h = M; } }
+        const base = document.createElement("canvas"); base.width = w; base.height = h; base.getContext("2d").drawImage(img, 0, 0, w, h);
+        const ov = document.createElement("div"); ov.className = "an";
+        ov.innerHTML = '<div class="bar"><button data-t="pen" class="on">✏️ Draw</button><button data-t="circle">⭕ Circle</button><button data-t="arrow">➡️ Arrow</button><button data-t="undo">↩ Undo</button><span class="sp"></span><button data-t="skip">No marks</button><button data-t="done" class="go">Done</button></div><div class="stage"></div><div class="hint">Draw on the photo to point something out, then tap Done.</div>';
+        const cv = document.createElement("canvas"); cv.width = w; cv.height = h; ov.querySelector(".stage").appendChild(cv);
+        document.body.appendChild(ov);
+        const g = cv.getContext("2d"), marks = []; let tool = "pen", cur = null;
+        const lw = Math.max(5, Math.round(Math.max(w, h) / 160));
+        function arrow(a, b) {
+          g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+          const ang = Math.atan2(b.y - a.y, b.x - a.x), hl = lw * 5;
+          g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - hl * Math.cos(ang - .45), b.y - hl * Math.sin(ang - .45)); g.lineTo(b.x - hl * Math.cos(ang + .45), b.y - hl * Math.sin(ang + .45)); g.closePath(); g.fill();
+        }
+        function draw(m) {
+          g.strokeStyle = g.fillStyle = "#ff1f1f"; g.lineWidth = lw; g.lineCap = g.lineJoin = "round";
+          if (m.t === "pen") { g.beginPath(); m.pts.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); if (m.pts.length === 1) g.lineTo(m.pts[0].x + .1, m.pts[0].y); g.stroke(); }
+          else if (m.t === "circle") { const rx = Math.abs(m.b.x - m.a.x) / 2, ry = Math.abs(m.b.y - m.a.y) / 2; g.beginPath(); g.ellipse((m.a.x + m.b.x) / 2, (m.a.y + m.b.y) / 2, Math.max(rx, 2), Math.max(ry, 2), 0, 0, Math.PI * 2); g.stroke(); }
+          else if (m.t === "arrow") arrow(m.a, m.b);
+        }
+        function redraw() { g.drawImage(base, 0, 0); marks.forEach(draw); if (cur) draw(cur); }
+        const pt = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * w / r.width, y: (e.clientY - r.top) * h / r.height }; };
+        cv.addEventListener("pointerdown", e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); const q = pt(e); cur = tool === "pen" ? { t: "pen", pts: [q] } : { t: tool, a: q, b: q }; redraw(); });
+        cv.addEventListener("pointermove", e => { if (!cur) return; const q = pt(e); if (cur.t === "pen") cur.pts.push(q); else cur.b = q; redraw(); });
+        const end = () => { if (cur) { marks.push(cur); cur = null; redraw(); } };
+        cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+        ov.addEventListener("click", e => {
+          const t = e.target.dataset && e.target.dataset.t; if (!t) return;
+          if (t === "undo") { marks.pop(); redraw(); }
+          else if (t === "skip" || (t === "done" && !marks.length)) { ov.remove(); resolve(file); }
+          else if (t === "done") { redraw(); cv.toBlob(b => { ov.remove(); resolve(b ? new File([b], "photo.jpg", { type: "image/jpeg" }) : file); }, "image/jpeg", .92); }
+          else { tool = t; ov.querySelectorAll("[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === t)); }
+        });
+        redraw();
+      };
+      img.src = ev.target.result;
+    };
+    rd.readAsDataURL(file);
+  });
+}
 async function addPhotos(j, files) {
   const have = ((visits[j.id] || {}).rep || {}).photos || [];
   files = files.filter(f => f.type.startsWith("image/")).slice(0, Math.max(0, MAX_PICS - have.length - (uploading[j.id] || 0)));
-  for (const f of files) {
+  for (const f0 of files) {
+    const f = await annotate(f0);
     uploading[j.id] = (uploading[j.id] || 0) + 1; render();
     try {
       const data = await shrink(f);
