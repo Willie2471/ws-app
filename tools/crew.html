@@ -68,6 +68,14 @@ textarea{min-height:64px;resize:vertical}
 .addpic input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
 .repst{margin-top:10px;font-size:.84rem;font-weight:700;color:var(--gd)}
 .repst.q{color:var(--blue)}
+.shade{position:fixed;inset:0;background:rgba(10,20,14,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;border-radius:18px 18px 0 0;width:100%;max-width:760px;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.sheet h2{margin:0 0 4px;font-size:1.15rem;color:var(--gd)}
+.sheet .n{background:var(--amb-bg);border:1px solid #F6D58B;color:#7C2D12;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:.95rem;line-height:1.4}
+.sheet .n small{display:block;color:var(--amber);font-weight:700;margin-bottom:2px;text-transform:uppercase;letter-spacing:.04em;font-size:.68rem}
+.win{font-weight:700;color:var(--gd);font-size:.88rem}
+.need{margin-top:10px;background:var(--amb-bg);border:1px solid #F6D58B;color:#7C2D12;border-radius:12px;padding:9px 12px;font-size:.88rem;font-weight:600}
+.need.ok{background:#E7F5EC;border-color:#BFE3CB;color:var(--gd)}
 </style>
 </head>
 <body>
@@ -82,7 +90,7 @@ textarea{min-height:64px;resize:vertical}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, query, where }
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, collection, query, where }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
@@ -101,13 +109,17 @@ const REP_YNN = ["Yes", "Next Visit", "N/A"], REP_PERIM = ["Clear", "Issue Found
 const SKIP_REASONS = ["Customer not home / gate locked", "Weather", "Equipment problem", "Customer asked to skip", "Ran out of time", "Other"];
 
 let sheet = null, manual = [], visits = {}, disp = {}, mineChoice = null, me = null, myName = "Staff", db = null, offline = false;
-let skipping = null, uploading = {};                        // job id whose skip form is open
+let skipping = null, uploading = {}, acking = null;      // acking: {id, notes, prefill}
+const MIN_PICS = 2;                        // job id whose skip form is open
 const drafts = {};                          // typed-but-unsaved notes per job id (survive a re-render)
 try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { sheet = c.sheet; manual = c.manual || []; offline = true; } } catch {}
 const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify({ sheet, manual })); } catch {} };
 
 /* ----- jobs for today: the Work Calendar's list (SA emailed reports) plus jobs added in the app ----- */
 function sheetJobs() { try { return sheet ? JSON.parse(sheet.json || "[]") : []; } catch { return []; } }
+const t12 = t => { if (!t) return ""; const [h, m] = String(t).split(":").map(Number); return (h % 12 || 12) + ":" + String(m || 0).padStart(2, "0") + (h >= 12 ? " PM" : " AM"); };
+const winOf = j => { const d = disp[j.id] || {}; return d.start ? t12(d.start) + (d.end ? " – " + t12(d.end) : "") : ""; };
+const isDisp = j => (disp[j.id] || {}).status === "dispatched" || !!visits[j.id];
 const gone = j => j.flag === "Moved" || j.flag === "Dropped" || j.flag === "Cancelled" || j.flag === "Left Pending";
 // A short stable id for a job, so the same job always maps to the same visit record.
 function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
@@ -164,7 +176,7 @@ function repHtml(j, v, st) {
     "<label>Pet waste on property?</label>" + chips("pet", REP_PET) +
     "<label>Notes for the customer</label>" +
     '<textarea data-repnote="' + id + '"' + (locked ? " disabled" : "") + ' placeholder="Anything the customer should know (they will read this)">' + esc(cn) + "</textarea>" +
-    "<label>Before and after photos (up to " + MAX_PICS + ")</label>" +
+    "<label>After photos (" + MIN_PICS + " needed, up to " + MAX_PICS + ")</label>" +
     '<div class="pics">' + pics.map((u, i) => '<span class="pic"><a href="' + esc(u) + '" target="_blank" rel="noopener">Photo ' + (i + 1) + "</a>" + (locked ? "" : '<button data-picrm="' + id + '" data-i="' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button>') + "</span>").join("") +
     (busy ? '<span class="sync wait">Uploading ' + busy + "…</span>" : "") +
     (!locked && pics.length + busy < MAX_PICS ? '<span class="addpic">+ Add photo<input type="file" accept="image/*" capture="environment" multiple data-photo="' + id + '"></span>' : "") + "</div>" +
@@ -181,8 +193,12 @@ function jobHtml(j) {
   if (st === "skipped") clock = '<div class="clock" style="color:var(--amber)">Skipped: ' + esc(v.skipReason || "no reason") + '</div>';
   let acts = "";
   if (st === "todo") acts = '<button class="btn big" data-start="' + esc(j.id) + '">▶ Start</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button>';
-  else if (st === "running") acts = '<button class="btn big stop" data-stop="' + esc(j.id) + '">■ Finish</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button>';
+  else if (st === "running") {
+    const np = (((v.rep || {}).photos) || []).length, ok = np >= MIN_PICS || v.photoWaived;
+    acts = (ok ? '<button class="btn big stop" data-stop="' + esc(j.id) + '">■ Finish and send report</button>' : '<button class="btn big stop" disabled>■ Add ' + (MIN_PICS - np) + " more photo" + (MIN_PICS - np > 1 ? "s" : "") + " to finish</button>") + '<button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button>';
+  }
   else acts = '<button class="lnk" data-undo="' + esc(j.id) + '">Undo</button>';
+  const need = st === "running" ? (((v.rep || {}).photos || []).length >= MIN_PICS || v.photoWaived ? '<div class="need ok">✔ Photos done. Tap Finish when the job is complete.</div>' : '<div class="need">After photos needed: ' + (((v.rep || {}).photos || []).length) + " of " + MIN_PICS + ' (take them at the end of the job). <button class="lnk" data-waive="' + esc(j.id) + '">Can\'t take photos?</button></div>') : "";
   let skip = "";
   if (skipping === j.id) {
     skip = '<select id="skipWhy">' + SKIP_REASONS.map(r => "<option>" + esc(r) + "</option>").join("") + '</select>' +
@@ -191,22 +207,24 @@ function jobHtml(j) {
   const pend = v && v._pending ? '<div class="sync wait">⏳ Waiting for signal. It will save by itself.</div>' : (v ? '<div class="sync">Saved' + (v.byName ? " by " + esc(v.byName) : "") + "</div>" : "");
   return '<article class="job ' + st + '" id="j_' + esc(j.id) + '"><div class="top"><h3>' + esc(j.client) + '</h3><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + sa + tag + "</span></div>" +
     (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
-    '<div class="meta">' + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") + (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") + (disp[j.id] && (disp[j.id].crew || []).length ? "<span>Crew: " + esc(disp[j.id].crew.join(", ")) + "</span>" : "") +
+    '<div class="meta">' + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") + (winOf(j) ? '<span class="win">' + esc(winOf(j)) + "</span>" : "") + (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") + (disp[j.id] && (disp[j.id].crew || []).length ? "<span>Crew: " + esc(disp[j.id].crew.join(", ")) + "</span>" : "") +
     (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div>" +
-    (j.note ? '<div class="jnote">' + esc(j.note) + "</div>" : "") + clock + repHtml(j, v, st) +
+    (j.note ? '<div class="jnote">' + esc(j.note) + "</div>" : "") + clock + repHtml(j, v, st) + need +
     '<textarea data-note="' + esc(j.id) + '" placeholder="Note for the office only. The customer never sees this (saved when you leave the box)">' + esc(n) + "</textarea>" +
     '<div class="acts">' + acts + "</div>" + skip + pend + "</article>";
 }
 
 function render() {
   const t = todayET(), allJobs = todaysJobs(t);
-  const mineJobs = allJobs.filter(j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid));
+  const mineJobs = allJobs.filter(j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid) && isDisp(j));
+  const waiting = allJobs.filter(j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid) && !isDisp(j)).length;
   const anyDisp = allJobs.some(j => ((disp[j.id] || {}).crewIds || []).length);
   const mine = anyDisp && (mineChoice !== null ? mineChoice : mineJobs.length > 0);
-  const jobs = mine ? mineJobs : allJobs;
+  const jobs = mine ? mineJobs : (anyDisp ? allJobs.filter(isDisp) : allJobs);
   $("sub").textContent = dayName(t);
   const notes = [];
   if (anyDisp) notes.push('<div class="acts"><button class="btn ' + (mine ? "" : "alt") + '" data-mine="1">My jobs (' + mineJobs.length + ')</button><button class="btn ' + (mine ? "alt" : "") + '" data-mine="0">All jobs (' + allJobs.length + ')</button></div>');
+  if (mine && waiting) notes.push('<div class="note off">' + waiting + " more job" + (waiting > 1 ? "s are" : " is") + " assigned to you but not dispatched yet. They show here when the office dispatches them.</div>");
   if (offline) notes.push('<div class="note off">No connection: showing the list saved on this phone' + (sheet && sheet.syncedAt ? " (updated " + esc(timeET(sheet.syncedAt)) + ")" : "") + ". Start, Finish and notes still work and save when the signal returns.</div>");
   $("notes").innerHTML = notes.join("");
   if (!jobs.length) {
@@ -220,10 +238,47 @@ function render() {
   // keep typing state and scroll position steady across live updates
   const y = window.scrollY, ad = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {}, active = ad.note || ad.repnote || null, activeKey = ad.repnote ? "repnote" : "note";
   const openRep = new Set(Array.from(document.querySelectorAll("details.rep:not([open])")).map(d => d.closest("article") && d.closest("article").id));
-  $("list").innerHTML = jobs.map(jobHtml).join("");
+  $("list").innerHTML = jobs.map(jobHtml).join("") + ackHtml();
   openRep.forEach(id => { const d = id && document.querySelector("#" + id + " details.rep"); if (d) d.removeAttribute("open"); });
   if (active) { const el = document.querySelector("[data-" + activeKey + '="' + active + '"]'); if (el) { el.focus(); const l = el.value.length; try { el.setSelectionRange(l, l); } catch {} } }
   window.scrollTo(0, y);
+}
+
+/* ----- Start: read the office notes first, form pre-filled from the last visit ----- */
+function ackHtml() {
+  if (!acking) return "";
+  const j = todaysJobs(todayET()).find(x => x.id === acking.id); if (!j) return "";
+  return '<div class="shade"><div class="sheet"><h2>' + esc(j.client) + '</h2><div class="sync">Read these before you start.</div>' +
+    acking.notes.map(n => '<div class="n"><small>' + esc(n.from) + "</small>" + esc(n.text) + "</div>").join("") +
+    '<div class="acts"><button class="btn big" data-ackok="' + esc(j.id) + '">✔ I read this. Start job</button><button class="btn alt" data-ackno="1">Cancel</button></div></div></div>';
+}
+// the office notes that matter for this stop, plus what the last visit used (to pre-fill grass, height, direction)
+async function startInfo(j) {
+  const notes = [];
+  if (j.note) notes.push({ from: "Job note", text: j.note });
+  let prefill = {};
+  try {
+    const snap = await Promise.race([getDocs(query(collection(db, "visits"), where("client", "==", j.client || ""))), new Promise((_, rej) => setTimeout(rej, 2500))]);
+    const prev = snap.docs.map(d => d.data()).filter(x => x.date && x.date < todayET() && x.status !== "skipped" && String(x.address || "") === String(j.address || "")).sort((a, b) => a.date < b.date ? 1 : -1);
+    const withNote = prev.find(x => x.note); if (withNote) notes.push({ from: "Office note from " + withNote.date + (withNote.byName ? " (" + withNote.byName + ")" : ""), text: withNote.note });
+    const r = (prev.find(x => x.rep && (x.rep.grass || x.rep.height)) || {}).rep;
+    if (r) ["grass", "height", "dir"].forEach(k => { if (r[k]) prefill[k] = r[k]; });
+  } catch (e) { /* offline or slow: start without it */ }
+  return { id: j.id, notes, prefill };
+}
+async function beginJob(j, info, btn) {
+  const now = new Date().toISOString();
+  const patch = { status: "started", startAt: now, endAt: null, skipReason: null, photoWaived: false };
+  if (info && info.notes.length) patch.ack = { at: now, by: myName, notes: info.notes.map(n => n.from) };
+  const r = (visits[j.id] || {}).rep || {};
+  if (info && Object.keys(info.prefill).length) patch.rep = { ...info.prefill, ...r, prefilled: true };
+  await act(j, patch, btn);
+}
+async function finishJob(j, btn) {
+  const v = visits[j.id] || {}, r = v.rep || {};
+  if (btn) btn.disabled = true;
+  const soil = await soilTemp(j), now = new Date().toISOString();
+  await act(j, { status: "done", endAt: now, rep: { ...r, status: "ready", readyAt: now, readyBy: myName, soil } }, btn);
 }
 
 /* visit report helpers */
@@ -305,8 +360,11 @@ document.addEventListener("click", async e => {
   if (d.repsend) { const j = find(d.repsend); if (j) await repSend(j, b); return; }
   if (d.repedit) { const j = find(d.repedit); if (j) await repSave(j, { status: "draft" }); return; }
   if (d.picrm) { const j = find(d.picrm); if (!j) return; const r = (visits[j.id] || {}).rep || {}; await repSave(j, { photos: (r.photos || []).filter((_, i) => i !== Number(d.i)) }); return; }
-  if (d.start) { const j = find(d.start); if (j) await act(j, { status: "started", startAt: new Date().toISOString(), endAt: null, skipReason: null }, b); }
-  else if (d.stop) { const j = find(d.stop); if (j) await act(j, { status: "done", endAt: new Date().toISOString() }, b); }
+  if (d.start) { const j = find(d.start); if (!j) return; b.disabled = true; const info = await startInfo(j); if (info.notes.length) { acking = info; render(); } else await beginJob(j, info, b); }
+  else if (d.ackok) { const j = find(d.ackok), info = acking; acking = null; if (j) await beginJob(j, info, b); }
+  else if (d.ackno) { acking = null; render(); }
+  else if (d.waive) { const j = find(d.waive); if (j && confirm("Finish without " + MIN_PICS + " photos? The office will be told.")) await act(j, { photoWaived: true }, b); }
+  else if (d.stop) { const j = find(d.stop); if (j) await finishJob(j, b); }
   else if (d.skip) { skipping = d.skip; render(); }
   else if (d.skipno) { skipping = null; render(); }
   else if (d.skipok) { const j = find(d.skipok); const why = $("skipWhy") ? $("skipWhy").value : "Other"; skipping = null; if (j) await act(j, { status: "skipped", skipReason: why, startAt: null, endAt: null }, b); }
