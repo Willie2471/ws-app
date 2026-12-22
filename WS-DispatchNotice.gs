@@ -151,7 +151,7 @@ function dnTick(dry) {
   if (!dry && mode !== 'test' && mode !== 'live') return 'Dispatch notices are off (NOTIFY_MODE).';
   var testPhone = nPhone_(props.getProperty('NOTIFY_TEST_PHONE')), testEmail = String(props.getProperty('NOTIFY_TEST_EMAIL') || '').trim();
   if (!dry && mode === 'test' && !testPhone && !testEmail) return 'Test mode needs NOTIFY_TEST_PHONE or NOTIFY_TEST_EMAIL.';
-  var hook = props.getProperty('EVERYCHAT_DISPATCH_WEBHOOK') || '';
+  var hook = props.getProperty('EVERYCHAT_DISPATCH_WEBHOOK') || props.getProperty('EVERYCHAT_WEBHOOK_DISPATCH') || '';
   var lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return 'Busy.';
   var report = [];
   try {
