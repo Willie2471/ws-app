@@ -74,6 +74,7 @@ textarea{min-height:64px;resize:vertical}
 .sheet .n{background:var(--amb-bg);border:1px solid #F6D58B;color:#7C2D12;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:.95rem;line-height:1.4}
 .sheet .n small{display:block;color:var(--amber);font-weight:700;margin-bottom:2px;text-transform:uppercase;letter-spacing:.04em;font-size:.68rem}
 .win{font-weight:700;color:var(--gd);font-size:.88rem}
+.bud{font-weight:700;color:var(--gd)}
 .need{margin-top:10px;background:var(--amb-bg);border:1px solid #F6D58B;color:#7C2D12;border-radius:12px;padding:9px 12px;font-size:.88rem;font-weight:600}
 .need.ok{background:#E7F5EC;border-color:#BFE3CB;color:var(--gd)}
 </style>
@@ -120,6 +121,7 @@ const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify({ sheet, m
 function sheetJobs() { try { return sheet ? JSON.parse(sheet.json || "[]") : []; } catch { return []; } }
 const t12 = t => { if (!t) return ""; const [h, m] = String(t).split(":").map(Number); return (h % 12 || 12) + ":" + String(m || 0).padStart(2, "0") + (h >= 12 ? " PM" : " AM"); };
 const winOf = j => { const d = disp[j.id] || {}; return d.start ? t12(d.start) + (d.end ? " – " + t12(d.end) : "") : ""; };
+const budOf = j => typeof (disp[j.id] || {}).budgetHrs === "number" ? disp[j.id].budgetHrs : (+j.hours || 0);   // the app's number; SA's is only the starting value
 const isDisp = j => (disp[j.id] || {}).status === "dispatched" || !!visits[j.id];
 const gone = j => j.flag === "Moved" || j.flag === "Dropped" || j.flag === "Cancelled" || j.flag === "Left Pending";
 // A short stable id for a job, so the same job always maps to the same visit record.
@@ -139,7 +141,7 @@ async function save(j, patch) {
   const t = todayET();
   const prev = visits[j.id] || {};
   const rec = {
-    key: String(j.key), date: t, client: j.client || "", address: j.address || "", service: j.service || "", hours: j.hours || 0,
+    key: String(j.key), date: t, client: j.client || "", address: j.address || "", service: j.service || "", hours: budOf(j),
     ...prev, ...patch, by: me.uid, byName: myName, updatedAt: new Date().toISOString()
   };
   delete rec.id; delete rec._pending;
@@ -201,7 +203,7 @@ function jobHtml(j) {
   const sa = /^complete/i.test(j.status || "") || j.done ? '<span class="tg sa">Completed in SA</span>' : "";
   let clock = "";
   if (st === "running") clock = '<div class="clock" data-run="' + esc(v.startAt) + '">Started ' + esc(timeET(v.startAt)) + ' · <span class="el">' + hm(mins(v.startAt, new Date().toISOString())) + '</span><small> on site</small></div>';
-  if (st === "done") clock = '<div class="clock">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (j.hours > 0 ? '<small> (budget ' + j.hours + ' h)</small>' : "") + '</div>';
+  if (st === "done") clock = '<div class="clock">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (budOf(j) > 0 ? '<small> (budget ' + budOf(j) + ' h)</small>' : "") + '</div>';
   if (st === "skipped") clock = '<div class="clock" style="color:var(--amber)">Skipped: ' + esc(v.skipReason || "no reason") + '</div>';
   let acts = "";
   if (st === "todo") acts = '<button class="btn big" data-start="' + esc(j.id) + '">▶ Start</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button>';
@@ -218,7 +220,7 @@ function jobHtml(j) {
   const pend = v && v._pending ? '<div class="sync wait">⏳ Waiting for signal. It will save by itself.</div>' : (v ? '<div class="sync">Saved' + (v.byName ? " by " + esc(v.byName) : "") + "</div>" : "");
   return '<article class="job ' + st + '" id="j_' + esc(j.id) + '"><div class="top"><h3>' + esc(j.client) + '</h3><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + sa + tag + "</span></div>" +
     (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
-    '<div class="meta">' + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") + (winOf(j) ? '<span class="win">' + esc(winOf(j)) + "</span>" : "") + (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") + (disp[j.id] && (disp[j.id].crew || []).length ? "<span>Crew: " + esc(disp[j.id].crew.join(", ")) + "</span>" : "") +
+    '<div class="meta">' + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") + (winOf(j) ? '<span class="win">' + esc(winOf(j)) + "</span>" : "") + (budOf(j) > 0 ? '<span class="bud">Budget ' + budOf(j) + " h</span>" : "") + (disp[j.id] && (disp[j.id].crew || []).length ? "<span>Crew: " + esc(disp[j.id].crew.join(", ")) + "</span>" : "") +
     (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div>" +
     (j.note ? '<div class="jnote">' + esc(j.note) + "</div>" : "") + clock + repHtml(j, v, st) + need +
     '<textarea data-note="' + esc(j.id) + '" placeholder="Note for the office only. The customer never sees this (saved when you leave the box)">' + esc(n) + "</textarea>" +
@@ -231,7 +233,9 @@ function render() {
   const waiting = allJobs.filter(j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid) && !isDisp(j)).length;
   const anyDisp = allJobs.some(j => ((disp[j.id] || {}).crewIds || []).length);
   const mine = anyDisp && (mineChoice !== null ? mineChoice : mineJobs.length > 0);
-  const jobs = mine ? mineJobs : (anyDisp ? allJobs.filter(isDisp) : allJobs);
+  const jobs0 = mine ? mineJobs : (anyDisp ? allJobs.filter(isDisp) : allJobs);
+  const fin = j => { const st = stateOf(visits[j.id]); return st === "done" || st === "skipped" ? 1 : 0; };
+  const jobs = jobs0.map((j, i) => [j, i]).sort((a, b) => fin(a[0]) - fin(b[0]) || a[1] - b[1]).map(x => x[0]);   // finished stops drop to the bottom so the next one is on top
   $("sub").textContent = dayName(t);
   const notes = [];
   if (anyDisp) notes.push('<div class="acts"><button class="btn ' + (mine ? "" : "alt") + '" data-mine="1">My jobs (' + mineJobs.length + ')</button><button class="btn ' + (mine ? "alt" : "") + '" data-mine="0">All jobs (' + allJobs.length + ')</button></div>');
@@ -266,6 +270,7 @@ function ackHtml() {
 // the office notes that matter for this stop, plus what the last visit used (to pre-fill grass, height, direction)
 async function startInfo(j) {
   const notes = [];
+  const cn = (disp[j.id] || {}).crewNote; if (cn) notes.push({ from: "Note from the office" + ((disp[j.id] || {}).crewNoteBy ? " (" + disp[j.id].crewNoteBy + ")" : ""), text: cn });
   if (j.note) notes.push({ from: "Job note", text: j.note });
   let prefill = {}, petPrior = 0;
   try {
