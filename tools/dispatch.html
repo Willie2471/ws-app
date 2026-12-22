@@ -61,6 +61,9 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 .stop small{display:block;color:var(--mut);font-size:.8rem}
 .pin{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;font-size:.85rem;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .pin.shop{background:#111;font-size:.7rem}
+.sug{opacity:.65;font-style:italic}
+.crew.sug em{background:transparent;border:1px dashed #9AA8A0}
+.box.ok{background:#EAF6EE;border:1px solid #BFE3C9;color:#17422A}
 .pr{display:inline-block;border-radius:6px;padding:1px 6px;font-weight:700;font-size:.74rem}
 .pr.g{background:#DDF3E3;color:#166534}.pr.y{background:#FFF1C9;color:#7A5200}.pr.r{background:#FDE0E0;color:#9B1C1C}.pr.n{background:#EEF2EF;color:var(--mut)}
 .pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:700;white-space:nowrap}
@@ -218,7 +221,7 @@ function render() {
   }
   $("days").innerHTML = h;
   $("pick").value = date;
-  $("notes").innerHTML = oldDateNote() + (sheet ? saNote() : '<div class="box off">The Work Calendar list hasn\'t loaded yet.</div>');
+  $("notes").innerHTML = oldDateNote() + carryNote() + (sheet ? saNote() : '<div class="box off">The Work Calendar list hasn\'t loaded yet.</div>');
 
   // filter dropdowns
   const all = jobsFor(date);
@@ -237,12 +240,12 @@ function render() {
   const allOn = jobs.every(j => sel.has(j.id));
   $("list").innerHTML = '<div class="row hd"><div class="ck"><input type="checkbox" id="all" aria-label="Select all"' + (allOn ? " checked" : "") + '></div><div>Client</div><div>Service</div><div>Time window</div><div>Crew</div><div>Status</div><div>Customer notice</div></div>' +
     jobs.map(j => {
-      const c = crewOf(j), w = winText(j);
+      const c = crewOf(j), w = winText(j), sg = (!w || !c.length) ? sugOf(j) : null;
       return '<div class="row' + (sel.has(j.id) ? " on" : "") + '" data-open="' + esc(j.id) + '"><div class="ck"><input type="checkbox" data-sel="' + esc(j.id) + '"' + (sel.has(j.id) ? " checked" : "") + ' aria-label="Select"></div>' +
         '<div class="cl"><b>' + esc(j.client) + "</b><small>" + esc(j.address || "No address") + "</small>" + (lastLine(j) ? "<small>" + lastLine(j) + "</small>" : "") + "</div>" +
         '<div class="sv">' + esc(j.service || "") + "</div>" +
-        '<div class="win">' + (w ? esc(w) : '<span class="pill none">Set time</span>') + "</div>" +
-        '<div class="crw">' + (c.length ? '<div class="crew">' + c.map(id => "<em>" + esc(nameOf(id)) + "</em>").join("") + "</div>" : '<span class="pill none">Assign</span>') + "</div>" +
+        '<div class="win">' + (w ? esc(w) : sg && sg.s ? '<span class="sug" title="From ' + esc(sg.from) + '">' + esc(t12(sg.s) + (sg.e ? " – " + t12(sg.e) : "")) + "</span>" : '<span class="pill none">Set time</span>') + "</div>" +
+        '<div class="crw">' + (c.length ? '<div class="crew">' + c.map(id => "<em>" + esc(nameOf(id)) + "</em>").join("") + "</div>" : sg && sg.crew && sg.crew.length ? '<div class="crew sug" title="From ' + esc(sg.from) + '">' + sg.crew.map(n => "<em>" + esc(n) + "</em>").join("") + "</div>" : '<span class="pill none">Assign</span>') + "</div>" +
         '<div class="st">' + stPill(j) + '</div><div class="nt sv">' + noticeCell(j) + "</div></div>";
     }).join("");
   renderBar(); renderPop(); renderSide(); renderMap();
@@ -282,6 +285,46 @@ function lastBlock(j) {
   return h + "</div>";
 }
 
+
+
+/* ---------- carry-over from the last visit ---------- */
+let hist = [], histIdx = null;
+function carryIdx() {   // repeat jobs (same customer, address and service), newest first, from dispatch records of the last 6 weeks
+  if (histIdx) return histIdx;
+  const top = {}, m = {};
+  hist.forEach(r => { if (typeof r.order === "number") top[r.date] = Math.max(top[r.date] || 0, r.order + 1); });
+  hist.forEach(r => {
+    if (!r.start || !(r.crewIds || []).length || r.status === "gone") return;
+    const k = nrm(r.client) + "|" + nrm(r.address) + "|" + nrm(r.service);
+    (m[k] = m[k] || []).push({ ...r, frac: typeof r.order === "number" && top[r.date] ? r.order / top[r.date] : 0.5 });
+  });
+  Object.values(m).forEach(a => a.sort((x, y) => x.date < y.date ? 1 : -1));
+  return histIdx = m;
+}
+// Only fills what the job does not have yet. SA's date, service and status are never touched.
+function sugOf(j) {
+  const r = recOf(j), needT = !r.start, needC = !(r.crewIds || []).length; if (!needT && !needC) return null;
+  const a = carryIdx()[nrm(j.client) + "|" + nrm(j.address) + "|" + nrm(j.service)]; if (!a) return null;
+  const h = a.find(x => x.date < j.date && x.id !== j.id); if (!h) return null;
+  return { s: needT ? h.start : "", e: needT ? (h.end || "") : "", crewIds: needC ? h.crewIds : null, crew: needC ? (h.crew || []) : null, from: h.date, frac: h.frac };
+}
+const sugList = () => jobsFor(date).filter(j => !isDisp(j) && !saDisp(j)).map(j => ({ j, g: sugOf(j) })).filter(x => x.g);
+function carryNote() {
+  const n = sugList().length; if (!n) return "";
+  return '<div class="box ok">' + n + " repeat job" + (n > 1 ? "s have" : " has") + " last visit's time window and crew ready (gray italics below). Nothing goes to customers until you dispatch. <button class=\"btn sm\" data-carry=\"1\">Use them</button></div>";
+}
+async function acceptCarry() {
+  const L = sugList(); if (!L.length) return;
+  if (!confirm("Fill in last visit's time window and crew for " + L.length + " job" + (L.length > 1 ? "s" : "") + "? You can still change any of them, and nothing is sent until you dispatch.")) return;
+  const frac = {}; L.forEach(x => { frac[x.j.id] = x.g.frac; });
+  await commit(L.map(x => [x.j, { ...(x.g.s ? { start: x.g.s, end: x.g.e } : {}), ...(x.g.crewIds ? { crewIds: x.g.crewIds, crew: x.g.crew } : {}) }]));
+  const st = j => (L.find(x => x.j.id === j.id) || {}).g;
+  const all = jobsFor(date).slice().sort((a, b) => {
+    const sa = (winOf(a).s || (st(a) && st(a).s) || "99:99"), sb = (winOf(b).s || (st(b) && st(b).s) || "99:99");
+    return sa < sb ? -1 : sa > sb ? 1 : (frac[a.id] == null ? .5 : frac[a.id]) - (frac[b.id] == null ? .5 : frac[b.id]);
+  });
+  await commit(all.map((j, n) => [j, { order: n }]));
+}
 
 /* ---------- route map ---------- */
 const SHOP_ADDR = "5780 Palm St, Mims, FL 32754";
@@ -465,6 +508,7 @@ document.addEventListener("click", async e => {
     if (b && b.id === "pw") { date = shift(date, -7); listen(); }
     else if (b && b.id === "nw") { date = shift(date, 7); listen(); }
     else if (b && b.id === "today") { date = todayET(); listen(); }
+    else if (b && d.carry) { await acceptCarry(); }
     else if (b && b.id === "mapbtn") { mapOn = !mapOn; renderMap(); }
     else if (b && b.id === "optim") { await optimize(); }
     else if (b && d.day) { date = d.day; sel.clear(); pop = null; openId = null; listen(); }
@@ -522,6 +566,7 @@ function listen() {
   render();
   if (!db || wkKey === ws) return;
   wkKey = ws;
+  if (!window._histOn) { window._histOn = 1; onSnapshot(query(collection(db, "dispatch"), where("date", ">=", shift(todayET(), -42))), s => { hist = s.docs.map(d => ({ id: d.id, ...d.data() })); histIdx = null; render(); }, () => {}); }
   unsubs.forEach(u => u()); unsubs = []; disp = {};
   unsubs.push(onSnapshot(query(collection(db, "dispatch"), where("date", ">=", ws), where("date", "<=", shift(ws, 6))), s => { disp = {}; s.docs.forEach(d => { disp[d.id] = d.data(); }); render(); }, () => {}));
 }
