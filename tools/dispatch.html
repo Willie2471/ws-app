@@ -247,11 +247,13 @@ function renderBar() {
     '<button class="btn sm go" data-act="dispatch">Dispatch</button><button class="btn sm" data-act="undo">Back to pending</button>' +
     '<button class="btn sm x" data-act="clear">Clear</button></div>';
 }
+const BLOCKS = [["06:00", "09:00", "6–9 AM"], ["07:00", "11:00", "7–11 AM"], ["12:00", "15:00", "12–3 PM"], ["16:00", "19:00", "4–7 PM"]];   // customer arrival windows, not budget time
+const blockBtns = (cur) => '<div class="chips" style="margin-bottom:8px">' + BLOCKS.map(b => '<button class="chip' + (cur && cur[0] === b[0] && cur[1] === b[1] ? " on" : "") + '" data-blk="' + b[0] + "-" + b[1] + '">' + b[2] + "</button>").join("") + "</div>";
 function renderPop() {
   if (!pop || !selJobs().length) { $("popBox").innerHTML = ""; return; }
   if (pop === "time") {
     $("popBox").innerHTML = '<div class="pop"><h3>Set arrival times for ' + selJobs().length + ' job' + (selJobs().length > 1 ? "s" : "") + '</h3>' +
-      '<div class="seg"><button data-pm="same" class="' + (popMode === "same" ? "on" : "") + '">Same window for all</button><button data-pm="stagger" class="' + (popMode === "stagger" ? "on" : "") + '">One after another</button></div>' +
+      '<label>Arrival window</label>' + blockBtns(popMode === "same" ? [window._tS || "06:00", window._tE || "06:30"] : null) + '<div class="seg"><button data-pm="same" class="' + (popMode === "same" ? "on" : "") + '">Same window for all</button><button data-pm="stagger" class="' + (popMode === "stagger" ? "on" : "") + '">One after another</button></div>' +
       '<div class="two"><div><label>' + (popMode === "same" ? "From" : "First job starts") + '</label><input type="time" id="tS" value="' + esc(pop === "time" && window._tS || "06:00") + '"></div>' +
       (popMode === "same" ? '<div><label>Until</label><input type="time" id="tE" value="' + esc(window._tE || "06:30") + '"></div>' :
         '<div><label>Window for each (minutes)</label><input type="number" id="tL" min="5" step="5" value="' + esc(window._tL || 30) + '"></div>') + "</div>" +
@@ -300,7 +302,7 @@ function renderSide() {
   const changed = n && n.window && winText(j) && n.window !== winText(j);
   $("sideBox").innerHTML = '<div class="shade" data-close="1"></div><aside class="side"><button class="x" data-close="1" aria-label="Close">✕</button>' +
     "<h2>" + esc(j.client) + '</h2><div class="kv">' + esc(j.address || "No address") + "<br>" + esc(j.service || "") + (+j.hours ? " · " + j.hours + " h budgeted" : "") + "<br>SA status: " + esc(j.saStatus || "Added in the app") + "</div>" +
-    '<div class="sec"><b>Time window</b><div class="two"><input type="time" id="sS" value="' + esc(w.s) + '" aria-label="From"><input type="time" id="sE" value="' + esc(w.e) + '" aria-label="Until"></div>' +
+    '<div class="sec"><b>Time window</b>' + blockBtns([w.s, w.e]) + '<div class="two"><input type="time" id="sS" value="' + esc(w.s) + '" aria-label="From"><input type="time" id="sE" value="' + esc(w.e) + '" aria-label="Until"></div>' +
     '<div style="margin-top:8px"><button class="btn sm" data-act="savetime">Save time</button></div></div>' +
     '<div class="sec"><b>Crew</b><div class="chips">' + people.map(p => '<button class="chip' + (c.includes(p.id) ? " on" : "") + '" data-tog="' + esc(j.id) + '" data-p="' + esc(p.id) + '">' + esc(p.name) + "</button>").join("") + "</div></div>" +
     '<div class="sec"><b>Status</b><div>' + stPill(j) + '</div><div style="margin-top:8px">' +
@@ -357,6 +359,7 @@ document.addEventListener("click", async e => {
     else if (b && d.day) { date = d.day; sel.clear(); pop = null; openId = null; listen(); }
     else if (b && d.contacted) { try { await setDoc(doc(db, "dispatch", d.contacted), { notice: { contacted: { by: myName, at: new Date().toISOString() } } }, { merge: true }); } catch { alert("Couldn't save. Check your signal and try again."); } }
     else if (b && d.pop !== undefined) { pop = d.pop || null; if (pop === "crew") window._pc = new Set(); render(); }
+    else if (b && d.blk) { const [bs, be] = d.blk.split("-"); if (pop === "time") { popMode = "same"; window._tS = bs; window._tE = be; render(); } else if ($("sS")) { $("sS").value = bs; $("sE").value = be; document.querySelectorAll("[data-blk]").forEach(x => x.classList.toggle("on", x.dataset.blk === d.blk)); } }
     else if (b && d.pm) { popMode = d.pm; keepTime(); render(); }
     else if (b && d.pc) { window._pc = window._pc || new Set(); window._pc.has(d.pc) ? window._pc.delete(d.pc) : window._pc.add(d.pc); renderPop(); }
     else if (b && d.act) {
