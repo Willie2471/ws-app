@@ -69,11 +69,19 @@ function calTick(force) {
     var jobsJson = JSON.stringify(jobs), moneyJson = JSON.stringify(money), coveredJson = JSON.stringify(covered);
     var effJson = JSON.stringify(cmpEfficiency_(visits));
     var sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, jobsJson + '|' + moneyJson + '|' + coveredJson + '|' + effJson));
-    if (!force && props.getProperty('CAL_SIG') === sig) return 'No change.';
+    // When SA's newest Pending report arrived. The board shows it, and notices pause if it gets old. Stored even when no job changed.
+    var seenNow = String(latest || '');
+    if (!force && props.getProperty('CAL_SIG') === sig) {
+      if (seenNow && props.getProperty('CAL_SEEN') !== seenNow) {
+        var rs = api_(FS + '/config/calendar?updateMask.fieldPaths=saSeen', { method: 'patch', payload: { fields: { saSeen: { stringValue: seenNow } } } });
+        if (rs.code === 200) props.setProperty('CAL_SEEN', seenNow);
+      }
+      return 'No change.';
+    }
     var now = new Date().toISOString();
     var r1 = api_(FS + '/config/calendar', { method: 'patch', payload: { fields: {
       syncedAt: { stringValue: now }, count: { integerValue: String(jobs.length) }, json: { stringValue: jobsJson },
-      covered: { stringValue: coveredJson } } } });
+      covered: { stringValue: coveredJson }, saSeen: { stringValue: seenNow } } } });
     if (r1.code !== 200) throw new Error('calendar write ' + r1.code + ' ' + String(r1.body).slice(0, 200));
     var r2 = api_(FS + '/config/calendarMoney', { method: 'patch', payload: { fields: {
       syncedAt: { stringValue: now }, json: { stringValue: moneyJson } } } });
@@ -81,7 +89,7 @@ function calTick(force) {
     var r3 = api_(FS + '/config/efficiency', { method: 'patch', payload: { fields: {
       syncedAt: { stringValue: now }, json: { stringValue: effJson } } } });
     if (r3.code !== 200) throw new Error('efficiency write ' + r3.code + ' ' + String(r3.body).slice(0, 200));
-    props.setProperty('CAL_SIG', sig);
+    props.setProperty('CAL_SIG', sig); props.setProperty('CAL_SEEN', seenNow);
     return 'Published ' + jobs.length + ' job(s), ' + visits.length + ' completed visit(s).' + (cmpNote ? ' ' + cmpNote : '');
   } finally { lock.releaseLock(); }
 }

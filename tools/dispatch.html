@@ -205,7 +205,7 @@ function render() {
   }
   $("days").innerHTML = h;
   $("pick").value = date;
-  $("notes").innerHTML = sheet ? "" : '<div class="box off">The Work Calendar list hasn\'t loaded yet.</div>';
+  $("notes").innerHTML = sheet ? saNote() : '<div class="box off">The Work Calendar list hasn\'t loaded yet.</div>';
 
   // filter dropdowns
   const all = jobsFor(date);
@@ -263,6 +263,16 @@ function renderPop() {
 }
 
 /* ---------- side panel ---------- */
+// When SA's newest Pending report arrived (written by the relay as "YYYY-MM-DDTHH:MM", New York time).
+function saNote() {
+  const s = sheet && sheet.saSeen; if (!s) return "";
+  const at = new Date(s), nowNY = new Date(new Date().toLocaleString("en-US", { timeZone: TZ }));
+  if (isNaN(at)) return "";
+  const hrs = (nowNY - at) / 36e5, when = at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return hrs > 3
+    ? '<div class="box warn">SA\'s schedule was last updated ' + esc(when) + '. Customer notices are paused until SA sends a fresh Pending report.</div>'
+    : '<div class="kv" style="margin:0 0 8px">SA schedule updated ' + esc(when) + '. Moves, skips and cancels are made in SA and show here after its next report.</div>';
+}
 function renderSide() {
   const j = openId && jobsFor(date).find(x => x.id === openId);
   if (!j) { $("sideBox").innerHTML = ""; return; }
@@ -281,6 +291,7 @@ function renderSide() {
     '<div class="sec"><b>Status</b><div>' + stPill(j) + '</div><div style="margin-top:8px">' +
     (isDisp(j) ? '<button class="btn alt sm" data-act="undo1">Back to pending</button>' : saDisp(j) ? "" : '<button class="btn sm" data-act="dispatch1">Dispatch this job</button>') + "</div></div>" +
     '<div class="sec"><b>Customer notice</b><div class="kv">' + nt + "</div>" + (changed ? '<div class="box warn" style="margin-top:8px">The customer was told ' + esc(n.window) + ". The time is now " + esc(winText(j)) + ".</div>" : "") + "</div>" +
+    '<div class="sec"><b>Schedule changes</b><div class="kv">To move, skip or cancel this job, change it in SA. It shows here after SA\'s next report. The app only holds the time window, crew and dispatch status.</div></div>' +
     '<div class="sec"><b>Order for the crew</b><div class="chips"><button class="btn alt sm" data-up="' + esc(j.id) + '"' + (i === 0 ? " disabled" : "") + '>↑ Earlier</button><button class="btn alt sm" data-dn="' + esc(j.id) + '"' + (i === list.length - 1 ? " disabled" : "") + ">↓ Later</button></div></div></aside>";
 }
 

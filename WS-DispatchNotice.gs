@@ -16,6 +16,7 @@
  * SETUP: pick  setupDispatchNotice  and Run once. Use  dispatchNoticePreview  to see what WOULD be sent without sending anything.
  */
 var DN_TZ = 'America/New_York';
+var DN_STALE_H = 3;      // no notices if SA's Pending report is older than this many hours
 var DN_HOUR = 9;                      // notice goes out at 9 AM the day before
 var DN_FROM_NAME = 'WS Lawn Care Services';
 var DN_GONE = { 'Moved': 1, 'Dropped': 1, 'Cancelled': 1, 'Left Pending': 1 };
@@ -170,6 +171,11 @@ function dnTick(dry) {
     // current SA job list (published by WS-Calendar)
     var cal = api_(FS + '/config/calendar'); if (cal.code !== 200) return 'Could not read config/calendar (' + cal.code + ').';
     var jobs = []; try { jobs = JSON.parse(dnBody_(cal).fields.json.stringValue || '[]'); } catch (e) { return 'Job list unreadable: ' + e + ' ' + String(cal.body).slice(0, 120); }
+    var seen = String((((dnBody_(cal) || {}).fields || {}).saSeen || {}).stringValue || '');
+    if (seen && !dry) {
+      var seenMs = 0; try { seenMs = Utilities.parseDate(seen, DN_TZ, "yyyy-MM-dd'T'HH:mm").getTime(); } catch (e) {}
+      if (seenMs && (Date.now() - seenMs) / 36e5 > DN_STALE_H) return 'Paused: SA schedule is older than ' + DN_STALE_H + ' hours (last report ' + seen + '). Notices resume after the next SA Pending report.';
+    }
     var byId = {}, byKey = {};
     var ident = function (j) { return nNorm_(j.client) + '|' + nStreet_(j.address) + '|' + nNorm_(j.service); };   // SA keys include the date, so a moved job is found by client + address + service
     jobs.forEach(function (j) { byId[dnVid_(j.date, j.key)] = j; (byKey[ident(j)] = byKey[ident(j)] || []).push(j); });
