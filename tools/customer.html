@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Customer history</title>
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<style>
+:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--amber:#B45309;--amb-bg:#FEF3C7;--red:#B42318;--red-bg:#FDE8E6;--blue:#27458F}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 40px}
+[hidden]{display:none!important}
+button,input,select{font:inherit}
+.wrap{max-width:820px;margin:0 auto;padding:0 14px}
+h1{margin:0;font-size:1.35rem;color:var(--gd)}
+.hd{padding:16px 0 6px}.sub{color:var(--mut);font-size:.84rem;margin-top:3px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+input,select{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;min-height:44px}
+#q{flex:1;min-width:220px}
+.btn{border:0;border-radius:12px;padding:10px 16px;font-weight:700;background:var(--g);color:#fff;min-height:44px;cursor:pointer}
+.btn.alt{background:#fff;color:var(--gd);border:1px solid var(--line)}
+.list button.c{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+h2{font-size:1rem;margin:0 0 8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:.82rem;font-weight:600;color:var(--gd)}
+.chip.w{background:var(--red-bg);border-color:#F2B8B2;color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em}
+td.r,th.r{text-align:right}
+tr.dup td{background:var(--red-bg)}
+.ev{display:grid;grid-template-columns:128px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.ev:first-child{border-top:0}
+.ev .t{color:var(--mut);font-size:.8rem;font-weight:600}
+.ev b{display:block}.ev small{color:var(--mut);display:block;margin-top:2px;line-height:1.35}
+.ev .ph a{display:inline-block;margin:6px 6px 0 0}.ev .ph img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.tag{display:inline-block;font-size:.64rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:#E7ECE8;color:var(--mut);margin-right:6px}
+.tag.v{background:#E8EEFB;color:var(--blue)}.tag.s{background:#DDF3E3;color:#166534}.tag.n{background:#FFF1C9;color:#7A5200}.tag.x{background:var(--red-bg);color:var(--red)}
+.box{border-radius:12px;padding:10px 12px;margin:8px 0;font-size:.86rem;background:#EEF2EF;color:var(--mut);border:1px solid var(--line)}
+#stmt{display:none}
+@media print{
+  body{background:#fff}
+  .wrap>*:not(#stmt){display:none!important}
+  #stmt{display:block!important}
+}
+#stmt h1{color:#000;font-size:1.3rem}#stmt .meta{color:#333;margin:4px 0 14px;font-size:.9rem}#stmt .tot{text-align:right;font-weight:700;margin-top:10px}
+@media(max-width:560px){.ev{grid-template-columns:1fr;gap:2px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd"><h1>Customer history</h1><div class="sub">Every visit, charge and message for one customer, with time stamps. Admin and office only.</div></div>
+  <div class="bar"><input id="q" type="search" placeholder="Type a customer name (Last, First)" autocomplete="off"><select id="mon" aria-label="Month"></select><button class="btn alt" id="print" hidden>Print statement</button></div>
+  <div class="list" id="pick"></div>
+  <div id="out"></div>
+  <div id="stmt"></div>
+</div>
+<script src="../firebase-config.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TZ = "America/New_York";
+const nrm = x => String(x == null ? "" : x).toLowerCase().replace(/[^a-z0-9]/g, "");
+const dt = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }); };
+const tm = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }); };
+const dayL = iso => iso ? new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "";
+const money = n => "$" + (+n || 0).toFixed(2);
+const mins = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
+const hm = m => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
+let db = null, names = [], cur = null, data = null;
+
+function render() {
+  if (!cur || !data) { $("out").innerHTML = ""; $("print").hidden = true; return; }
+  const mon = $("mon").value;   // "" = all
+  const inMon = iso => !mon || String(iso || "").slice(0, 7) === mon;
+  const ch = data.sa.filter(x => inMon(x.completedDate || x.jobDate)).sort((a, b) => (a.completedDate || a.jobDate) < (b.completedDate || b.jobDate) ? -1 : 1);
+  const seen = {}, dupIds = new Set();
+  ch.forEach(x => { const k = nrm(x.address) + "|" + nrm(x.service) + "|" + (x.jobDate || x.completedDate); if (seen[k]) { dupIds.add(seen[k]); dupIds.add(x.jobId); } else seen[k] = x.jobId; });
+  const total = ch.reduce((s, x) => s + (+x.amount || 0), 0);
+  const ev = [];
+  data.sa.filter(x => inMon(x.completedDate || x.jobDate)).forEach(x => ev.push({ ts: x.receivedAt || (x.completedDate + "T12:00:00"), kind: "s", html: "<b>" + esc(x.service) + " completed in SA</b><small>" + esc(x.address) + " · job date " + esc(dayL(x.jobDate)) + " · completed " + esc(dayL(x.completedDate)) + (x.assigned ? " · " + esc(x.assigned) : "") + " · " + money(x.amount) + (dupIds.has(x.jobId) ? ' · <span class="tag x">same job twice in SA</span>' : "") + "<br>Job ID " + esc(x.jobId) + "</small>" }));
+  data.visits.filter(v => inMon(v.date)).forEach(v => {
+    const photos = ((v.rep || {}).photos || []);
+    const body = v.status === "skipped" ? "<b>Skipped: " + esc(v.service) + "</b><small>" + esc(v.skipReason || "no reason given") + (v.byName ? " · " + esc(v.byName) : "") + "</small>"
+      : "<b>Crew on site: " + esc(v.service) + "</b><small>" + esc(v.address) + (v.startAt ? " · " + esc(tm(v.startAt)) + (v.endAt ? " – " + esc(tm(v.endAt)) + " (" + hm(mins(v.startAt, v.endAt)) + ")" : " – not finished") : "") + (v.byName ? " · " + esc(v.byName) : "") + (v.note ? "<br>Note: " + esc(v.note) : "") + "</small>" +
+        (photos.length ? '<div class="ph">' + photos.map(u => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="Visit photo" loading="lazy"></a>').join("") + "</div>" : "");
+    ev.push({ ts: v.startAt || (v.date + "T12:00:00"), kind: "v", html: body });
+  });
+  data.disp.filter(d => d.notice && d.notice.at && inMon(d.date)).forEach(d => ev.push({ ts: d.notice.at, kind: "n", html: "<b>Day-before notice " + (d.notice.status === "test" ? "(test) " : "") + "sent for " + esc(dayL(d.date)) + "</b><small>Arrival window " + esc(d.notice.window || "") + (d.notice.to ? " · to " + esc(d.notice.to) : "") + "</small>" }));
+  ev.sort((a, b) => a.ts < b.ts ? 1 : -1);
+  const tag = { s: "SA", v: "Crew", n: "Notice" };
+  $("print").hidden = false;
+  $("out").innerHTML = '<div class="card"><h2>' + esc(cur) + '</h2><div class="chips"><span class="chip">' + ch.length + " charge" + (ch.length === 1 ? "" : "s") + " · " + money(total) + '</span><span class="chip">' + data.visits.filter(v => inMon(v.date)).length + ' crew visits</span>' + (dupIds.size ? '<span class="chip w">' + dupIds.size + " charges look duplicated</span>" : "") + "</div></div>" +
+    '<div class="card"><h2>Charges</h2>' + (ch.length ? "<table><tr><th>Completed</th><th>Service</th><th>Address</th><th class='r'>Amount</th></tr>" + ch.map(x => "<tr" + (dupIds.has(x.jobId) ? ' class="dup"' : "") + "><td>" + esc(dayL(x.completedDate || x.jobDate)) + "</td><td>" + esc(x.service) + "</td><td>" + esc(x.address) + "</td><td class='r'>" + money(x.amount) + "</td></tr>").join("") + "<tr><td colspan='3'><b>Total</b></td><td class='r'><b>" + money(total) + "</b></td></tr></table>" : '<div class="box">No completed jobs from SA for this period.</div>') + "</div>" +
+    '<div class="card"><h2>Timeline</h2>' + (ev.length ? ev.map(e => '<div class="ev"><div class="t">' + esc(dt(e.ts)) + '</div><div><span class="tag ' + e.kind + '">' + tag[e.kind] + "</span>" + e.html + "</div></div>").join("") : '<div class="box">Nothing recorded for this period.</div>') + "</div>";
+  $("stmt").innerHTML = "<h1>WS Lawn Care Services, LLC</h1><div class='meta'>Account statement for <b>" + esc(cur) + "</b><br>Period: " + esc(mon ? new Date(mon + "-15T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }) : "All recorded visits") + " · printed " + esc(new Date().toLocaleDateString("en-US", { timeZone: TZ })) + "</div>" +
+    "<table><tr><th>Completed</th><th>Service</th><th>Address</th><th class='r'>Amount</th></tr>" + ch.map(x => "<tr><td>" + esc(dayL(x.completedDate || x.jobDate)) + "</td><td>" + esc(x.service) + "</td><td>" + esc(x.address) + "</td><td class='r'>" + money(x.amount) + "</td></tr>").join("") + "</table><div class='tot'>Total " + money(total) + "</div>" +
+    "<div class='meta' style='margin-top:18px'>Questions? Call or text 321.209.0668 · support@wslawncareservicesllc.com</div>";
+}
+function months() {
+  const set = new Set();
+  data.sa.forEach(x => set.add(String(x.completedDate || x.jobDate).slice(0, 7))); data.visits.forEach(v => set.add(String(v.date).slice(0, 7)));
+  const list = [...set].filter(Boolean).sort().reverse(), keep = $("mon").value;
+  $("mon").innerHTML = '<option value="">All time</option>' + list.map(m => '<option value="' + m + '">' + new Date(m + "-15T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }) + "</option>").join("");
+  $("mon").value = list.includes(keep) ? keep : (list[0] || "");
+}
+async function load(name) {
+  cur = name; data = null; $("pick").innerHTML = ""; $("q").value = name; $("out").innerHTML = '<div class="box">Loading…</div>';
+  history.replaceState(null, "", "?c=" + encodeURIComponent(name));
+  const q = c => getDocs(query(collection(db, c), where("client", "==", name))).then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => []);
+  const [sa, visits, disp] = await Promise.all([q("saDone"), q("visits"), q("dispatch")]);
+  data = { sa, visits, disp }; months(); render();
+}
+function suggest() {
+  const t = nrm($("q").value); if (!t) { $("pick").innerHTML = ""; return; }
+  const hit = names.filter(n => nrm(n).includes(t)).slice(0, 8);
+  $("pick").innerHTML = hit.map(n => '<button class="c" data-n="' + esc(n) + '">' + esc(n) + "</button>").join("") + (hit.some(n => nrm(n) === t) ? "" : '<button class="c" data-n="' + esc($("q").value.trim()) + '">Search for exactly: ' + esc($("q").value.trim()) + "</button>");
+}
+$("q").addEventListener("input", suggest);
+$("q").addEventListener("keydown", e => { if (e.key === "Enter" && $("q").value.trim()) { const h = names.find(n => nrm(n) === nrm($("q").value)); load(h || $("q").value.trim()); } });
+$("pick").addEventListener("click", e => { const b = e.target.closest("button"); if (b) load(b.dataset.n); });
+$("mon").addEventListener("change", render);
+$("print").addEventListener("click", () => window.print());
+try {
+  const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app); db = getFirestore(app);
+  onAuthStateChanged(auth, async u => {
+    if (!u) return;
+    try { const s = await getDoc(doc(db, "config", "calendar")); names = [...new Set(JSON.parse(s.data().json || "[]").map(j => j.client).filter(Boolean))].sort(); } catch {}
+    const c = new URLSearchParams(location.search).get("c"); if (c) load(c);
+  });
+} catch (e) { console.warn(e); }
+</script>
+</body>
+</html>

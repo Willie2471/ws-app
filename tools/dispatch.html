@@ -457,7 +457,7 @@ function renderSide() {
   else if (n && n.status) nt = (n.status === "test" ? "Test notice sent (went to Willie only) " : "Sent ") + esc(n.at ? new Date(n.at).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "") + (n.window ? " for " + esc(n.window) : "") + ".";
   const changed = n && n.window && winText(j) && n.window !== winText(j);
   $("sideBox").innerHTML = '<div class="shade" data-close="1"></div><aside class="side"><button class="x" data-close="1" aria-label="Close">✕</button>' +
-    "<h2>" + esc(j.client) + '</h2><div class="kv">' + esc(j.address || "No address") + "<br>" + esc(j.service || "") + (+j.hours ? " · " + j.hours + " h budgeted" : "") + "<br>SA status: " + esc(j.saStatus || "Added in the app") + "</div>" +
+    "<h2>" + esc(j.client) + '</h2><div class="kv"><a href="customer.html?c=' + encodeURIComponent(j.client) + '" style="font-weight:700">Customer history →</a><br>' + esc(j.address || "No address") + "<br>" + esc(j.service || "") + (+j.hours ? " · " + j.hours + " h budgeted" : "") + "<br>SA status: " + esc(j.saStatus || "Added in the app") + "</div>" +
     '<div class="sec"><b>Time window</b>' + blockBtns([w.s, w.e]) + '<div class="two"><input type="time" id="sS" value="' + esc(w.s) + '" aria-label="From"><input type="time" id="sE" value="' + esc(w.e) + '" aria-label="Until"></div>' +
     '<div style="margin-top:8px"><button class="btn sm" data-act="savetime">Save time</button></div></div>' +
     '<div class="sec"><b>Crew</b><div class="chips">' + people.map(p => '<button class="chip' + (c.includes(p.id) ? " on" : "") + '" data-tog="' + esc(j.id) + '" data-p="' + esc(p.id) + '">' + esc(p.name) + "</button>").join("") + "</div></div>" +

@@ -30,6 +30,7 @@ export const TOOLS = [
   { id: "pinclock",    name: "Crew Clock",          icon: "⏱️", url: "", native: "tools/pinclock.html", adminOnly: false, alwaysOn: true },
   { id: "dispatch",    name: "Dispatch",            icon: "🧭", url: "", native: "tools/dispatch.html", adminOnly: false, officeOnly: true },
   { id: "dayclose",    name: "Day Close",           icon: "✅", url: "", native: "tools/dayclose.html", adminOnly: false, officeOnly: true },
+  { id: "customer",    name: "Customer History",    icon: "👤", url: "", native: "tools/customer.html", adminOnly: false, officeOnly: true },
   { id: "checkin",     name: "Monthly Check-in",    icon: "🤝", url: "", native: "tools/checkin.html", adminOnly: false },
   { id: "pulse",       name: "WS Pulse",            icon: "📈", url: "", native: "tools/pulse.html", adminOnly: true },
   { id: "health",      name: "App Health",          icon: "🩺", url: "", native: "tools/health.html", adminOnly: true },
