@@ -132,7 +132,7 @@ function nEmailHtml_(d) {
     ((d.photoUrls || []).length ? '<p style="font-size:13px;margin-top:16px">&#128247; Photos from today\'s visit are attached.</p>' : '') +
     hr + '<div style="color:' + G + ';font-weight:bold;font-size:14px">Anything You Need To Tell Us?</div>' +
     '<div style="font-size:12px;margin:3px 0 10px">Feel free to reach out to us here with any special request including additional services.</div>' +
-    '<a href="' + NOTIFY_ASK_URL + (d.address ? '#' + encodeURIComponent(String(d.address).split(',')[0]) : '') + '" style="background:#1e6b2e;color:#fff;padding:10px 18px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">Ask Us Here!</a>' +
+    '<a href="' + NOTIFY_ASK_URL + (d.address ? '#' + String(d.address).split(',')[0].replace(/[^A-Za-z0-9 ]/g, '').split(' ').join('_') : '') + '" style="background:#1e6b2e;color:#fff;padding:10px 18px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">Ask Us Here!</a>' +
     '<div style="margin:18px 0 8px"><img src="' + NOTIFY_SHORT + '/email/grass.png" width="560" alt="" style="width:100%;max-width:560px;height:auto;display:block"></div>' +
     '<p style="font-size:12px;color:#555">WS Lawn Care Services, LLC &middot; 321.209.0668 &middot; support@wslawncareservicesllc.com</p></div>';
 }
