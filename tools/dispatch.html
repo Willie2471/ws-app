@@ -183,7 +183,7 @@ const nameOf = id => (people.find(p => p.id === id) || {}).name || "Staff";
 
 function noticeCell(j) {
   const n = recOf(j).notice;
-  if (n && n.status) return n.status === "no contact" ? '<span class="pill err">No contact info</span>' : '<span class="pill disp">Notice sent</span>';
+  if (n && n.status) return n.status === "no contact" ? '<span class="pill err">No contact info</span>' : '<span class="pill disp">' + (n.status === "test" ? "Test notice sent" : n.late ? "Late notice sent" : "Notice sent") + "</span>";
   if (saDisp(j)) return '<span class="muted">SA sends it</span>';
   if (!isDisp(j)) return '<span class="muted">—</span>';
   const due = shift(j.date, -1);
@@ -271,7 +271,7 @@ function renderSide() {
   let nt = "Not sent yet. It goes out the day before at 9 AM once the job is dispatched with a time window.";
   if (saDisp(j)) nt = "SA dispatched this job, so SA sends the notice.";
   else if (n && n.status === "no contact") nt = "No email or phone found for this customer. Contact them yourself.";
-  else if (n && n.status) nt = "Sent " + esc(n.at ? new Date(n.at).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "") + (n.window ? " for " + esc(n.window) : "") + ".";
+  else if (n && n.status) nt = (n.status === "test" ? "Test notice sent (went to Willie only) " : "Sent ") + esc(n.at ? new Date(n.at).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "") + (n.window ? " for " + esc(n.window) : "") + ".";
   const changed = n && n.window && winText(j) && n.window !== winText(j);
   $("sideBox").innerHTML = '<div class="shade" data-close="1"></div><aside class="side"><button class="x" data-close="1" aria-label="Close">✕</button>' +
     "<h2>" + esc(j.client) + '</h2><div class="kv">' + esc(j.address || "No address") + "<br>" + esc(j.service || "") + (+j.hours ? " · " + j.hours + " h budgeted" : "") + "<br>SA status: " + esc(j.saStatus || "Added in the app") + "</div>" +
