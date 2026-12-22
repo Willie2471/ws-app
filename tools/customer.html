@@ -89,7 +89,7 @@ function render() {
     const photos = ((v.rep || {}).photos || []);
     const body = v.status === "skipped" ? "<b>Skipped: " + esc(v.service) + "</b><small>" + esc(v.skipReason || "no reason given") + (v.byName ? " · " + esc(v.byName) : "") + "</small>"
       : "<b>Crew on site: " + esc(v.service) + "</b><small>" + esc(v.address) + (v.startAt ? " · " + esc(tm(v.startAt)) + (v.endAt ? " – " + esc(tm(v.endAt)) + " (" + hm(mins(v.startAt, v.endAt)) + ")" : " – not finished") : "") + (v.byName ? " · " + esc(v.byName) : "") + (v.note ? "<br>Note: " + esc(v.note) : "") + "</small>" +
-        (photos.length ? '<div class="ph">' + photos.map(u => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="Visit photo" loading="lazy"></a>').join("") + "</div>" : "");
+        (photos.length ? '<div class="ph">' + photos.map((u, i) => '<a href="' + esc(u) + '" target="_blank" rel="noopener" style="font-size:.82rem;color:var(--blue)"><img src="' + esc(u) + '" alt="" loading="lazy" onerror="this.remove()"><span style="display:block">Photo ' + (i + 1) + "</span></a>").join("") + "</div>" : "");
     ev.push({ ts: v.startAt || (v.date + "T12:00:00"), kind: "v", html: body });
   });
   data.disp.filter(d => d.notice && d.notice.at && inMon(d.date)).forEach(d => ev.push({ ts: d.notice.at, kind: "n", html: "<b>Day-before notice " + (d.notice.status === "test" ? "(test) " : "") + "sent for " + esc(dayL(d.date)) + "</b><small>Arrival window " + esc(d.notice.window || "") + (d.notice.to ? " · to " + esc(d.notice.to) : "") + "</small>" }));
