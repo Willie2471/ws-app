@@ -125,10 +125,10 @@ function dnMessage_(jobs, late, greet, crewList) {
   var when = (!multi || one) ? 'on ' + date + ', ' + dnWin_(jobs[0]) : 'on ' + date + ': ' + where;
   var names = (crewList || []).map(function (c) { return c.name; }).join(' & ');
   var nm = String(greet || '').replace(/^(Dear|Hello)\s*/, '');
-  return (nm ? 'Hi ' + nm : 'Hello') + ', we wanted to remind you that WS Lawn Care Services, LLC will be coming to work on your property ' + when + '.' +
-    (names ? '\nYour crew: ' + names + '.' : '') +
-    '\n\nA few reminders: leave the back gate open and have pet waste picked up, store patio furniture and kids\' toys, turn sprinklers off during your appointment, and move any vehicle in the mowers\' path (we stay 5 ft away from vehicles on the grass or near driveway edges).' +
-    '\n\nQuestions or changes? Call or text 321.209.0668.\nWe will see you soon!\nWS Lawn Care Services, LLC';
+  return (nm ? 'Hi ' + nm : 'Hello') + ', we wanted to remind you that WS Lawn Care Services, LLC will be coming ' + when + '.' +
+    (names ? ' Your crew: ' + names + '.' : '') +
+    '\nPlease leave the back gate open, pick up pet waste, move vehicles out of the mowers\' path and turn sprinklers off.' +
+    '\nQuestions? Call or text 321.209.0668. See you soon!';
 }
 function dnEmailHtml_(greet, jobs, late, crew) {
   var G = '#21A348', esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
