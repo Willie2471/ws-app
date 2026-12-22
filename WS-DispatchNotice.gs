@@ -25,8 +25,9 @@ function setupDispatchNotice() {
   ScriptApp.newTrigger('dnTick').timeBased().everyMinutes(15).create();
   Logger.log('Mode: ' + (PropertiesService.getScriptProperties().getProperty('NOTIFY_MODE') || 'off') + '. ' + dispatchNoticePreview());
 }
-function dispatchNoticePreview() { return dnTick(true); }
+function dispatchNoticePreview() { var r = dnTick(true); Logger.log(r); return r; }
 
+function dnBody_(r) { var b = r && r.body; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) {} } return b; }
 function dnHash_(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 function dnVid_(date, key) { return date + '_' + dnHash_(String(key)); }       // same id the Crew page, Day Close and Dispatch use
 function dnT12_(t) { if (!t) return ''; var p = String(t).split(':'), h = +p[0], m = +p[1]; return ((h % 12) || 12) + ':' + ('0' + m).slice(-2) + ' ' + (h < 12 ? 'AM' : 'PM'); }
@@ -133,21 +134,21 @@ function dnTick(dry) {
     var now = new Date(), today = Utilities.formatDate(now, DN_TZ, 'yyyy-MM-dd'), nowHM = Utilities.formatDate(now, DN_TZ, 'HH:mm'), hour = +nowHM.slice(0, 2);
     // current SA job list (published by WS-Calendar)
     var cal = api_(FS + '/config/calendar'); if (cal.code !== 200) return 'Could not read config/calendar (' + cal.code + ').';
-    var jobs = []; try { jobs = JSON.parse(cal.body.fields.json.stringValue || '[]'); } catch (e) { return 'Job list unreadable.'; }
+    var jobs = []; try { jobs = JSON.parse(dnBody_(cal).fields.json.stringValue || '[]'); } catch (e) { return 'Job list unreadable: ' + e + ' ' + String(cal.body).slice(0, 120); }
     var byId = {}, byKey = {};
     jobs.forEach(function (j) { byId[dnVid_(j.date, j.key)] = j; (byKey[j.key] = byKey[j.key] || []).push(j); });
     // dispatched docs from today on
     var q = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: { from: [{ collectionId: 'dispatch' }],
       where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'dispatched' } } }, limit: 400 } } });
     if (q.code !== 200) return 'Dispatch query failed ' + q.code;
-    var rows = Array.isArray(q.body) ? q.body : [], docs = [];
+    var qb = dnBody_(q), rows = Array.isArray(qb) ? qb : [], docs = [];
     rows.forEach(function (x) { if (!x.document) return; var d = {}, f = x.document.fields || {}; Object.keys(f).forEach(function (k) { d[k] = nVal_(f[k]); }); d.id = x.document.name.split('/').pop(); if (String(d.date) >= today) docs.push(d); });
     if (!docs.length) return 'Nothing dispatched from today on.';
     var book = dnBook_(), active = [];
 
     docs.forEach(function (d) {
       var manual = String(d.key).indexOf('m:') === 0, job = byId[d.id], gone = false;
-      if (manual) { var mj = api_(FS + '/calendarJobs/' + encodeURIComponent(String(d.key).slice(2))); gone = mj.code !== 200 || (mj.body.fields && mj.body.fields.cancelled && mj.body.fields.cancelled.booleanValue === true); }
+      if (manual) { var mj = api_(FS + '/calendarJobs/' + encodeURIComponent(String(d.key).slice(2))), mf = (dnBody_(mj) || {}).fields || {}; gone = mj.code !== 200 || (mf.cancelled && mf.cancelled.booleanValue === true); }
       else gone = !job || !!DN_GONE[job.flag];
       if (!gone) { active.push(d); return; }
       // SA moved or dropped it: carry crew/time to the new date as Pending, tell Sandra only if the customer was already told
@@ -173,7 +174,9 @@ function dnTick(dry) {
     // group active jobs by contact + day
     var groups = {}, nocontact = [];
     active.forEach(function (d) {
-      var rec = dnFind_(book, d.client, d.address); d._rec = rec;
+      var rec = dnFind_(book, d.client, d.address);
+      if (!rec && String(d.client) === 'Arreola, Willie') rec = { name: 'Willie Arreola', phone: testPhone, email: testEmail, kind: 'Residential' };   // sandbox test client: always goes to the test phone/email
+      d._rec = rec;
       var ck = rec && (rec.phone || rec.email.toLowerCase());
       if (!ck) { nocontact.push(d); return; }
       var g = ck + '|' + d.date; (groups[g] = groups[g] || []).push(d);
@@ -231,7 +234,7 @@ function dispatchNoticeResetTest() {
   var q = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: { from: [{ collectionId: 'dispatch' }],
     where: { fieldFilter: { field: { fieldPath: 'client' }, op: 'EQUAL', value: { stringValue: 'Arreola, Willie' } } }, limit: 100 } } });
   var n = 0;
-  (Array.isArray(q.body) ? q.body : []).forEach(function (x) {
+  (Array.isArray(dnBody_(q)) ? dnBody_(q) : []).forEach(function (x) {
     if (!x.document) return; var id = x.document.name.split('/').pop(), f = x.document.fields || {};
     try { var lid = nVal_(f.notice).logId; if (lid) api_(FS + '/notifyLog/' + encodeURIComponent(lid), { method: 'delete' }); } catch (e) {}
     api_(FS + '/dispatch/' + encodeURIComponent(id) + '?updateMask.fieldPaths=notice', { method: 'patch', payload: { fields: {} } }); n++;
