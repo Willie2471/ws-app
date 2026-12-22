@@ -22,7 +22,7 @@ small{color:#5F6F65;display:block;margin-top:18px;line-height:1.4}
 </div>
 <script>
 (function () {
-  var a = (new URLSearchParams(location.search).get("a") || "").slice(0, 120);
+  var a = ""; try { a = decodeURIComponent(location.hash.slice(1)).slice(0, 120); } catch (e) {}
   var msg = "Hi WS Lawn Care, this is about my service" + (a ? " at " + a : "") + ": ";
   document.getElementById("sms").href = "sms:+13212090668?&body=" + encodeURIComponent(msg);
   if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) document.getElementById("pc").hidden = false;
