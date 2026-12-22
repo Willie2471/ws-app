@@ -286,26 +286,11 @@ function lastBlock(j) {
 /* ---------- route map ---------- */
 const SHOP_ADDR = "5780 Palm St, Mims, FL 32754";
 const PAL = ["#2563EB", "#D97706", "#7C3AED", "#DB2777", "#0891B2"], GREY = "#6B7280";
-let mapOn = false, map = null, mlayer = null, mSig = "", geo = {}, gq = Promise.resolve();
-try { geo = JSON.parse(localStorage.getItem("wsGeo") || "{}"); } catch { geo = {}; }
+let mapOn = false, map = null, mlayer = null, mSig = "", cfgGeo = {};
 const gkey = a => nrm(a);
-function geoOf(a) { const g = geo[gkey(a)]; return g && g.lat ? g : null; }
-function geocode(a) {   // one at a time, about one a second (OpenStreetMap's rule); results are remembered on this device
-  const k = gkey(a), g = geo[k];
-  if (!a || (g && (g.lat || Date.now() - (g.t || 0) < 864e5)) || (window._gp = window._gp || {})[k]) return;
-  window._gp[k] = 1;
-  gq = gq.then(async () => {
-    try {
-      const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=" + encodeURIComponent(a));
-      const j = await r.json();
-      geo[k] = j && j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : { t: Date.now() };
-      try { localStorage.setItem("wsGeo", JSON.stringify(geo)); } catch {}
-    } catch { /* try again next time */ }
-    delete window._gp[k];
-    renderMap();
-    await new Promise(r => setTimeout(r, 1100));
-  });
-}
+// Positions are looked up by the relay (WS-Geocode.gs, every 10 minutes) and saved in config/geo
+function geoOf(a) { const g = cfgGeo[gkey(a)]; return g && g.lat ? g : null; }
+const geocode = () => {};
 function loadLeaflet() {
   return new Promise((res, rej) => {
     if (window.L) return res();
@@ -344,8 +329,8 @@ async function renderMap() {
   $("mapBox").hidden = !mapOn; $("mapbtn").textContent = mapOn ? "Hide map" : "Route map";
   if (!mapOn) return;
   const st = stopsOf(); geocode(SHOP_ADDR); st.forEach(x => geocode(x.j.address));
-  const missing = st.filter(x => !x.g && geo[gkey(x.j.address)] && !geo[gkey(x.j.address)].lat), wait = st.filter(x => !x.g && !geo[gkey(x.j.address)]).length;
-  $("mhint").textContent = (wait ? "Placing " + wait + " address" + (wait > 1 ? "es" : "") + " on the map… " : "") + (missing.length ? missing.length + " address" + (missing.length > 1 ? "es" : "") + " could not be placed. " : "") + "Pin numbers follow each crew's order. Colors are crews. Order for me keeps the customer's time windows, then picks the nearest stop.";
+  const missing = st.filter(x => !x.g && cfgGeo[gkey(x.j.address)] && !cfgGeo[gkey(x.j.address)].lat), wait = st.filter(x => !x.g && !cfgGeo[gkey(x.j.address)]).length;
+  $("mhint").textContent = (wait ? wait + " new address" + (wait > 1 ? "es" : "") + " will appear within 10 minutes. " : "") + (missing.length ? missing.length + " address" + (missing.length > 1 ? "es" : "") + " could not be placed. " : "") + "Pin numbers follow each crew's order. Colors are crews. Order for me keeps the customer's time windows, then picks the nearest stop.";
   $("stops").innerHTML = st.map(x => '<div class="stop"><span class="pin" style="background:' + x.color + '">' + x.n + '</span><div><b>' + esc(x.j.client) + '</b><small>' + esc(winText(x.j) || "No time yet") + " · " + esc(crewOf(x.j).map(nameOf).join(", ") || "Not assigned") + (x.g ? "" : " · not on map") + '</small></div><div class="chips"><button class="btn alt sm" data-up="' + esc(x.j.id) + '" aria-label="Earlier">↑</button><button class="btn alt sm" data-dn="' + esc(x.j.id) + '" aria-label="Later">↓</button></div></div>').join("");
   try { await loadLeaflet(); } catch { $("mhint").textContent = "The map could not load. Check your signal."; return; }
   if (!map) { map = L.map("map", { scrollWheelZoom: false }).setView([28.6, -80.8], 10); L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(map); mlayer = L.layerGroup().addTo(map); }
@@ -551,6 +536,7 @@ try {
     try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists() && s.data().name) myName = s.data().name; } catch {}
     onSnapshot(collection(db, "users"), s => { people = s.docs.map(d => ({ id: d.id, name: d.data().name || (d.data().email || "Staff").split("@")[0] })).sort((a, b) => a.name.localeCompare(b.name)); render(); }, () => {});
     onSnapshot(doc(db, "config", "calendarMoney"), s => { try { money = s.exists() ? JSON.parse(s.data().json || "{}") : {}; } catch { money = {}; } render(); }, () => {});
+    onSnapshot(doc(db, "config", "geo"), s => { try { cfgGeo = s.exists() ? JSON.parse(s.data().json || "{}") : {}; } catch { cfgGeo = {}; } renderMap(); }, () => {});
     onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; render(); }, () => {});
     onSnapshot(collection(db, "calendarJobs"), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {});
     wkKey = ""; listen();
