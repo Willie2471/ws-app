@@ -243,7 +243,7 @@ function render() {
       const c = crewOf(j), w = winText(j), sg = (!w || !c.length) ? sugOf(j) : null;
       return '<div class="row' + (sel.has(j.id) ? " on" : "") + '" data-open="' + esc(j.id) + '"><div class="ck"><input type="checkbox" data-sel="' + esc(j.id) + '"' + (sel.has(j.id) ? " checked" : "") + ' aria-label="Select"></div>' +
         '<div class="cl"><b>' + esc(j.client) + "</b><small>" + esc(j.address || "No address") + "</small>" + (lastLine(j) ? "<small>" + lastLine(j) + "</small>" : "") + "</div>" +
-        '<div class="sv">' + esc(j.service || "") + "</div>" +
+        '<div class="sv">' + esc(j.service || "") + (budgetOf(j) ? '<small style="display:block;color:var(--mut)">' + budgetOf(j) + " h" + (budgetEdited(j) ? " · changed" : "") + "</small>" : "") + "</div>" +
         '<div class="win">' + (w ? esc(w) : sg && sg.s ? '<span class="sug" title="From ' + esc(sg.from) + '">' + esc(t12(sg.s) + (sg.e ? " – " + t12(sg.e) : "")) + "</span>" : '<span class="pill none">Set time</span>') + "</div>" +
         '<div class="crw">' + (c.length ? '<div class="crew">' + c.map(id => "<em>" + esc(nameOf(id)) + "</em>").join("") + "</div>" : sg && sg.crew && sg.crew.length ? '<div class="crew sug" title="From ' + esc(sg.from) + '">' + sg.crew.map(n => "<em>" + esc(n) + "</em>").join("") + "</div>" : '<span class="pill none">Assign</span>') + "</div>" +
         '<div class="st">' + stPill(j) + '</div><div class="nt sv">' + noticeCell(j) + "</div></div>";
@@ -251,6 +251,10 @@ function render() {
   renderBar(); renderPop(); renderSide(); renderMap();
 }
 
+
+/* ---------- budget hours (SA owns the number; an edit here is an override that goes on Sandra's Update SA list) ---------- */
+const budgetOf = j => { const r = recOf(j); return typeof r.budgetHrs === "number" ? r.budgetHrs : (+j.hours || 0); };
+const budgetEdited = j => typeof recOf(j).budgetHrs === "number" && recOf(j).budgetHrs !== (+j.hours || 0);
 
 /* ---------- last service and profit ---------- */
 const nrm = x => String(x == null ? "" : x).toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -459,7 +463,8 @@ function renderSide() {
     '<div class="sec"><b>Crew</b><div class="chips">' + people.map(p => '<button class="chip' + (c.includes(p.id) ? " on" : "") + '" data-tog="' + esc(j.id) + '" data-p="' + esc(p.id) + '">' + esc(p.name) + "</button>").join("") + "</div></div>" +
     '<div class="sec"><b>Status</b><div>' + stPill(j) + '</div><div style="margin-top:8px">' +
     (isDisp(j) ? '<button class="btn alt sm" data-act="undo1">Back to pending</button>' : saDisp(j) ? "" : '<button class="btn sm" data-act="dispatch1">Dispatch this job</button>') + "</div></div>" +
-    lastBlock(j) + '<div class="sec"><b>Customer notice</b><div class="kv">' + nt + "</div>" + (changed ? '<div class="box warn" style="margin-top:8px">The customer was told ' + esc(n.window) + ". The time is now " + esc(winText(j)) + ".</div>" : "") + "</div>" +
+    lastBlock(j) + '<div class="sec"><b>Budget hours</b><div class="two"><input type="number" id="bH" min="0" step="0.25" value="' + esc(budgetOf(j) || "") + '" aria-label="Budget hours"><button class="btn sm" data-act="savebudget">Save hours</button></div><div class="kv" style="margin-top:6px">SA has ' + (+j.hours || 0) + ' h.' + (budgetEdited(j) ? ' <b>Changed here to ' + budgetOf(j) + ' h.</b> It is on Sandra\'s Update SA list.' : '') + ' Reports keep using SA\'s number until SA is updated.</div></div>' +
+    '<div class="sec"><b>Customer notice</b><div class="kv">' + nt + "</div>" + (changed ? '<div class="box warn" style="margin-top:8px">The customer was told ' + esc(n.window) + ". The time is now " + esc(winText(j)) + ".</div>" : "") + "</div>" +
     '<div class="sec"><b>Schedule changes</b><div class="kv">To move, skip or cancel this job, change it in SA. It shows here after SA\'s next report. The app only holds the time window, crew and dispatch status.</div></div>' +
     '<div class="sec"><b>Order for the crew</b><div class="chips"><button class="btn alt sm" data-up="' + esc(j.id) + '"' + (i === 0 ? " disabled" : "") + '>↑ Earlier</button><button class="btn alt sm" data-dn="' + esc(j.id) + '"' + (i === list.length - 1 ? " disabled" : "") + ">↓ Later</button></div></div></aside>";
 }
@@ -536,6 +541,7 @@ document.addEventListener("click", async e => {
         if (en && s && en <= s) return alert("The end time must be after the start.");
         await commit([[j, { start: s, end: en }]]); await reorderByTime();
       }
+      else if (a === "savebudget") { const j = jobsFor(date).find(x => x.id === openId); const v = parseFloat($("bH").value); if (j && v >= 0) await commit([[j, { budgetHrs: v }]]); else alert("Enter the budget hours, for example 1 or 0.5."); }
       else if (a === "dispatch1") { const j = jobsFor(date).find(x => x.id === openId); if (j) await dispatchJobs([j]); }
       else if (a === "undo1") { const j = jobsFor(date).find(x => x.id === openId); if (j) await commit([[j, { status: "pending" }]]); }
     }
