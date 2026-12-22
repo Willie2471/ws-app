@@ -73,6 +73,7 @@ const timeET = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric
 const mins = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 60000));
 const hm = m => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
 
+let fix = null;
 let disp = {}, date = todayET(), sheet = null, manual = [], visits = {}, saDocs = [], saMap = {}, punches = [], db = null, me = null, myName = "Staff", unsubs = [];
 
 /* Same job-to-visit id as the Crew page, so both pages see the same record. */
@@ -119,11 +120,12 @@ function row(j, kind) {
   if (kind === "running") t = '<div class="t">Started ' + esc(timeET(v.startAt)) + ", not finished" + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
   if (kind === "skipped") t = '<div class="why">Skipped: ' + esc(v.skipReason || "no reason given") + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
   const warn = (kind === "skipped" || kind === "none" || kind === "running") && saMap[j.id] ? '<div class="bad">Completed in SA, but the crew did not record it as done. Check this one.</div>' : "";
+  const fixBtn = kind === "skipped" ? "" : '<button class="btn sm alt" data-fix="' + esc(j.id) + '" style="margin-top:8px">' + (kind === "none" ? "Add time" : "Fix time") + "</button>";
   const box = kind === "done" || kind === "extra"
     ? '<label class="chk"><input type="checkbox" data-sa="' + esc(j.id) + '"' + (v.saDone ? " checked" : "") + (inSA(j) ? " disabled checked" : "") + '>In SA</label>' : "";
   return '<div class="row' + (closed && (kind === "done" || kind === "extra") ? " closed" : "") + '"><div class="main"><h3><a href="customer.html?c=' + encodeURIComponent(j.client) + '" style="color:inherit;text-decoration:none">' + esc(j.client) + '</a>' + (inSA(j) ? '<span class="tg">Completed in SA</span>' : "") + "</h3>" +
     '<div class="m">' + [j.address, j.service].filter(Boolean).map(esc).join(" · ") + "</div>" + t +
-    warn + (v.note ? '<div class="n">' + esc(v.note) + "</div>" : "") + "</div>" + box + "</div>";
+    warn + (v.note ? '<div class="n">' + esc(v.note) + "</div>" : "") + (v.timeFixed ? '<div class="m">Time fixed by ' + esc(v.timeFixed.by) + ": " + esc(v.timeFixed.reason || "") + "</div>" : "") + fixBtn + "</div>" + box + "</div>";
 }
 
 
@@ -139,12 +141,12 @@ function updList() {
     const diffTime = !!x.r.start && (x.r.start !== sa.s || (x.r.end || "") !== sa.e), diffBud = bdiff(x);
     const u = x.r.saUpdated, sig = x.r.start + "|" + (x.r.end || "") + "|" + crewTxt(x.r) + "|" + (diffBud ? x.r.budgetHrs : "");
     return { j: x.j, r: x.r, manual, diffTime, diffBud, done: !!(u && u.sig === sig), sig };
-  }).filter(x => x.manual || x.diffTime || x.diffBud || x.done);
+  }).filter(x => x.manual);   // SA no longer needs time windows, crew or budget; only app-only jobs still have to be added for billing
 }
 function updHtml() {
   const L = updList(); if (!L.length) return "";
   const open = L.filter(x => !x.done).length;
-  return "<h2>Update SA (" + open + " to do) <small>The app has a time or crew that SA does not. Change it in SA, then tick it.</small></h2>" + L.map(x => {
+  return "<h2>Add to SA (" + open + " to do) <small>These jobs exist only in the app. Add them in SA so they are invoiced, then tick it.</small></h2>" + L.map(x => {
     const why = x.manual ? "Only in the app. Add it in SA so it is invoiced at month end." : (x.diffTime ? "SA shows " + (winTxtSA(x.j) || "no time") + ". Set it to the window below. " : "") + (x.diffBud ? "Budget hours: SA has " + (+x.j.hours || 0) + " h, the app has " + x.r.budgetHrs + " h. Change it in SA." : "");
     return '<div class="row' + (x.done ? " closed" : "") + '"><div class="main"><h3>' + esc(x.j.client) + "</h3>" +
       '<div class="m">' + [x.j.address, x.j.service].filter(Boolean).map(esc).join(" · ") + "</div>" +
@@ -204,6 +206,30 @@ function render() {
     section("Skipped", "Do not complete. Reschedule or leave pending", g.skipped, "skipped") +
     section("Nothing recorded", "Crew did not tap Start or Skip", g.none, "none") + saLeftHtml(g.saLeft);
   $("copyBar").hidden = false;
+  $("list").insertAdjacentHTML("beforeend", fixHtml());
+}
+/* ---------- Fix time: the app's own start and stop are the record, so a missed tap is corrected here ---------- */
+function etIso(d, t) { const g = new Date(d + "T" + t + ":00Z"), loc = new Date(g.toLocaleString("en-US", { timeZone: "America/New_York" })); return new Date(g.getTime() + (g.getTime() - loc.getTime())).toISOString(); }
+const hh = iso => iso ? new Date(iso).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+function fixHtml() {
+  if (!fix) return "";
+  const j = jobsFor(date).concat(groups().extra).find(x => x.id === fix.id); if (!j) return "";
+  return '<div style="position:fixed;inset:0;background:rgba(10,20,14,.35);z-index:40;display:flex;align-items:flex-end;justify-content:center"><div style="background:#fff;border-radius:18px 18px 0 0;width:100%;max-width:560px;padding:18px 16px 24px">' +
+    "<h2 style=\"margin:0 0 4px\">" + esc(j.client) + '</h2><div class="m">Set the real start and stop. The old times are kept in the record.</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><label>Start<input type="time" data-fx="s" value="' + esc(fix.s) + '" style="width:100%;min-height:44px;border:1px solid #D6DDD8;border-radius:10px;padding:8px"></label><label>Stop<input type="time" data-fx="e" value="' + esc(fix.e) + '" style="width:100%;min-height:44px;border:1px solid #D6DDD8;border-radius:10px;padding:8px"></label></div>' +
+    '<label style="display:block;margin-top:10px">Why? (required)<input type="text" data-fx="r" value="' + esc(fix.r) + '" placeholder="Forgot to tap Finish, phone had no signal..." style="width:100%;min-height:44px;border:1px solid #D6DDD8;border-radius:10px;padding:8px"></label>' +
+    '<div style="display:flex;gap:10px;margin-top:14px"><button class="btn" data-fxsave="1">Save time</button><button class="btn alt" data-fxno="1">Cancel</button></div></div></div>';
+}
+async function saveFix() {
+  const j = jobsFor(date).concat(groups().extra).find(x => x.id === fix.id); if (!j) return;
+  if (!fix.s || !fix.e || fix.e <= fix.s) { alert("Enter a start and a later stop time."); return; }
+  if (!fix.r.trim()) { alert("Say why the time is being fixed."); return; }
+  const v = visits[j.id] || {}, now = new Date().toISOString();
+  const base = v.key ? stripMeta(v) : { key: String(j.key), date, client: j.client || "", address: j.address || "", service: j.service || "", hours: typeof (disp[j.id] || {}).budgetHrs === "number" ? disp[j.id].budgetHrs : (+j.hours || 0), crewNames: (disp[j.id] || {}).crew || [] };
+  try {
+    await setDoc(doc(db, "visits", j.id), { ...base, startAt: etIso(date, fix.s), endAt: etIso(date, fix.e), timeFixed: { by: myName, at: now, reason: fix.r.trim(), was: { startAt: v.startAt || null, endAt: v.endAt || null } }, by: me.uid, byName: v.byName || myName, updatedAt: now });
+    fix = null; render();
+  } catch { alert("Couldn't save. Check your signal and try again."); }
 }
 
 function checklist() {
@@ -216,7 +242,7 @@ function checklist() {
   if (g.running.length) { L.push("", "STARTED, NOT FINISHED – ask crew (" + g.running.length + "):"); g.running.forEach(j => L.push("• " + j.client)); }
   if (g.none.length) { L.push("", "NOTHING RECORDED – check first (" + g.none.length + "):"); g.none.forEach(j => L.push("• " + j.client + (j.address ? " – " + j.address : ""))); }
   const upd = updList().filter(x => !x.done);
-  if (upd.length) { L.push("", "UPDATE IN SA – time / crew (" + upd.length + "):"); upd.forEach(x => L.push("• " + x.j.client + " – " + winTxt(x.r) + (crewTxt(x.r) ? " – " + crewTxt(x.r) : "") + (x.manual ? " (add the job)" : ""))); }
+  if (upd.length) { L.push("", "ADD IN SA – app-only jobs (" + upd.length + "):"); upd.forEach(x => L.push("• " + x.j.client + (x.j.address ? " – " + x.j.address : "") + (x.j.service ? " – " + x.j.service : ""))); }
   const bad = g.skipped.concat(g.none, g.running).filter(j => saMap[j.id]);
   if (bad.length) { L.push("", "CHECK – completed in SA but crew shows skipped / not done (" + bad.length + "):"); bad.forEach(j => L.push("• " + j.client)); }
   const withNotes = g.done.concat(g.extra, g.skipped).filter(j => (visits[j.id] || {}).note);
@@ -224,8 +250,12 @@ function checklist() {
   return L.join("\n");
 }
 
+document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.fx; if (k && fix) fix[k] = e.target.value; });
 document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.fix) { const v = visits[b.dataset.fix] || {}; fix = { id: b.dataset.fix, s: hh(v.startAt), e: hh(v.endAt), r: "" }; render(); return; }
+  if (b.dataset.fxno) { fix = null; render(); return; }
+  if (b.dataset.fxsave) { await saveFix(); return; }
   if (b.id === "prev") { date = shift(date, -1); listen(); }
   else if (b.id === "next" && date < todayET()) { date = shift(date, 1); listen(); }
   else if (b.id === "copy") {

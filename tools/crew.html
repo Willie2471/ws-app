@@ -92,6 +92,7 @@ textarea{min-height:64px;resize:vertical}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { todaysTip } from "../tip.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, collection, query, where }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -122,6 +123,8 @@ function sheetJobs() { try { return sheet ? JSON.parse(sheet.json || "[]") : [];
 const t12 = t => { if (!t) return ""; const [h, m] = String(t).split(":").map(Number); return (h % 12 || 12) + ":" + String(m || 0).padStart(2, "0") + (h >= 12 ? " PM" : " AM"); };
 const winOf = j => { const d = disp[j.id] || {}; return d.start ? t12(d.start) + (d.end ? " – " + t12(d.end) : "") : ""; };
 const budOf = j => typeof (disp[j.id] || {}).budgetHrs === "number" ? disp[j.id].budgetHrs : (+j.hours || 0);   // the app's number; SA's is only the starting value
+let myRole = "staff", myPunches = null, denied = false;
+const clockedIn = () => { const m = (myPunches || []).filter(p => !p.voided).sort((a, b) => a.at < b.at ? -1 : 1); return m.length && m[m.length - 1].type === "in"; };
 const isDisp = j => (disp[j.id] || {}).status === "dispatched" || !!visits[j.id];
 const gone = j => j.flag === "Moved" || j.flag === "Dropped" || j.flag === "Cancelled" || j.flag === "Left Pending";
 // A short stable id for a job, so the same job always maps to the same visit record.
@@ -253,13 +256,21 @@ function render() {
   // keep typing state and scroll position steady across live updates
   const y = window.scrollY, ad = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {}, active = ad.note || ad.repnote || ad.repx || null, activeKey = ad.repx ? "repx" : ad.repnote ? "repnote" : "note";
   const openRep = new Set(Array.from(document.querySelectorAll("details.rep:not([open])")).map(d => d.closest("article") && d.closest("article").id));
-  $("list").innerHTML = jobs.map(jobHtml).join("") + ackHtml();
+  $("list").innerHTML = jobs.map(jobHtml).join("") + ackHtml() + deniedHtml();
   openRep.forEach(id => { const d = id && document.querySelector("#" + id + " details.rep"); if (d) d.removeAttribute("open"); });
   if (active) { const el = document.querySelector("[data-" + activeKey + '="' + active + '"]'); if (el) { el.focus(); const l = el.value.length; try { el.setSelectionRange(l, l); } catch {} } }
   window.scrollTo(0, y);
 }
 
 /* ----- Start: read the office notes first, form pre-filled from the last visit ----- */
+function deniedHtml() {
+  if (!denied) return "";
+  const tip = (todaysTip() || {}).text || "";
+  return '<div class="shade"><div class="sheet"><h2>Clock in first</h2><div class="n" style="background:#FDF0EE;border-color:#E9B4AC;color:#7A1F14">You are not clocked in. You cannot start a job until you clock in on the Crew Clock with your PIN.</div>' +
+    (tip ? '<div class="n"><small>Safety tip for today</small>' + esc(tip) + "</div>" : "") +
+    '<div class="n"><small>Before you roll</small>Wear your eye and ear protection. Walk the property and look for hazards. Check for pets, children and people in the work area. Never mow or trim over pet waste.</div>' +
+    '<div class="acts"><button class="btn big" data-goclock="1">⏱ Open Crew Clock</button>' + (myRole === "admin" ? '<button class="btn alt" data-adminstart="1">Start anyway (admin)</button>' : "") + '<button class="btn alt" data-denyno="1">Close</button></div></div></div>';
+}
 function ackHtml() {
   if (!acking) return "";
   const j = todaysJobs(todayET()).find(x => x.id === acking.id); if (!j) return "";
@@ -379,7 +390,10 @@ document.addEventListener("click", async e => {
   if (d.repsend) { const j = find(d.repsend); if (j) await repSend(j, b); return; }
   if (d.repedit) { const j = find(d.repedit); if (j) await repSave(j, { status: "draft" }); return; }
   if (d.picrm) { const j = find(d.picrm); if (!j) return; const r = (visits[j.id] || {}).rep || {}; await repSave(j, { photos: (r.photos || []).filter((_, i) => i !== Number(d.i)) }); return; }
-  if (d.start) { const j = find(d.start); if (!j) return; b.disabled = true; const info = await startInfo(j); if (info.notes.length) { acking = info; render(); } else await beginJob(j, info, b); }
+  if (d.goclock) { try { window.top.location.hash = "tool/pinclock"; } catch { location.href = "pinclock.html"; } return; }
+  if (d.denyno) { denied = false; render(); return; }
+  if (d.adminstart) { denied = false; const j = find(window._deniedJob); if (j) { b.disabled = true; const info = await startInfo(j); if (info.notes.length) { acking = info; render(); } else await beginJob(j, info, b); } return; }
+  if (d.start) { const j = find(d.start); if (!j) return; if (myPunches !== null && !clockedIn()) { window._deniedJob = d.start; denied = true; render(); return; } b.disabled = true; const info = await startInfo(j); if (info.notes.length) { acking = info; render(); } else await beginJob(j, info, b); }
   else if (d.ackok) { const j = find(d.ackok), info = acking; acking = null; if (j) await beginJob(j, info, b); }
   else if (d.ackno) { acking = null; render(); }
   else if (d.stop) { const j = find(d.stop); if (j) await finishJob(j, b); }
@@ -425,10 +439,11 @@ try {
   onAuthStateChanged(auth, async u => {
     if (!u) return;
     me = u; myName = u.displayName || (u.email || "Staff").split("@")[0];
-    try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists() && s.data().name) myName = s.data().name; } catch {}
+    try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists() && s.data().name) myName = s.data().name; if (s.exists() && s.data().role) myRole = s.data().role; } catch {}
     onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; offline = false; keep(); render(); }, () => { offline = !!sheet; render(); });
     onSnapshot(query(collection(db, "calendarJobs"), where("date", "==", todayET())), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); keep(); render(); }, () => {});
     onSnapshot(query(collection(db, "dispatch"), where("date", "==", todayET())), s => { disp = {}; s.docs.forEach(d => { disp[d.id] = d.data(); }); render(); }, () => {});
+    onSnapshot(query(collection(db, "punches"), where("date", "==", todayET()), where("uid", "==", u.uid)), s => { myPunches = s.docs.map(d => d.data()); render(); }, () => {});
     onSnapshot(query(collection(db, "visits"), where("date", "==", todayET())), { includeMetadataChanges: true }, s => {
       visits = {}; s.docs.forEach(d => { visits[d.id] = { ...d.data(), _pending: d.metadata.hasPendingWrites }; });
       render();

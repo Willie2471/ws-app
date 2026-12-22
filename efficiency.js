@@ -236,15 +236,38 @@ async function start() {
   const A = await import(V + 'firebase-app.js'), AU = await import(V + 'firebase-auth.js'), F = await import(V + 'firebase-firestore.js');
   const app = A.getApps && A.getApps().length ? A.getApp() : A.initializeApp(cfg);
   const auth = AU.getAuth(app), db = F.getFirestore(app);
-  let unsub = null;
+  let unsubs = [], saDays = [], vis = {}, dsp = {};
+  // The app's own start/stop stamps and budget hours are the record. Days that have them replace SA's numbers; older days keep SA's.
+  const hhmm = iso => new Date(iso).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
+  const r2 = n => Math.round(n * 100) / 100;
+  const merge = () => {
+    const by = {};
+    Object.keys(vis).forEach(id => {
+      const v = vis[id]; if (!v.startAt || !v.endAt || v.status === 'skipped') return;
+      const hrs = (Date.parse(v.endAt) - Date.parse(v.startAt)) / 36e5; if (!(hrs > 0)) return;
+      const men = (v.crewNames || []).length || 1, b = dsp[id] && typeof dsp[id].budgetHrs === 'number' ? dsp[id].budgetHrs : (+v.hours || 0);
+      const d = by[v.date] || (by[v.date] = { date: v.date, jobs: 0, budget: 0, clocked: 0, first: '', last: '', v: [] });
+      d.jobs++; d.budget += b; d.clocked += hrs * men;
+      const s0 = hhmm(v.startAt), e0 = hhmm(v.endAt);
+      if (!d.first || s0 < d.first) d.first = s0; if (e0 > d.last) d.last = e0;
+      d.v.push([v.client, r2(b), r2(hrs * men), men]);
+    });
+    const app = Object.keys(by).map(k => { const d = by[k], h = x => { const p = x.split(':'); return +p[0] + p[1] / 60; }, span = h(d.last) - h(d.first); d.budget = r2(d.budget); d.clocked = r2(d.clocked); d.shift = r2((span > 0 ? span : d.clocked) + 2); return d; });
+    const keep = saDays.filter(d => !by[d.date]);
+    paint.days = keep.concat(app).sort((x, y) => x.date < y.date ? -1 : 1);
+    paint(); maybeShow(false);
+  };
   AU.onAuthStateChanged(auth, u => {
-    if (unsub) { unsub(); unsub = null; }
+    unsubs.forEach(f => f()); unsubs = [];
     if (!u) { uid = ''; return; }
     uid = u.uid;
-    unsub = F.onSnapshot(F.doc(db, 'config', 'efficiency'), s => {
-      try { const j = s.exists() ? JSON.parse(s.data().json || '[]') : []; paint.days = Array.isArray(j) ? j : []; } catch (e) { paint.days = []; }
-      paint(); maybeShow(false);
-    }, () => {});
+    const from = new Date(Date.now() - 20 * 864e5).toLocaleDateString('en-CA', { timeZone: TZ });
+    unsubs.push(F.onSnapshot(F.doc(db, 'config', 'efficiency'), s => {
+      try { const j = s.exists() ? JSON.parse(s.data().json || '[]') : []; saDays = Array.isArray(j) ? j : []; } catch (e) { saDays = []; }
+      merge();
+    }, () => {}));
+    unsubs.push(F.onSnapshot(F.query(F.collection(db, 'visits'), F.where('date', '>=', from)), s => { vis = {}; s.docs.forEach(d => { vis[d.id] = d.data(); }); merge(); }, () => {}));
+    unsubs.push(F.onSnapshot(F.query(F.collection(db, 'dispatch'), F.where('date', '>=', from)), s => { dsp = {}; s.docs.forEach(d => { dsp[d.id] = d.data(); }); merge(); }, () => {}));
   });
   setInterval(paint, 5 * 60 * 1000);      // the date rolls over at midnight: the pill moves to the newest finished day
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { paint(); shown = false; maybeShow(false); } });

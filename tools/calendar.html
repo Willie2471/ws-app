@@ -132,6 +132,20 @@ const keepEvents = () => { try { localStorage.setItem(evKey(), JSON.stringify(ev
 try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { sheet = c.sheet; manual = c.manual || []; offline = true; } } catch {}
 const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify({ sheet, manual })); } catch {} };
 
+/* The app owns budget hours and the on-site times. SA's numbers are only the starting values and the fallback for older jobs. */
+function hash(x) { let h = 5381; for (let i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+const vidOf = (d, key) => d + "_" + hash(String(key));
+let appVis = {}, appDsp = {};
+const hhmm = iso => new Date(iso).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false });
+function overlay(j) {
+  const id = vidOf(j.date, j.key), d = appDsp[id], v = appVis[id];
+  if (d && typeof d.budgetHrs === "number") j.hours = d.budgetHrs;
+  if (v && v.startAt && v.endAt && v.status !== "skipped") {
+    const hrs = (Date.parse(v.endAt) - Date.parse(v.startAt)) / 36e5, men = (v.crewNames || []).length || 1;
+    j.start = hhmm(v.startAt); j.end = hhmm(v.endAt); j.men = men; j.clocked = Math.round(hrs * men * 100) / 100; j.appDone = true;
+  }
+  return j;
+}
 function sheetJobs() { try { return sheet ? JSON.parse(sheet.json || "[]") : []; } catch { return []; } }
 function amounts() { try { return moneyDoc ? JSON.parse(moneyDoc.json || "{}") : {}; } catch { return {}; } }
 // one list: jobs from Service Autopilot plus jobs added in this app
@@ -141,7 +155,7 @@ function allJobs() {
   const a = sheetJobs().filter(j => j.flag !== "Left Pending" && j.flag !== "Dropped").map(j => ({ ...j, mine: false, amount: am[j.key] || 0 }));
   const m = manual.map(j => ({ key: "m:" + j.id, id: j.id, mine: true, date: j.date, client: j.client, address: j.address || "", service: j.service || "", type: "", hours: 0, start: j.start || "", end: j.end || "", phone: j.phone || "", note: j.note || "", status: "", flag: j.cancelled ? "Cancelled" : "", amount: 0 }));
   const ev = events.map(e => ({ key: "e:" + e.id, id: e.id, event: true, date: e.date, title: e.title || "Appointment", client: e.client || "", address: e.address || "", service: "", type: "", hours: 0, start: e.start || "", end: e.end || "", phone: e.phone || "", note: e.note || "", assignedTo: e.assignedTo, assignedName: e.assignedName || "", remind: !!e.remind, repeat: e.repeat || "", status: "", flag: e.cancelled ? "Cancelled" : "", amount: 0 }));
-  return a.concat(m, ev);
+  return a.concat(m).map(overlay).concat(ev);
 }
 const gone = j => j.flag === "Moved" || j.flag === "Dropped" || j.flag === "Cancelled";
 const isDone = j => !j.event && (j.done || /^complete/i.test(j.status || ""));
@@ -186,8 +200,8 @@ function jobCard(j) {
   return '<article class="job' + (gone(j) ? " gone" : "") + '"><div class="top"><h3>' + esc(j.client) + '</h3><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + tags(j) + "</span></div>" +
     (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
     '<div class="meta">' + (when ? "<span>🕒 " + esc(when) + "</span>" : "") + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") +
-    (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") + (isDone(j) && j.clocked > 0 ? "<span>" + j.clocked + " h clocked</span>" : "") +
-    (isDone(j) && j.clocked > 0 && j.hours > 0 ? '<span class="ef ' + (j.hours / j.clocked >= 1 ? "ok" : "lo") + '">' + "pace " + Math.round(j.hours / j.clocked * 100) + "%</span>" : "") +
+    (j.hours > 0 ? "<span>" + j.hours + " h budgeted</span>" : "") + ((isDone(j) || j.appDone) && j.clocked > 0 ? "<span>" + j.clocked + " h on site</span>" : "") +
+    ((isDone(j) || j.appDone) && j.clocked > 0 && j.hours > 0 ? '<span class="ef ' + (j.hours / j.clocked >= 1 ? "ok" : "lo") + '">' + "pace " + Math.round(j.hours / j.clocked * 100) + "%</span>" : "") +
     (j.amount ? '<span class="amt">' + money(j.amount) + "</span>" : "") +
     (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div>" +
     (j.note ? '<div class="nt">' + esc(j.note) + "</div>" : "") +
@@ -372,6 +386,9 @@ try {
     try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists()) { isOffice = ["admin", "office", "lead"].includes(s.data().role); canAdd = ["admin", "office"].includes(s.data().role); if (s.data().name) myName = s.data().name; } } catch {}
     onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; offline = false; keep(); render(); }, () => { offline = !!sheet; render(); });
     if (isOffice) onSnapshot(doc(db, "config", "calendarMoney"), s => { moneyDoc = s.exists() ? s.data() : null; render(); }, () => {});
+    { const from = new Date(Date.now() - 42 * 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+      onSnapshot(query(collection(db, "visits"), where("date", ">=", from)), s => { appVis = {}; s.docs.forEach(d => { appVis[d.id] = d.data(); }); render(); }, () => {});
+      onSnapshot(query(collection(db, "dispatch"), where("date", ">=", from)), s => { appDsp = {}; s.docs.forEach(d => { appDsp[d.id] = d.data(); }); render(); }, () => {}); }
     onSnapshot(collection(db, "calendarJobs"), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); keep(); render(); }, () => {});
     try { events = JSON.parse(localStorage.getItem(evKey()) || "[]"); } catch {}
     mineEv = events.filter(e => e.assignedTo === u.uid); madeEv = events.filter(e => e.createdBy === u.uid);
