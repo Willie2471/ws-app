@@ -13,7 +13,7 @@ body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 [hidden]{display:none!important}
 button,input,select{font:inherit}
 button{cursor:pointer}
-.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+.wrap{max-width:1480px;margin:0 auto;padding:0 16px}
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 0 10px}
 h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 .sub{color:var(--mut);font-size:.86rem;margin-top:2px}
@@ -43,14 +43,14 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 .stats span.w{background:var(--amb-bg);border-color:#F2D98F;color:var(--amber)}
 .stats span.w b{color:var(--amber)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);overflow:hidden}
-.row{display:grid;grid-template-columns:34px 1.9fr 1.1fr 1fr 1.2fr 1fr 1.15fr;gap:10px;align-items:center;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer}
+.row{display:grid;grid-template-columns:34px 1.6fr 1fr .95fr 1fr .85fr 1fr .95fr .5fr .6fr .85fr;gap:10px;align-items:center;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer}
 .row:first-child{border-top:0}
 .row.hd{background:#FAFBFA;color:var(--mut);font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;font-weight:700;cursor:default;padding-top:9px;padding-bottom:9px}
 .row:not(.hd):hover{background:#FAFCFB}
 .row.on{background:var(--gl)}
 .row .cl b{display:block;font-weight:650}
 .row .cl small{display:block;color:var(--mut);font-size:.8rem;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .ck{display:flex;align-items:center}
+.row .ck{display:flex;align-items:center}.row .lm{display:none}.row .num{font-variant-numeric:tabular-nums;font-weight:650}.row .sm{display:block;color:var(--mut);font-size:.78rem;font-weight:400}
 .row input[type=checkbox]{width:18px;height:18px;accent-color:var(--g)}
 .muted{color:var(--mut)}
 .mapcard{margin-bottom:12px}
@@ -111,7 +111,7 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
   .row{grid-template-columns:30px 1fr auto;grid-template-areas:"ck cl st" ". win win" ". crew crew";row-gap:5px}
   .row.hd{display:none}
   .row .ck{grid-area:ck}.row .cl{grid-area:cl}.row .st{grid-area:st}.row .win{grid-area:win}.row .crw{grid-area:crew}
-  .row .sv,.row .nt{display:none}
+  .row .sv,.row .nt{display:none}.row .lm{display:block!important}
   .day{padding:7px 2px}.day i{display:none}
 }
 </style>
@@ -238,15 +238,15 @@ function render() {
   if (!all.length) { $("list").innerHTML = '<div class="empty"><b>No jobs this day</b>Nothing is scheduled in the Service Autopilot reports for ' + esc(longDay(date)) + ".</div>"; renderBar(); renderPop(); renderSide(); renderMap(); return; }
   if (!jobs.length) { $("list").innerHTML = '<div class="empty"><b>No jobs match</b>Clear a filter to see the rest.</div>'; renderBar(); renderPop(); renderSide(); renderMap(); return; }
   const allOn = jobs.every(j => sel.has(j.id));
-  $("list").innerHTML = '<div class="row hd"><div class="ck"><input type="checkbox" id="all" aria-label="Select all"' + (allOn ? " checked" : "") + '></div><div>Client</div><div>Service</div><div>Time window</div><div>Crew</div><div>Status</div><div>Customer notice</div></div>' +
+  $("list").innerHTML = '<div class="row hd"><div class="ck"><input type="checkbox" id="all" aria-label="Select all"' + (allOn ? " checked" : "") + '></div><div>Client</div><div>Service</div><div>Time window</div><div>Crew</div><div>Status</div><div>Customer notice</div><div>Last service</div><div>Budget</div><div>Amount</div><div>Profit</div></div>' +
     jobs.map(j => {
       const c = crewOf(j), w = winText(j), sg = (!w || !c.length) ? sugOf(j) : null;
       return '<div class="row' + (sel.has(j.id) ? " on" : "") + '" data-open="' + esc(j.id) + '"><div class="ck"><input type="checkbox" data-sel="' + esc(j.id) + '"' + (sel.has(j.id) ? " checked" : "") + ' aria-label="Select"></div>' +
-        '<div class="cl"><b>' + esc(j.client) + "</b><small>" + esc(j.address || "No address") + "</small>" + (lastLine(j) ? "<small>" + lastLine(j) + "</small>" : "") + "</div>" +
-        '<div class="sv">' + esc(j.service || "") + (budgetOf(j) ? '<small style="display:block;color:var(--mut)">' + budgetOf(j) + " h" + (budgetEdited(j) ? " · changed" : "") + "</small>" : "") + "</div>" +
+        '<div class="cl"><b>' + esc(j.client) + "</b><small>" + esc(j.address || "No address") + "</small>" + (lastLine(j) ? '<small class="lm">' + lastLine(j) + "</small>" : "") + "</div>" +
+        '<div class="sv">' + esc(j.service || "") + (budgetOf(j) ? '<small class="lm" style="color:var(--mut)">' + budgetOf(j) + " h" + (budgetEdited(j) ? " · changed" : "") + "</small>" : "") + "</div>" +
         '<div class="win">' + (w ? esc(w) : sg && sg.s ? '<span class="sug" title="From ' + esc(sg.from) + '">' + esc(t12(sg.s) + (sg.e ? " – " + t12(sg.e) : "")) + "</span>" : '<span class="pill none">Set time</span>') + "</div>" +
         '<div class="crw">' + (c.length ? '<div class="crew">' + c.map(id => "<em>" + esc(nameOf(id)) + "</em>").join("") + "</div>" : sg && sg.crew && sg.crew.length ? '<div class="crew sug" title="From ' + esc(sg.from) + '">' + sg.crew.map(n => "<em>" + esc(n) + "</em>").join("") + "</div>" : '<span class="pill none">Assign</span>') + "</div>" +
-        '<div class="st">' + stPill(j) + '</div><div class="nt sv">' + noticeCell(j) + "</div></div>";
+        '<div class="st">' + stPill(j) + '</div><div class="nt sv">' + noticeCell(j) + "</div>" + moneyCells(j) + "</div>";
     }).join("");
   renderBar(); renderPop(); renderSide(); renderMap();
 }
@@ -255,6 +255,17 @@ function render() {
 /* ---------- budget hours (SA owns the number; an edit here is an override that goes on Sandra's Update SA list) ---------- */
 const budgetOf = j => { const r = recOf(j); return typeof r.budgetHrs === "number" ? r.budgetHrs : (+j.hours || 0); };
 const budgetEdited = j => typeof recOf(j).budgetHrs === "number" && recOf(j).budgetHrs !== (+j.hours || 0);
+
+/* ---------- board columns: last service, budget, amount, profit ---------- */
+function moneyCells(j) {
+  const l = lastOf(j), amt = +money[j.key] || 0, b = budgetOf(j), men = crewOf(j).length;
+  const last = l ? esc(dayLbl(l.date)) + '<span class="sm">' + (l.amt ? "$" + Math.round(l.amt) : "no amount") + (l.hrs ? " · " + l.hrs.toFixed(1) + " h" : "") + "</span>" : '<span class="sm">None in 31 days</span>';
+  // profit: what the last visit really earned per crew-hour; else an estimate from this job's amount and budget hours
+  let pf;
+  if (l && l.p) pf = '<span class="pr ' + l.p.cls + '" title="' + esc(l.p.word + " (last visit, actual)") + '">$' + Math.round(l.p.rate) + '/h</span><span class="sm">' + esc(l.p.word) + "</span>";
+  else { const e = men && b ? profitOf(amt, b, men) : null; pf = e ? '<span class="pr ' + e.cls + '" title="Estimate: amount divided by budget hours">~$' + Math.round(e.rate) + '/h</span><span class="sm">Est. · ' + esc(e.word) + "</span>" : '<span class="sm">' + (amt ? "Assign crew for estimate" : "No amount") + "</span>"; }
+  return '<div class="sv">' + last + '</div><div class="sv num">' + (b ? b + " h" : "—") + (budgetEdited(j) ? '<span class="sm">changed</span>' : "") + '</div><div class="sv num">' + (amt ? "$" + amt.toFixed(2) : "—") + '</div><div class="sv">' + pf + "</div>";
+}
 
 /* ---------- last service and profit ---------- */
 const nrm = x => String(x == null ? "" : x).toLowerCase().replace(/[^a-z0-9]/g, "");
