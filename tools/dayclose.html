@@ -110,11 +110,12 @@ function groups() {
   return g;
 }
 
+const bud = j => typeof (disp[j.id] || {}).budgetHrs === "number" ? disp[j.id].budgetHrs : (+j.hours || 0);
 function row(j, kind) {
   const v = visits[j.id] || {};
   const closed = !!v.saDone || inSA(j);
   let t = "";
-  if (kind === "done" || kind === "extra") t = '<div class="t">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (j.hours > 0 ? " (budget " + j.hours + " h)" : "") + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
+  if (kind === "done" || kind === "extra") t = '<div class="t">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (bud(j) > 0 ? " (budget " + bud(j) + " h)" : "") + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
   if (kind === "running") t = '<div class="t">Started ' + esc(timeET(v.startAt)) + ", not finished" + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
   if (kind === "skipped") t = '<div class="why">Skipped: ' + esc(v.skipReason || "no reason given") + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
   const warn = (kind === "skipped" || kind === "none" || kind === "running") && saMap[j.id] ? '<div class="bad">Completed in SA, but the crew did not record it as done. Check this one.</div>' : "";
@@ -132,7 +133,7 @@ const ampm = s => { const m = String(s || "").match(/^(\d{2}):(\d{2})$/); if (!m
 const winTxt = r => ampm(r.start) ? ampm(r.start) + (ampm(r.end) ? " – " + ampm(r.end) : "") : "";
 const crewTxt = r => (r.crew || []).map(c => typeof c === "string" ? c : (c && c.name) || "").filter(Boolean).join(", ");
 function updList() {
-  const bdiff = x => typeof x.r.budgetHrs === "number" && x.r.budgetHrs !== (+x.j.hours || 0);
+  const bdiff = () => false;   // budget hours now live in the app only; nothing to change in SA
   return jobsFor(date).map(j => ({ j, r: disp[j.id] })).filter(x => x.r && ((x.r.status === "dispatched" && x.r.start) || bdiff(x)) && !inSA(x.j)).map(x => {
     const sa = { s: t24(x.j.start), e: t24(x.j.end) }, manual = String(x.j.key).indexOf("m:") === 0;
     const diffTime = !!x.r.start && (x.r.start !== sa.s || (x.r.end || "") !== sa.e), diffBud = bdiff(x);

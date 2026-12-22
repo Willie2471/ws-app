@@ -43,7 +43,7 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 .stats span.w{background:var(--amb-bg);border-color:#F2D98F;color:var(--amber)}
 .stats span.w b{color:var(--amber)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);overflow:hidden}
-.row{display:grid;grid-template-columns:34px 1.6fr 1fr .95fr 1fr .85fr 1fr .95fr .5fr .6fr .85fr;gap:10px;align-items:center;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer}
+.row{display:grid;grid-template-columns:34px 1.6fr 1fr .95fr 1fr .85fr 1fr .95fr .75fr .95fr .6fr .85fr;gap:10px;align-items:center;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer}
 .row:first-child{border-top:0}
 .row.hd{background:#FAFBFA;color:var(--mut);font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;font-weight:700;cursor:default;padding-top:9px;padding-bottom:9px}
 .row:not(.hd):hover{background:#FAFCFB}
@@ -51,6 +51,7 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 .row .cl b{display:block;font-weight:650}
 .row .cl small{display:block;color:var(--mut);font-size:.8rem;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .ck{display:flex;align-items:center}.row .lm{display:none}.row .num{font-variant-numeric:tabular-nums;font-weight:650}.row .sm{display:block;color:var(--mut);font-size:.78rem;font-weight:400}
+.row input.bud{width:68px;border:1px solid var(--line);border-radius:8px;padding:6px 7px;font:inherit;font-weight:650;min-height:34px}.row input.bud.need{border-color:#C0392B;background:#FDF0EE}
 .row input[type=checkbox]{width:18px;height:18px;accent-color:var(--g)}
 .muted{color:var(--mut)}
 .mapcard{margin-bottom:12px}
@@ -164,6 +165,7 @@ const addMin = (t, n) => { const [h, m] = t.split(":").map(Number); const x = Ma
 
 let money = {}, date = todayET(), sheet = null, manual = [], disp = {}, people = [], db = null, me = null, myName = "Staff", unsubs = [];
 const F = { q: "", crew: "", svc: "", st: "" };
+let visitsAll = {};
 let sel = new Set(), pop = null, openId = null, popMode = "same";
 
 function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
@@ -232,18 +234,18 @@ function render() {
 
   const jobs = visible();
   const nDisp = all.filter(j => isDisp(j) || saDisp(j)).length;
-  const noTime = all.filter(j => !winOf(j).s && !saDisp(j)).length, noCrew = all.filter(j => !crewOf(j).length).length;
+  const noTime = all.filter(j => !winOf(j).s && !saDisp(j)).length, noCrew = all.filter(j => !crewOf(j).length).length, noBud = all.filter(j => !(budgetOf(j) > 0) && !saDisp(j)).length;
   $("stats").innerHTML = all.length ? "<span><b>" + all.length + "</b> job" + (all.length > 1 ? "s" : "") + " · " + longDay(date) + "</span><span><b>" + nDisp + "</b> dispatched</span>" +
-    (noTime ? '<span class="w"><b>' + noTime + "</b> need a time</span>" : "") + (noCrew ? '<span class="w"><b>' + noCrew + "</b> not assigned</span>" : "") : "";
+    (noTime ? '<span class="w"><b>' + noTime + "</b> need a time</span>" : "") + (noCrew ? '<span class="w"><b>' + noCrew + "</b> not assigned</span>" : "") + (noBud ? '<span class="w"><b>' + noBud + "</b> need budget hours</span>" : "") : "";
   if (!all.length) { $("list").innerHTML = '<div class="empty"><b>No jobs this day</b>Nothing is scheduled in the Service Autopilot reports for ' + esc(longDay(date)) + ".</div>"; renderBar(); renderPop(); renderSide(); renderMap(); return; }
   if (!jobs.length) { $("list").innerHTML = '<div class="empty"><b>No jobs match</b>Clear a filter to see the rest.</div>'; renderBar(); renderPop(); renderSide(); renderMap(); return; }
   const allOn = jobs.every(j => sel.has(j.id));
-  $("list").innerHTML = '<div class="row hd"><div class="ck"><input type="checkbox" id="all" aria-label="Select all"' + (allOn ? " checked" : "") + '></div><div>Client</div><div>Service</div><div>Time window</div><div>Crew</div><div>Status</div><div>Customer notice</div><div>Last service</div><div>Budget</div><div>Amount</div><div>Profit</div></div>' +
+  $("list").innerHTML = '<div class="row hd"><div class="ck"><input type="checkbox" id="all" aria-label="Select all"' + (allOn ? " checked" : "") + '></div><div>Client</div><div>Service</div><div>Time window</div><div>Crew</div><div>Status</div><div>Customer notice</div><div>Last service</div><div>Budget</div><div>On site</div><div>Amount</div><div>Profit</div></div>' +
     jobs.map(j => {
       const c = crewOf(j), w = winText(j), sg = (!w || !c.length) ? sugOf(j) : null;
       return '<div class="row' + (sel.has(j.id) ? " on" : "") + '" data-open="' + esc(j.id) + '"><div class="ck"><input type="checkbox" data-sel="' + esc(j.id) + '"' + (sel.has(j.id) ? " checked" : "") + ' aria-label="Select"></div>' +
         '<div class="cl"><b>' + esc(j.client) + "</b><small>" + esc(j.address || "No address") + "</small>" + (lastLine(j) ? '<small class="lm">' + lastLine(j) + "</small>" : "") + "</div>" +
-        '<div class="sv">' + esc(j.service || "") + (budgetOf(j) ? '<small class="lm" style="color:var(--mut)">' + budgetOf(j) + " h" + (budgetEdited(j) ? " · changed" : "") + "</small>" : "") + "</div>" +
+        '<div class="sv">' + esc(j.service || "") + (budgetOf(j) ? '<small class="lm" style="color:var(--mut)">' + budgetOf(j) + " h</small>" : "") + "</div>" +
         '<div class="win">' + (w ? esc(w) : sg && sg.s ? '<span class="sug" title="From ' + esc(sg.from) + '">' + esc(t12(sg.s) + (sg.e ? " – " + t12(sg.e) : "")) + "</span>" : '<span class="pill none">Set time</span>') + "</div>" +
         '<div class="crw">' + (c.length ? '<div class="crew">' + c.map(id => "<em>" + esc(nameOf(id)) + "</em>").join("") + "</div>" : sg && sg.crew && sg.crew.length ? '<div class="crew sug" title="From ' + esc(sg.from) + '">' + sg.crew.map(n => "<em>" + esc(n) + "</em>").join("") + "</div>" : '<span class="pill none">Assign</span>') + "</div>" +
         '<div class="st">' + stPill(j) + '</div><div class="nt sv">' + noticeCell(j) + "</div>" + moneyCells(j) + "</div>";
@@ -252,9 +254,20 @@ function render() {
 }
 
 
-/* ---------- budget hours (SA owns the number; an edit here is an override that goes on Sandra's Update SA list) ---------- */
-const budgetOf = j => { const r = recOf(j); return typeof r.budgetHrs === "number" ? r.budgetHrs : (+j.hours || 0); };
-const budgetEdited = j => typeof recOf(j).budgetHrs === "number" && recOf(j).budgetHrs !== (+j.hours || 0);
+/* ---------- budget hours: the WS App owns the number. SA's figure is only the starting value, copied once at the handoff ---------- */
+const budgetOf = j => {
+  const r = recOf(j); if (typeof r.budgetHrs === "number") return r.budgetHrs;
+  const a = carryIdx()[nrm(j.client) + "|" + nrm(j.address) + "|" + nrm(j.service)];   // repeat job: last number set in the app
+  const h = a && a.find(x => typeof x.budgetHrs === "number" && x.date < j.date); if (h) return h.budgetHrs;
+  return +j.hours || 0;
+};
+const budgetEdited = () => false;
+const hhmm = iso => iso ? new Date(iso).toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+const onSiteOf = j => { const v = visitsAll[j.id]; if (!v || !v.startAt) return null; const a = Date.parse(v.startAt), b = v.endAt ? Date.parse(v.endAt) : 0; return { s: hhmm(v.startAt), e: b ? hhmm(v.endAt) : "", h: b ? (b - a) / 36e5 : 0 }; };
+function onSiteCell(j) {
+  const o = onSiteOf(j); if (!o) return '<div class="sv num">—</div>';
+  return '<div class="sv">' + esc(tShort(o.s)) + (o.e ? "–" + esc(tShort(o.e)) : "") + '<span class="sm">' + (o.e ? o.h.toFixed(2) + " h on site" : "On site now") + "</span></div>";
+}
 
 /* ---------- board columns: last service, budget, amount, profit ---------- */
 function moneyCells(j) {
@@ -264,7 +277,7 @@ function moneyCells(j) {
   let pf;
   if (l && l.p) pf = '<span class="pr ' + l.p.cls + '" title="' + esc(l.p.word + " (last visit, actual)") + '">$' + Math.round(l.p.rate) + '/h</span><span class="sm">' + esc(l.p.word) + "</span>";
   else { const e = men && b ? profitOf(amt, b, men) : null; pf = e ? '<span class="pr ' + e.cls + '" title="Estimate: amount divided by budget hours">~$' + Math.round(e.rate) + '/h</span><span class="sm">Est. · ' + esc(e.word) + "</span>" : '<span class="sm">' + (amt ? "Assign crew for estimate" : "No amount") + "</span>"; }
-  return '<div class="sv">' + last + '</div><div class="sv num">' + (b ? b + " h" : "—") + (budgetEdited(j) ? '<span class="sm">changed</span>' : "") + '</div><div class="sv num">' + (amt ? "$" + amt.toFixed(2) : "—") + '</div><div class="sv">' + pf + "</div>";
+  return '<div class="sv">' + last + '</div><div class="sv num"><input class="bud' + (b > 0 ? "" : " need") + '" type="number" min="0" step="0.25" inputmode="decimal" data-bud="' + esc(j.id) + '" value="' + (b || "") + '" placeholder="h" aria-label="Budget hours"></div>' + onSiteCell(j) + '<div class="sv num">' + (amt ? "$" + amt.toFixed(2) : "—") + '</div><div class="sv">' + pf + "</div>";
 }
 
 /* ---------- last service and profit ---------- */
@@ -278,7 +291,13 @@ function profitOf(amt, hrs, men) {
   return { rate: r, cls: !L ? "n" : r < L[0] ? "r" : r < L[1] ? "y" : "g", word: !L ? "no line for " + (men || "?") + "-person" : r < L[0] ? "Below cost" : r < L[1] ? "Covers costs" : "On goal" };
 }
 function lastOf(j) {
+  const vs = Object.values(visitsAll).filter(v => v.startAt && v.endAt && v.status !== "skipped" && v.date < j.date && nrm(v.client) === nrm(j.client) && addrMatch(v.address, j.address)).sort((a, b) => a.date < b.date ? 1 : -1)[0];
   const all = sheetJobs().filter(x => x.done && x.date < j.date && nrm(x.client) === nrm(j.client) && addrMatch(x.address, j.address));
+  if (vs && !all.some(x => x.date > vs.date)) {   // the app's own clock times win over SA's
+    const hrs = (Date.parse(vs.endAt) - Date.parse(vs.startAt)) / 36e5, men = (vs.crewNames || []).length || 1, amt = +money[vs.key] || 0;
+    const sa = all.find(x => x.date === vs.date), a2 = amt || (sa ? +money[sa.key] || 0 : 0);
+    return { date: vs.date, start: hhmm(vs.startAt), end: hhmm(vs.endAt), hrs, men, amt: a2, budget: +(hist.find(r => r.date === vs.date && r.key === String(vs.key)) || {}).budgetHrs || (sa ? +sa.hours || 0 : 0), service: vs.service, p: profitOf(a2, hrs, men) };
+  }
   if (!all.length) return null;
   const same = all.filter(x => nrm(x.service) === nrm(j.service)), pick = (same.length ? same : all).sort((a, b) => a.date < b.date ? 1 : -1)[0];
   const men = +pick.men || 0, crewH = +pick.clocked > 0 && men ? pick.clocked / men : 0, amt = +money[pick.key] || 0;
@@ -468,13 +487,14 @@ function renderSide() {
   else if (n && n.status) nt = (n.status === "test" ? "Test notice sent (went to Willie only) " : "Sent ") + esc(n.at ? new Date(n.at).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "") + (n.window ? " for " + esc(n.window) : "") + ".";
   const changed = n && n.window && winText(j) && n.window !== winText(j);
   $("sideBox").innerHTML = '<div class="shade" data-close="1"></div><aside class="side"><button class="x" data-close="1" aria-label="Close">✕</button>' +
-    "<h2>" + esc(j.client) + '</h2><div class="kv"><a href="customer.html?c=' + encodeURIComponent(j.client) + '" style="font-weight:700">Customer history →</a><br>' + esc(j.address || "No address") + "<br>" + esc(j.service || "") + (+j.hours ? " · " + j.hours + " h budgeted" : "") + "<br>SA status: " + esc(j.saStatus || "Added in the app") + "</div>" +
+    "<h2>" + esc(j.client) + '</h2><div class="kv"><a href="customer.html?c=' + encodeURIComponent(j.client) + '" style="font-weight:700">Customer history →</a><br>' + esc(j.address || "No address") + "<br>" + esc(j.service || "") + (budgetOf(j) ? " · " + budgetOf(j) + " h budgeted" : "") + "<br>SA status: " + esc(j.saStatus || "Added in the app") + "</div>" +
     '<div class="sec"><b>Time window</b>' + blockBtns([w.s, w.e]) + '<div class="two"><input type="time" id="sS" value="' + esc(w.s) + '" aria-label="From"><input type="time" id="sE" value="' + esc(w.e) + '" aria-label="Until"></div>' +
     '<div style="margin-top:8px"><button class="btn sm" data-act="savetime">Save time</button></div></div>' +
     '<div class="sec"><b>Crew</b><div class="chips">' + people.map(p => '<button class="chip' + (c.includes(p.id) ? " on" : "") + '" data-tog="' + esc(j.id) + '" data-p="' + esc(p.id) + '">' + esc(p.name) + "</button>").join("") + "</div></div>" +
     '<div class="sec"><b>Status</b><div>' + stPill(j) + '</div><div style="margin-top:8px">' +
     (isDisp(j) ? '<button class="btn alt sm" data-act="undo1">Back to pending</button>' : saDisp(j) ? "" : '<button class="btn sm" data-act="dispatch1">Dispatch this job</button>') + "</div></div>" +
-    lastBlock(j) + '<div class="sec"><b>Budget hours</b><div class="two"><input type="number" id="bH" min="0" step="0.25" value="' + esc(budgetOf(j) || "") + '" aria-label="Budget hours"><button class="btn sm" data-act="savebudget">Save hours</button></div><div class="kv" style="margin-top:6px">SA has ' + (+j.hours || 0) + ' h.' + (budgetEdited(j) ? ' <b>Changed here to ' + budgetOf(j) + ' h.</b> It is on Sandra\'s Update SA list.' : '') + ' Reports keep using SA\'s number until SA is updated.</div></div>' +
+    lastBlock(j) + '<div class="sec"><b>Budget hours (required)</b><div class="two"><input type="number" id="bH" min="0" step="0.25" value="' + esc(budgetOf(j) || "") + '" aria-label="Budget hours"><button class="btn sm" data-act="savebudget">Save hours</button></div><div class="kv" style="margin-top:6px">This number is the one the app and the reports use. SA\'s figure (' + (+j.hours || 0) + ' h) was only the starting value.</div></div>' +
+    '<div class="sec"><b>Note for the crew</b><textarea id="cN" rows="3" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit" placeholder="Gate code, dog in yard, skip the back beds...">' + esc(recOf(j).crewNote || "") + '</textarea><div style="margin-top:6px"><button class="btn sm" data-act="savenote">Save note</button></div><div class="kv" style="margin-top:6px">The crew must tap "I read this" before they can start the job.</div></div>' +
     '<div class="sec"><b>Customer notice</b><div class="kv">' + nt + "</div>" + (changed ? '<div class="box warn" style="margin-top:8px">The customer was told ' + esc(n.window) + ". The time is now " + esc(winText(j)) + ".</div>" : "") + "</div>" +
     '<div class="sec"><b>Schedule changes</b><div class="kv">To move, skip or cancel this job, change it in SA. It shows here after SA\'s next report. The app only holds the time window, crew and dispatch status.</div></div>' +
     '<div class="sec"><b>Order for the crew</b><div class="chips"><button class="btn alt sm" data-up="' + esc(j.id) + '"' + (i === 0 ? " disabled" : "") + '>↑ Earlier</button><button class="btn alt sm" data-dn="' + esc(j.id) + '"' + (i === list.length - 1 ? " disabled" : "") + ">↓ Later</button></div></div></aside>";
@@ -504,6 +524,8 @@ async function move(id, dir) {
   await commit(arr.map((j, n) => [j, { order: n }]));
 }
 async function dispatchJobs(jobs) {
+  const noBud = jobs.filter(j => !saDisp(j) && !isDisp(j) && !(budgetOf(j) > 0));
+  if (noBud.length) { alert("Budget hours are required before dispatch. Missing on:\n\n" + noBud.map(j => "• " + j.client).join("\n") + "\n\nType the hours in the Budget column, then dispatch again."); return; }
   const ok = jobs.filter(j => !saDisp(j) && !isDisp(j) && winOf(j).s), skipNoTime = jobs.filter(j => !saDisp(j) && !isDisp(j) && !winOf(j).s);
   if (!ok.length) { alert(skipNoTime.length ? "Set a time window first. The customer notice needs it." : "Nothing to dispatch here."); return; }
   const noCrew = ok.filter(j => !crewOf(j).length).length;
@@ -512,12 +534,13 @@ async function dispatchJobs(jobs) {
   if (noCrew) msg += "\n\n" + noCrew + " have no crew assigned yet.";
   if (!confirm(msg)) return;
   const now = new Date().toISOString();
-  await commit(ok.map(j => [j, { status: "dispatched", dispatchedAt: now, dispatchedBy: myName }]));
+  await commit(ok.map(j => [j, { status: "dispatched", dispatchedAt: now, dispatchedBy: myName, budgetHrs: budgetOf(j) }]));
 }
 
 document.addEventListener("click", async e => {
   const t = e.target;
   try {
+    if (t.matches && t.matches("input[data-bud]")) return;
     if (t.id === "all") { const v = visible(); t.checked ? v.forEach(j => sel.add(j.id)) : v.forEach(j => sel.delete(j.id)); render(); return; }
     if (t.dataset.sel) { t.checked ? sel.add(t.dataset.sel) : sel.delete(t.dataset.sel); render(); return; }
     const b = t.closest("button"), d = b ? b.dataset : {};
@@ -552,7 +575,8 @@ document.addEventListener("click", async e => {
         if (en && s && en <= s) return alert("The end time must be after the start.");
         await commit([[j, { start: s, end: en }]]); await reorderByTime();
       }
-      else if (a === "savebudget") { const j = jobsFor(date).find(x => x.id === openId); const v = parseFloat($("bH").value); if (j && v >= 0) await commit([[j, { budgetHrs: v }]]); else alert("Enter the budget hours, for example 1 or 0.5."); }
+      else if (a === "savenote") { const j = jobsFor(date).find(x => x.id === openId); if (j) { await commit([[j, { crewNote: $("cN").value.trim(), crewNoteBy: myName }]]); alert("Saved. The crew will see it when they start."); } }
+      else if (a === "savebudget") { const j = jobsFor(date).find(x => x.id === openId); const v = parseFloat($("bH").value); if (j && v > 0) await commit([[j, { budgetHrs: v }]]); else alert("Budget hours are required, for example 1 or 0.5."); }
       else if (a === "dispatch1") { const j = jobsFor(date).find(x => x.id === openId); if (j) await dispatchJobs([j]); }
       else if (a === "undo1") { const j = jobsFor(date).find(x => x.id === openId); if (j) await commit([[j, { status: "pending" }]]); }
     }
@@ -571,6 +595,13 @@ document.addEventListener("click", async e => {
   } catch (err) { console.warn(err); alert("Couldn't save. Only admin and office can dispatch. Check your signal and try again."); }
 });
 function keepTime() { const g = id => $(id) && $(id).value; window._tS = g("tS") || window._tS; window._tE = g("tE") || window._tE; window._tL = g("tL") || window._tL; window._tG = g("tG") || window._tG; }
+document.addEventListener("change", async e => {
+  const t = e.target; if (!t.dataset || !t.dataset.bud) return;
+  const j = jobsFor(date).find(x => x.id === t.dataset.bud), v = parseFloat(t.value);
+  if (!j) return;
+  if (!(v > 0)) { alert("Budget hours are required. Enter the hours from the mowing estimator, for example 1 or 0.5."); render(); return; }
+  try { await commit([[j, { budgetHrs: v }]]); } catch { alert("Couldn't save. Check your signal and try again."); }
+});
 $("q").addEventListener("input", e => { F.q = e.target.value; render(); $("q").focus(); });
 $("fcrew").addEventListener("change", e => { F.crew = e.target.value; render(); });
 $("fsvc").addEventListener("change", e => { F.svc = e.target.value; render(); });
@@ -584,6 +615,7 @@ function listen() {
   if (!db || wkKey === ws) return;
   wkKey = ws;
   if (!window._histOn) { window._histOn = 1; onSnapshot(query(collection(db, "dispatch"), where("date", ">=", shift(todayET(), -42))), s => { hist = s.docs.map(d => ({ id: d.id, ...d.data() })); histIdx = null; render(); }, () => {}); }
+  if (!window._visOn) { window._visOn = 1; onSnapshot(query(collection(db, "visits"), where("date", ">=", shift(todayET(), -42))), s => { visitsAll = {}; s.docs.forEach(d => { visitsAll[d.id] = d.data(); }); render(); }, () => {}); }
   unsubs.forEach(u => u()); unsubs = []; disp = {};
   unsubs.push(onSnapshot(query(collection(db, "dispatch"), where("date", ">=", ws), where("date", "<=", shift(ws, 6))), s => { disp = {}; s.docs.forEach(d => { disp[d.id] = d.data(); }); render(); }, () => {}));
 }
