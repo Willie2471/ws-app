@@ -91,10 +91,12 @@ function nVal_(v) {
 var NOTIFY_LOGO_URL = 'https://app.wslawncareservicesllc.com/icons/icon-192.png';
 var NOTIFY_WEED_URL = '';                      // estimate links are hidden until they have a new home
 var NOTIFY_HEDGE_URL = '';
+var NOTIFY_POLICY_URL = 'https://app.wslawncareservicesllc.com/policy/pet-waste-policy.pdf';   // Pet Waste & Property Readiness Policy (also attached to notice emails)
 var NOTIFY_ASK_URL = 'sms:+13212090668';        // opens the customer's text app to our business number
 var NOTIFY_SHORT = 'https://app.wslawncareservicesllc.com';
 
 // The email, laid out like the old crew-form email. d = {firstName, address, date, rep:{grass,height,dir,weed,hedges,perim,pet,note}, photoUrls:[...]}
+function nPetLevel_(v) { return v === '1st Notice' ? 1 : v === '2nd Notice' ? 2 : v === 'Final Notice' ? 3 : 0; }
 function nEmailHtml_(d) {
   var esc = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   var r = d.rep || {}, G = '#21A348';
@@ -105,10 +107,17 @@ function nEmailHtml_(d) {
   var sum = '';
   if (r.grass || r.height) sum += '<div style="color:' + G + ';font-weight:bold;font-size:13px">We Cut Your ' + esc(r.grass || 'Lawn') + (r.height ? ' at ' + esc(r.height) + ' inches' : '') + '</div>';
   if (r.soil) sum += '<div style="font-size:13px;margin-top:3px">Soil Temps ' + esc(r.soil) + '&deg;F</div>';
-  if (r.weed) sum += q('Applied Weed Control?') + yn(r.weed) + (r.weed !== 'N/A' ? link(NOTIFY_WEED_URL, 'Click Here For Estimate Price Weed Control') : '');
-  if (r.hedges) sum += q('Trimmed Hedges/Limbs?') + yn(r.hedges) + (r.hedges !== 'N/A' ? link(NOTIFY_HEDGE_URL, 'Click Here For Estimate Price Hedges/Shrubs Trimming') : '');
-  if (r.perim) sum += q('Walked perimeter for leaks, vandalism, or anything unusual?') + (r.perim === 'Clear' ? ans('&#10004;&#65039;', 'Clear') : ans('&#10060;', 'Issue found'));
-  if (r.pet === '1st Notice') sum += q('Pet waste on property?') + ans('&#9888;&#65039;', '1st Notice. Please keep the yard clear for our crew.');
+  // weed control and hedges only show when they were done or are coming next visit (those are paid services); N/A and blank stay out
+  if (r.weed === 'Yes' || r.weed === 'Next Visit') sum += q('Applied Weed Control?') + yn(r.weed) + link(NOTIFY_WEED_URL, 'Click Here For Estimate Price Weed Control');
+  if (r.hedges === 'Yes' || r.hedges === 'Next Visit') sum += q('Trimmed Hedges/Limbs?') + yn(r.hedges) + link(NOTIFY_HEDGE_URL, 'Click Here For Estimate Price Hedges/Shrubs Trimming');
+  if (r.perim) sum += q('Walked perimeter for leaks, vandalism, or anything unusual?') + (r.perim === 'Clear' ? ans('&#10004;&#65039;', 'Clear') : ans('&#10060;', 'Issue found') + (r.perimNote ? '<div style="font-size:13px;margin:2px 0 2px 22px">' + esc(r.perimNote).replace(/\n/g, '<br>') + '</div>' : ''));
+  var pn = nPetLevel_(r.pet);
+  if (pn) {
+    var words = ['', '1st Notice. Please keep the yard clear of pet waste before our crew arrives.', '2nd Notice. Pet waste was found again. Please keep the yard clear before our crew arrives.',
+      'FINAL NOTICE. If pet waste is present at our next visit, our crew will bypass the affected area or reschedule service, and a trip fee equal to your per-cut price may apply.'];
+    sum += q('Pet waste on property?') + ans('&#9888;&#65039;', words[pn]) +
+      '<div style="margin:8px 0"><a href="' + NOTIFY_POLICY_URL + '" style="background:#1e6b2e;color:#fff;padding:8px 16px;border-radius:4px;text-decoration:none;display:inline-block;font-size:12px;font-weight:bold">&#128062; View Our Pet Waste Policy</a></div>';
+  }
   if (r.note) sum += '<div style="color:' + G + ';font-weight:bold;font-style:italic;font-size:14px;margin:16px 0 3px">Overall, need to communicate</div><div style="font-size:13px">&#128073; ' + esc(r.note).replace(/\n/g, '<br>') + '</div>';
   var hr = '<div style="border-top:2px solid ' + G + ';margin:16px 0"></div>';
   return '<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#222;background:#fff;padding:10px">' +
@@ -129,6 +138,9 @@ function nSendEmail_(to, d) {
   (d.photoUrls || []).forEach(function (u, i) {
     try { var r = UrlFetchApp.fetch(u, { muteHttpExceptions: true }); if (r.getResponseCode() === 200) attach.push(r.getBlob().setName('WS-visit-photo-' + (i + 1) + '.jpg')); } catch (e) {}
   });
+  if (nPetLevel_((d.rep || {}).pet)) {
+    try { var pr = UrlFetchApp.fetch(NOTIFY_POLICY_URL, { muteHttpExceptions: true }); if (pr.getResponseCode() === 200) attach.push(pr.getBlob().setName('WS Lawn Care Pet Waste Policy.pdf')); } catch (e) {}
+  }
   MailApp.sendEmail({ to: to, subject: 'Your visit report from WS Lawn Care Services', htmlBody: nEmailHtml_(d),
     body: 'We just completed work on your property. Contact us at 321.209.0668.', name: 'WS Lawn Care Services',
     replyTo: 'support@wslawncareservicesllc.com', attachments: attach });
@@ -145,6 +157,44 @@ function nPatchRep_(id, fields) {                          // change only some k
   var mask = Object.keys(fields).map(function (k) { return 'updateMask.fieldPaths=rep.' + k; }).join('&'), f = {};
   Object.keys(fields).forEach(function (k) { f[k] = { stringValue: String(fields[k]) }; });
   api_(FS + '/visits/' + encodeURIComponent(id) + '?' + mask, { method: 'patch', payload: { fields: { rep: { mapValue: { fields: f } } } } });
+}
+
+/* ---- Pet waste warning ticket (Sandra; Willie instead while NOTIFY_MODE is test). Needs api_, FS, users_ from Code.gs. ---- */
+function pwFields_(o) {
+  var f = {};
+  Object.keys(o).forEach(function (k) {
+    var v = o[k];
+    f[k] = typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : v instanceof Date ? { timestampValue: v.toISOString() } :
+      Array.isArray(v) ? { arrayValue: { values: v.map(function (x) { return { stringValue: String(x) }; }) } } : { stringValue: String(v) };
+  });
+  return { fields: f };
+}
+function pwUser_(first) {
+  var users = users_(), re = new RegExp('^' + first, 'i'), hit = null;
+  Object.keys(users).forEach(function (id) { if (!hit && re.test(String(users[id].name || users[id].displayName || '').trim())) hit = id; });
+  return hit;
+}
+function nPetTicket_(visitId, v, r, isTest) {
+  var lvl = nPetLevel_(r.pet), label = ['', '1st Notice', '2nd Notice', 'Final Notice'][lvl], client = String(v.client || '').trim();
+  var base = FS.replace(/^https:\/\/firestore\.googleapis\.com\/v1\//, '');
+  var c = api_(FS + ':commit', { method: 'post', payload: { writes: [{ transform: { document: base + '/counters/tickets', fieldTransforms: [{ fieldPath: 'n', increment: { integerValue: '1' } }] } }] } });
+  if (c.code !== 200) throw new Error('ticket counter ' + c.code);
+  var n = Number(JSON.parse(c.body).writeResults[0].transformResults[0].integerValue), code = 'WS-' + ('0000' + n).slice(-4), now = new Date();
+  var owner = isTest ? pwUser_('Will') : pwUser_('Sandra');
+  var title = (isTest ? '(TEST) ' : '') + 'Pet Waste Warning - ' + label + ' - ' + client;
+  var desc = ['Customer: ' + client, 'Address: ' + (v.address || ''), 'Notice sent: ' + label, 'Visit: ' + (v.date || '') + (v.byName ? ' (crew: ' + v.byName + ')' : ''),
+    'Crew note: ' + (r.note || '(none)'), '',
+    'The customer was emailed this notice with the Pet Waste & Property Readiness Policy attached.',
+    lvl >= 3 ? 'NEXT STEP: this was the FINAL notice. Call the customer. If waste is present at the next visit the crew bypasses the area or reschedules, and a trip fee equal to the per-cut price may apply.'
+      : 'NEXT STEP: nothing needed unless the customer calls. The next notice is allowed only after this one.'].join('\n');
+  var t = api_(FS + '/tickets', { method: 'post', payload: pwFields_({ number: n, code: code, title: title, category: 'Field Issue', priority: lvl >= 3 ? 'high' : 'normal', status: 'open', description: desc, photos: [],
+    createdBy: 'pet-waste-auto', createdByName: 'Pet Waste Warning (automatic)', assignedTo: owner || '', assignees: owner ? [owner] : [], source: 'petwaste', createdAt: now, updatedAt: now }) });
+  if (t.code !== 200) throw new Error('ticket write ' + t.code + ' ' + String(t.body).slice(0, 200));
+  var text = '\uD83C\uDFAB ' + code + ' opened by Pet Waste Warning (automatic): ' + title;
+  api_(FS + '/conversations/tickets/messages', { method: 'post', payload: pwFields_({ uid: 'pet-waste-auto', name: 'Pet Waste Warning (automatic)', text: text, system: true, createdAt: now }) });
+  api_(FS + '/conversations/tickets?updateMask.fieldPaths=lastMessageAt&updateMask.fieldPaths=lastMessageBy&updateMask.fieldPaths=lastMessageText',
+    { method: 'patch', payload: pwFields_({ lastMessageAt: now, lastMessageBy: 'pet-waste-auto', lastMessageText: text.slice(0, 120) }) });
+  return code;
 }
 
 // Every 5 minutes: visits the crew marked "Send report to customer" (rep.status = ready) go out once.
@@ -178,7 +228,7 @@ function reportTick() {
         jobId: id, client: client, firstName: first, address: String(v.address || ''), service: String(v.service || ''), crew: String(v.byName || ''),
         date: nDate_(v.date) || Utilities.formatDate(today, SA_TZ, 'MM/dd/yyyy'),
         phone: mode === 'test' ? testPhone : hit.phone, email: mode === 'test' ? testEmail : hit.email, mode: mode,
-        rep: r, photoUrls: photos,
+        rep: r, photoUrls: photos, petNotice: nPetLevel_(r.pet) ? r.pet : '',
         photoLine: galleryKey ? ('See your visit photos: ' + NOTIFY_SHORT + '/v/?k=' + galleryKey) : ''
       };
       if (!body.phone && !body.email) { nLog_(logId, 'no contact', { client: client, address: v.address }); nPatchRep_(id, { status: 'nocontact' }); skipped++; return; }
@@ -187,6 +237,9 @@ function reportTick() {
         var res = UrlFetchApp.fetch(hook, { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
         var code = res.getResponseCode();
         if (code < 200 || code >= 300) throw new Error('EveryChat webhook ' + code + ' ' + String(res.getContentText()).slice(0, 200));   // stays "ready", retries (email is not re-sent)
+      }
+      if (nPetLevel_(r.pet) && nState_('pw-' + id) !== 'ticket') {
+        try { nPetTicket_(id, v, r, mode === 'test'); nLog_('pw-' + id, 'ticket', { client: client, address: v.address }); } catch (e) { Logger.log('Pet waste ticket failed: ' + e); }
       }
       nLog_(logId, mode === 'test' ? 'sent (test)' : 'sent', { client: client, address: v.address });
       nPatchRep_(id, { status: mode === 'test' ? 'tested' : 'sent', sentAt: new Date().toISOString() });

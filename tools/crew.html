@@ -105,7 +105,7 @@ const PHOTO_WORKER = "https://wsphotoupload.will-671.workers.dev/", MAX_PICS = 8
 const REP_GRASS = ["Bahia", "Bermuda", "St. Augustine", "Zoysia", "Centipede", "Unable To Identify"];
 const REP_HEIGHTS = ["2.00", "2.25", "2.50", "2.75", "3.00", "3.25", "3.50", "3.75", "4.00", "4.25", "4.50", "4.75", "5.00"];
 const REP_DIRS = ["12 to 6", "3 to 9", "2 to 8", "10 to 4", "1 to 7", "Varies"];
-const REP_YNN = ["Yes", "Next Visit", "N/A"], REP_PERIM = ["Clear", "Issue Found"], REP_PET = ["Clear", "1st Notice"];
+const REP_YNN = ["Yes", "Next Visit", "N/A"], REP_PERIM = ["Clear", "Issue Found"], REP_PET = ["Clear", "1st Notice", "2nd Notice", "Final Notice"];
 const SKIP_REASONS = ["Customer not home / gate locked", "Weather", "Equipment problem", "Customer asked to skip", "Ran out of time", "Other"];
 
 let sheet = null, manual = [], visits = {}, disp = {}, mineChoice = null, me = null, myName = "Staff", db = null, offline = false;
@@ -152,6 +152,15 @@ async function act(j, patch, btn) {
 function stateOf(v) { return !v ? "todo" : v.status === "skipped" ? "skipped" : v.endAt ? "done" : v.startAt ? "running" : "todo"; }
 
 /* ----- visit report (what the customer sees in their email), saved on the visit as "rep" ----- */
+const prior = r => Math.max(0, Math.min(3, +r.petPrior || 0));
+// Pet waste notices must go in order (1st, 2nd, Final). A notice is allowed only if the one before it is already on file.
+function petChips(r, id, locked) {
+  const p = prior(r), cur = REP_PET.indexOf(r.pet);
+  return '<div class="chips">' + REP_PET.map((o, i) => {
+    const off = locked || (i > 0 && i > p + 1 && i !== cur);
+    return '<button class="chip' + (r.pet === o ? " on" : "") + '" data-rep="pet" data-val="' + esc(o) + '" data-job="' + id + '"' + (off ? " disabled" : "") + ">" + esc(o) + "</button>";
+  }).join("") + "</div>";
+}
 function repHtml(j, v, st) {
   if (st !== "running" && st !== "done") return "";
   const r = (v && v.rep) || {}, id = esc(j.id), locked = r.status === "ready" || r.status === "sent" || r.status === "tested";
@@ -168,12 +177,14 @@ function repHtml(j, v, st) {
   else foot = '<div class="sync">Fill this in while you work. After you Finish, tap Send report.</div>';
   return '<details class="rep"' + (st === "running" || (st === "done" && !locked) ? " open" : "") + "><summary>Visit report for the customer" + (r.status === "sent" || r.status === "tested" ? " · sent" : r.status === "ready" ? " · queued" : "") + '</summary><div class="rb">' +
     "<label>Grass type</label>" + chips("grass", REP_GRASS) +
-    "<label>Cut height (inches)</label>" + sel("height", REP_HEIGHTS, "Choose…") +
-    "<label>Mowing direction</label>" + sel("dir", REP_DIRS, "Choose…") +
+    "<label>Cut height (inches)</label>" + chips("height", REP_HEIGHTS) +
+    "<label>Mowing direction</label>" + chips("dir", REP_DIRS) +
     "<label>Applied weed control?</label>" + chips("weed", REP_YNN) +
     "<label>Trimmed hedges / limbs?</label>" + chips("hedges", REP_YNN) +
     "<label>Walked perimeter?</label>" + chips("perim", REP_PERIM) +
-    "<label>Pet waste on property?</label>" + chips("pet", REP_PET) +
+    (r.perim === "Issue Found" ? '<textarea data-repx="perimNote|' + id + '"' + (locked ? " disabled" : "") + ' placeholder="Describe what you found (the customer will read this)">' + esc(drafts["x:perimNote|" + j.id] != null ? drafts["x:perimNote|" + j.id] : r.perimNote || "") + "</textarea>" : "") +
+    "<label>Pet waste on property?</label>" + petChips(r, id, locked) +
+    (prior(r) ? '<div class="sync">Notices on file for this customer (last 90 days): up to ' + REP_PET[prior(r)] + ". Notices go in order, so the next one allowed is " + (prior(r) >= 3 ? "none (Final was already sent)" : REP_PET[prior(r) + 1]) + ".</div>" : '<div class="sync">Notices go in order: 1st, then 2nd, then Final.</div>') +
     "<label>Notes for the customer</label>" +
     '<textarea data-repnote="' + id + '"' + (locked ? " disabled" : "") + ' placeholder="Anything the customer should know (they will read this)">' + esc(cn) + "</textarea>" +
     "<label>After photos (" + MIN_PICS + " needed, up to " + MAX_PICS + ")</label>" +
@@ -194,11 +205,10 @@ function jobHtml(j) {
   let acts = "";
   if (st === "todo") acts = '<button class="btn big" data-start="' + esc(j.id) + '">▶ Start</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button>';
   else if (st === "running") {
-    const np = (((v.rep || {}).photos) || []).length, ok = np >= MIN_PICS || v.photoWaived;
-    acts = (ok ? '<button class="btn big stop" data-stop="' + esc(j.id) + '">■ Finish and send report</button>' : '<button class="btn big stop" disabled>■ Add ' + (MIN_PICS - np) + " more photo" + (MIN_PICS - np > 1 ? "s" : "") + " to finish</button>") + '<button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button>';
+    acts = '<button class="btn big stop" data-stop="' + esc(j.id) + '">■ Finish and send report</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button>';
   }
   else acts = '<button class="lnk" data-undo="' + esc(j.id) + '">Undo</button>';
-  const need = st === "running" ? (((v.rep || {}).photos || []).length >= MIN_PICS || v.photoWaived ? '<div class="need ok">✔ Photos done. Tap Finish when the job is complete.</div>' : '<div class="need">After photos needed: ' + (((v.rep || {}).photos || []).length) + " of " + MIN_PICS + ' (take them at the end of the job). <button class="lnk" data-waive="' + esc(j.id) + '">Can\'t take photos?</button></div>') : "";
+  const need = st === "running" ? (((v.rep || {}).photos || []).length >= MIN_PICS ? '<div class="need ok">✔ Photos done. Tap Finish when the job is complete.</div>' : '<div class="need">Reminder: take ' + MIN_PICS + " after photos at the end of the job as proof (" + (((v.rep || {}).photos || []).length) + " of " + MIN_PICS + " so far).</div>") : "";
   let skip = "";
   if (skipping === j.id) {
     skip = '<select id="skipWhy">' + SKIP_REASONS.map(r => "<option>" + esc(r) + "</option>").join("") + '</select>' +
@@ -236,7 +246,7 @@ function render() {
   const onsite = jobs.reduce((s, j) => { const v = visits[j.id]; return s + (v && v.startAt && v.endAt ? mins(v.startAt, v.endAt) : 0); }, 0);
   $("sum").innerHTML = "<span>" + jobs.length + " stop" + (jobs.length > 1 ? "s" : "") + "</span><span>" + done + " done</span>" + (skp ? "<span>" + skp + " skipped</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "");
   // keep typing state and scroll position steady across live updates
-  const y = window.scrollY, ad = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {}, active = ad.note || ad.repnote || null, activeKey = ad.repnote ? "repnote" : "note";
+  const y = window.scrollY, ad = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {}, active = ad.note || ad.repnote || ad.repx || null, activeKey = ad.repx ? "repx" : ad.repnote ? "repnote" : "note";
   const openRep = new Set(Array.from(document.querySelectorAll("details.rep:not([open])")).map(d => d.closest("article") && d.closest("article").id));
   $("list").innerHTML = jobs.map(jobHtml).join("") + ackHtml();
   openRep.forEach(id => { const d = id && document.querySelector("#" + id + " details.rep"); if (d) d.removeAttribute("open"); });
@@ -256,29 +266,32 @@ function ackHtml() {
 async function startInfo(j) {
   const notes = [];
   if (j.note) notes.push({ from: "Job note", text: j.note });
-  let prefill = {};
+  let prefill = {}, petPrior = 0;
   try {
     const snap = await Promise.race([getDocs(query(collection(db, "visits"), where("client", "==", j.client || ""))), new Promise((_, rej) => setTimeout(rej, 2500))]);
     const prev = snap.docs.map(d => d.data()).filter(x => x.date && x.date < todayET() && x.status !== "skipped" && String(x.address || "") === String(j.address || "")).sort((a, b) => a.date < b.date ? 1 : -1);
     const withNote = prev.find(x => x.note); if (withNote) notes.push({ from: "Office note from " + withNote.date + (withNote.byName ? " (" + withNote.byName + ")" : ""), text: withNote.note });
+    const cutoff = new Date(Date.now() - 90 * 864e5).toLocaleDateString("en-CA", { timeZone: TZ });
+    prev.forEach(x => { const i = x.rep && ["1st Notice", "2nd Notice", "Final Notice"].indexOf(x.rep.pet) + 1; if (i > 0 && x.date >= cutoff && ["ready", "sent", "tested"].includes(x.rep.status)) petPrior = Math.max(petPrior, i); });
     const r = (prev.find(x => x.rep && (x.rep.grass || x.rep.height)) || {}).rep;
     if (r) ["grass", "height", "dir"].forEach(k => { if (r[k]) prefill[k] = r[k]; });
   } catch (e) { /* offline or slow: start without it */ }
-  return { id: j.id, notes, prefill };
+  return { id: j.id, notes, prefill, petPrior };
 }
 async function beginJob(j, info, btn) {
   const now = new Date().toISOString();
   const patch = { status: "started", startAt: now, endAt: null, skipReason: null, photoWaived: false };
   if (info && info.notes.length) patch.ack = { at: now, by: myName, notes: info.notes.map(n => n.from) };
   const r = (visits[j.id] || {}).rep || {};
-  if (info && Object.keys(info.prefill).length) patch.rep = { ...info.prefill, ...r, prefilled: true };
+  if (info) patch.rep = { ...info.prefill, ...r, prefilled: Object.keys(info.prefill).length > 0, petPrior: info.petPrior || 0 };
   await act(j, patch, btn);
 }
 async function finishJob(j, btn) {
-  const v = visits[j.id] || {}, r = v.rep || {};
+  const v = visits[j.id] || {}, r = v.rep || {}, np = (r.photos || []).length;
+  if (np < MIN_PICS && !confirm("Only " + np + " of " + MIN_PICS + " after photos. Finish anyway?\n\nTap Cancel to go add them.")) return;
   if (btn) btn.disabled = true;
   const soil = await soilTemp(j), now = new Date().toISOString();
-  await act(j, { status: "done", endAt: now, rep: { ...r, status: "ready", readyAt: now, readyBy: myName, soil } }, btn);
+  await act(j, { status: "done", endAt: now, photoWaived: np < MIN_PICS, rep: { ...r, status: "ready", readyAt: now, readyBy: myName, soil } }, btn);
 }
 
 /* visit report helpers */
@@ -363,20 +376,26 @@ document.addEventListener("click", async e => {
   if (d.start) { const j = find(d.start); if (!j) return; b.disabled = true; const info = await startInfo(j); if (info.notes.length) { acking = info; render(); } else await beginJob(j, info, b); }
   else if (d.ackok) { const j = find(d.ackok), info = acking; acking = null; if (j) await beginJob(j, info, b); }
   else if (d.ackno) { acking = null; render(); }
-  else if (d.waive) { const j = find(d.waive); if (j && confirm("Finish without " + MIN_PICS + " photos? The office will be told.")) await act(j, { photoWaived: true }, b); }
   else if (d.stop) { const j = find(d.stop); if (j) await finishJob(j, b); }
   else if (d.skip) { skipping = d.skip; render(); }
   else if (d.skipno) { skipping = null; render(); }
   else if (d.skipok) { const j = find(d.skipok); const why = $("skipWhy") ? $("skipWhy").value : "Other"; skipping = null; if (j) await act(j, { status: "skipped", skipReason: why, startAt: null, endAt: null }, b); }
   else if (d.undo) { const j = find(d.undo); if (j && confirm("Clear this visit and start over?")) { try { await deleteDoc(doc(db, "visits", j.id)); } catch { alert("Couldn't undo. Check your signal."); } } }
 });
-document.addEventListener("input", e => { const t = e.target.dataset || {}; if (t.note) drafts[t.note] = e.target.value; else if (t.repnote) drafts["r:" + t.repnote] = e.target.value; });
+document.addEventListener("input", e => { const t = e.target.dataset || {}; if (t.repx) drafts["x:" + t.repx] = e.target.value; else if (t.note) drafts[t.note] = e.target.value; else if (t.repnote) drafts["r:" + t.repnote] = e.target.value; });
 document.addEventListener("change", async e => {
   const t = e.target, d = t.dataset || {};
   if (d.repsel) { const j = todaysJobs(todayET()).find(x => x.id === d.job); if (j) await repSave(j, { [d.repsel]: t.value }); }
   else if (d.photo) { const j = todaysJobs(todayET()).find(x => x.id === d.photo); const files = Array.from(t.files || []); t.value = ""; if (j && files.length) await addPhotos(j, files); }
 });
 document.addEventListener("focusout", async e => {
+  const rx = e.target.dataset && e.target.dataset.repx;
+  if (rx) {
+    const [key, jid] = rx.split("|"), j = todaysJobs(todayET()).find(x => x.id === jid); if (!j) return;
+    const val = (e.target.value || "").trim();
+    if (val !== (((visits[jid] || {}).rep || {})[key] || "")) { try { await repSave(j, { [key]: val }); } catch {} }
+    delete drafts["x:" + rx]; return;
+  }
   const rid = e.target.dataset && e.target.dataset.repnote;
   if (rid) {
     const j = todaysJobs(todayET()).find(x => x.id === rid); if (!j) return;
