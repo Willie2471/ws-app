@@ -94,6 +94,29 @@ function dnPatchFields_(id, o) {
   api_(FS + '/dispatch/' + encodeURIComponent(id) + '?' + mask, { method: 'patch', payload: { fields: f } });
 }
 
+// Crew photos: each person's avatar (users/{uid}.avatar, a small data-URL picture) goes into the email as an inline image.
+function dnCrew_(jobs) {
+  var seen = {}, list = [], images = {};
+  jobs.forEach(function (d) { (d.crewIds || []).forEach(function (uid) {
+    if (!uid || seen[uid]) return; seen[uid] = 1;
+    try {
+      var r = api_(FS + '/users/' + encodeURIComponent(uid)); if (r.code !== 200) return;
+      var f = (dnBody_(r) || {}).fields || {}, name = String(nVal_(f.name) || '').trim().split(' ')[0], av = String(nVal_(f.avatar) || ''), cid = '', m = av.match(/^data:(image\/[a-z+]+);base64,(.+)$/i);
+      if (m) { cid = 'crew' + list.length; images[cid] = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], cid + '.jpg'); }
+      if (name) list.push({ name: name, cid: cid });
+    } catch (e) { Logger.log('crew photo skipped: ' + e); }
+  }); });
+  return { list: list, images: images };
+}
+function dnCrewHtml_(crew) {
+  if (!crew || !crew.length) return '';
+  var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  return '<p style="margin:14px 0 4px"><b>Your crew:</b></p><table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:6px"><tr>' + crew.map(function (c) {
+    return '<td style="text-align:center;padding-right:16px">' + (c.cid ? '<img src="cid:' + c.cid + '" width="64" height="64" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px">'
+      : '<div style="width:64px;height:64px;border-radius:50%;background:#E6EBE4;color:#14702F;font-weight:bold;font-size:26px;line-height:64px;margin:0 auto 4px">' + esc(c.name.charAt(0)) + '</div>') + '<span style="font-size:13px">' + esc(c.name) + '</span></td>';
+  }).join('') + '</tr></table>';
+}
+
 function dnMessage_(jobs, late) {
   var date = dnDayShort_(jobs[0].date), wins = {}; jobs.forEach(function (j) { wins[dnWin_(j)] = 1; });
   var one = Object.keys(wins).length === 1, multi = jobs.length > 1;
@@ -102,7 +125,7 @@ function dnMessage_(jobs, late) {
   if (!multi || one) return 'This is just a reminder that WS Lawn Care Services, LLC will be coming on ' + date + ', ' + dnWin_(jobs[0]) + '. We will see you soon! WS Lawn Care Services, LLC';
   return 'This is just a reminder that WS Lawn Care Services, LLC will be coming on ' + date + ': ' + where + '. We will see you soon! WS Lawn Care Services, LLC';
 }
-function dnEmailHtml_(greet, jobs, late) {
+function dnEmailHtml_(greet, jobs, late, crew) {
   var G = '#21A348', esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   var day = dnDay_(jobs[0].date);
   var rows = jobs.map(function (j) {
@@ -115,6 +138,7 @@ function dnEmailHtml_(greet, jobs, late) {
   return '<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;color:#222;font-size:15px;line-height:1.45">' +
     '<div style="text-align:center;padding:10px 0"><img src="' + NOTIFY_LOGO_URL + '" width="84" alt="WS Lawn Care Services" style="border-radius:12px"></div>' +
     '<p>' + esc(greet) + ',</p><p>' + intro + '</p><ul style="padding-left:20px">' + rows + '</ul>' +
+    dnCrewHtml_(crew) +
     (late ? '' : '<p style="margin-bottom:4px"><b>A few reminders to help us do our best work:</b></p><ul style="padding-left:20px;margin-top:4px">' +
       tips.map(function (t) { return '<li style="margin:4px 0">' + t + '</li>'; }).join('') + '</ul>') +
     '<p>If you have any questions or need to make changes, please call or text us at <b>321.209.0668</b> or reply to this email.</p>' +
@@ -207,10 +231,10 @@ function dnTick(dry) {
       if (dry) return;
       try {
         var toEmail = mode === 'test' ? testEmail : rec.email, toPhone = mode === 'test' ? testPhone : rec.phone;
-        var logId = 'dn-' + dnHash_(pend.map(function (d) { return d.id; }).sort().join('|')), st = nState_(logId);
+        var crew = dnCrew_(pend), logId = 'dn-' + dnHash_(pend.map(function (d) { return d.id; }).sort().join('|')), st = nState_(logId);
         if (toEmail && st.indexOf('email sent') !== 0 && st !== 'sent') {
           MailApp.sendEmail({ to: toEmail, subject: late ? 'Added to your WS Lawn Care visit on ' + dnDayShort_(date) : 'WS Lawn Care Services: we will be there ' + dnDayShort_(date),
-            htmlBody: dnEmailHtml_(greet, pend, late), body: msg + ' Questions? Call or text 321.209.0668.', name: DN_FROM_NAME, replyTo: 'support@wslawncareservicesllc.com' });
+            htmlBody: dnEmailHtml_(greet, pend, late, crew.list), inlineImages: crew.images, body: msg + ' Questions? Call or text 321.209.0668.', name: DN_FROM_NAME, replyTo: 'support@wslawncareservicesllc.com' });
           nLog_(logId, 'email sent');
         }
         var how = toEmail ? 'email' : '';
