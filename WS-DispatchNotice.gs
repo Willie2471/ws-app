@@ -124,7 +124,8 @@ function dnMessage_(jobs, late, greet, crewList) {
   if (late) return 'WS Lawn Care Services, LLC will also be at ' + (multi ? where : dnStreet_(jobs[0].address) + ' at ' + dnT12_(jobs[0].start)) + ' on ' + date + '. We will see you soon!';
   var when = (!multi || one) ? 'on ' + date + ', ' + dnWin_(jobs[0]) : 'on ' + date + ': ' + where;
   var names = (crewList || []).map(function (c) { return c.name; }).join(' & ');
-  return (greet ? greet + ',\n' : '') + 'WS Lawn Care Services, LLC will be coming to work on your property ' + when + '.' +
+  var nm = String(greet || '').replace(/^(Dear|Hello)\s*/, '');
+  return (nm ? 'Hi ' + nm : 'Hello') + ', we wanted to remind you that WS Lawn Care Services, LLC will be coming to work on your property ' + when + '.' +
     (names ? '\nYour crew: ' + names + '.' : '') +
     '\n\nA few reminders: leave the back gate open and have pet waste picked up, store patio furniture and kids\' toys, turn sprinklers off during your appointment, and move any vehicle in the mowers\' path (we stay 5 ft away from vehicles on the grass or near driveway edges).' +
     '\n\nQuestions or changes? Call or text 321.209.0668.\nWe will see you soon!\nWS Lawn Care Services, LLC';
