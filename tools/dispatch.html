@@ -279,9 +279,13 @@ function saNote() {
   const s = sheet && sheet.saSeen; if (!s) return "";
   const at = new Date(s), nowNY = new Date(new Date().toLocaleString("en-US", { timeZone: TZ }));
   if (isNaN(at)) return "";
-  const hrs = (nowNY - at) / 36e5, when = at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  return hrs > 3
-    ? '<div class="box warn">SA\'s schedule was last updated ' + esc(when) + '. Customer notices are paused until SA sends a fresh Pending report.</div>'
+  const when = at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const RUNS = [2, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];   // SA Pending report schedule (New York hours); keep in step with WS-DispatchNotice.gs
+  let last = 0;
+  for (let back = 0; back <= 1; back++) { const d0 = new Date(nowNY); d0.setDate(d0.getDate() - back); RUNS.forEach(h => { const t = new Date(d0); t.setHours(h, 0, 0, 0); if (t <= nowNY && +t > last) last = +t; }); }
+  const stale = last && +at < last && nowNY - last > 45 * 6e4;
+  return stale
+    ? '<div class="box warn">SA\'s Pending report did not arrive at its scheduled time (last one ' + esc(when) + '). Customer notices are paused until it does.</div>'
     : '<div class="kv" style="margin:0 0 8px">SA schedule updated ' + esc(when) + '. Moves, skips and cancels are made in SA and show here after its next report.</div>';
 }
 function renderSide() {
