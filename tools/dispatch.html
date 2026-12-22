@@ -51,6 +51,7 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 .row .cl b{display:block;font-weight:650}
 .row .cl small{display:block;color:var(--mut);font-size:.8rem;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .ck{display:flex;align-items:center}.row .lm{display:none}.row .num{font-variant-numeric:tabular-nums;font-weight:650}.row .sm{display:block;color:var(--mut);font-size:.78rem;font-weight:400}
+.pill.fin{background:#21A348;color:#fff}.pill.run{background:#FFF1CC;color:#7A5200}
 .row input.bud{width:68px;border:1px solid var(--line);border-radius:8px;padding:6px 7px;font:inherit;font-weight:650;min-height:34px}.row input.bud.need{border-color:#C0392B;background:#FDF0EE}
 .row input[type=checkbox]{width:18px;height:18px;accent-color:var(--g)}
 .muted{color:var(--mut)}
@@ -130,7 +131,7 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
     <select id="fcrew" aria-label="Crew"></select>
     <select id="fsvc" aria-label="Service"></select>
     <select id="fst" aria-label="Status">
-      <option value="">All statuses</option><option value="pending">Pending</option><option value="dispatched">Dispatched</option><option value="notime">No time set</option><option value="nocrew">Not assigned</option>
+      <option value="">All statuses</option><option value="pending">Pending</option><option value="dispatched">Dispatched</option><option value="completed">Completed</option><option value="notime">No time set</option><option value="nocrew">Not assigned</option>
     </select>
   </div>
   <div class="stats" id="stats"></div>
@@ -189,6 +190,7 @@ function visible() {
     if (q && !((j.client || "") + " " + (j.address || "")).toLowerCase().includes(q)) return false;
     if (F.crew && !(F.crew === "none" ? !crewOf(j).length : crewOf(j).includes(F.crew))) return false;
     if (F.svc && j.service !== F.svc) return false;
+    if (F.st === "completed" && !(visitsAll[j.id] && visitsAll[j.id].endAt)) return false;
     if (F.st === "pending" && (isDisp(j) || saDisp(j))) return false;
     if (F.st === "dispatched" && !(isDisp(j) || saDisp(j))) return false;
     if (F.st === "notime" && winOf(j).s) return false;
@@ -208,6 +210,10 @@ function noticeCell(j) {
   return '<span class="muted">' + (due <= todayET() ? "Sending soon" : "Due " + shortDow(due) + " 9 AM") + "</span>";
 }
 function stPill(j) {
+  const v = visitsAll[j.id];
+  if (v && v.status === "skipped") return '<span class="pill pend">Skipped</span>';
+  if (v && v.endAt) return '<span class="pill fin">Completed</span>';
+  if (v && v.startAt) return '<span class="pill run">In progress</span>';
   if (isDisp(j)) return '<span class="pill disp">Dispatched</span>';
   if (saDisp(j)) return '<span class="pill sa">Dispatched in SA</span>';
   return '<span class="pill pend">Pending</span>';
@@ -233,9 +239,9 @@ function render() {
   $("fst").value = F.st;
 
   const jobs = visible();
-  const nDisp = all.filter(j => isDisp(j) || saDisp(j)).length;
+  const nDisp = all.filter(j => isDisp(j) || saDisp(j)).length, nDone = all.filter(j => visitsAll[j.id] && visitsAll[j.id].endAt && visitsAll[j.id].status !== "skipped").length;
   const noTime = all.filter(j => !winOf(j).s && !saDisp(j)).length, noCrew = all.filter(j => !crewOf(j).length).length, noBud = all.filter(j => !(budgetOf(j) > 0) && !saDisp(j)).length;
-  $("stats").innerHTML = all.length ? "<span><b>" + all.length + "</b> job" + (all.length > 1 ? "s" : "") + " · " + longDay(date) + "</span><span><b>" + nDisp + "</b> dispatched</span>" +
+  $("stats").innerHTML = all.length ? "<span><b>" + all.length + "</b> job" + (all.length > 1 ? "s" : "") + " · " + longDay(date) + "</span><span><b>" + nDisp + "</b> dispatched</span>" + (nDone ? "<span><b>" + nDone + "</b> completed</span>" : "") +
     (noTime ? '<span class="w"><b>' + noTime + "</b> need a time</span>" : "") + (noCrew ? '<span class="w"><b>' + noCrew + "</b> not assigned</span>" : "") + (noBud ? '<span class="w"><b>' + noBud + "</b> need budget hours</span>" : "") : "";
   if (!all.length) { $("list").innerHTML = '<div class="empty"><b>No jobs this day</b>Nothing is scheduled in the Service Autopilot reports for ' + esc(longDay(date)) + ".</div>"; renderBar(); renderPop(); renderSide(); renderMap(); return; }
   if (!jobs.length) { $("list").innerHTML = '<div class="empty"><b>No jobs match</b>Clear a filter to see the rest.</div>'; renderBar(); renderPop(); renderSide(); renderMap(); return; }
