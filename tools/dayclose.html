@@ -132,21 +132,22 @@ const ampm = s => { const m = String(s || "").match(/^(\d{2}):(\d{2})$/); if (!m
 const winTxt = r => ampm(r.start) ? ampm(r.start) + (ampm(r.end) ? " – " + ampm(r.end) : "") : "";
 const crewTxt = r => (r.crew || []).map(c => typeof c === "string" ? c : (c && c.name) || "").filter(Boolean).join(", ");
 function updList() {
-  return jobsFor(date).map(j => ({ j, r: disp[j.id] })).filter(x => x.r && x.r.status === "dispatched" && x.r.start && !inSA(x.j)).map(x => {
+  const bdiff = x => typeof x.r.budgetHrs === "number" && x.r.budgetHrs !== (+x.j.hours || 0);
+  return jobsFor(date).map(j => ({ j, r: disp[j.id] })).filter(x => x.r && ((x.r.status === "dispatched" && x.r.start) || bdiff(x)) && !inSA(x.j)).map(x => {
     const sa = { s: t24(x.j.start), e: t24(x.j.end) }, manual = String(x.j.key).indexOf("m:") === 0;
-    const diffTime = x.r.start !== sa.s || (x.r.end || "") !== sa.e;
-    const u = x.r.saUpdated, sig = x.r.start + "|" + (x.r.end || "") + "|" + crewTxt(x.r);
-    return { j: x.j, r: x.r, manual, diffTime, done: !!(u && u.sig === sig), sig };
-  }).filter(x => x.manual || x.diffTime || x.done);
+    const diffTime = !!x.r.start && (x.r.start !== sa.s || (x.r.end || "") !== sa.e), diffBud = bdiff(x);
+    const u = x.r.saUpdated, sig = x.r.start + "|" + (x.r.end || "") + "|" + crewTxt(x.r) + "|" + (diffBud ? x.r.budgetHrs : "");
+    return { j: x.j, r: x.r, manual, diffTime, diffBud, done: !!(u && u.sig === sig), sig };
+  }).filter(x => x.manual || x.diffTime || x.diffBud || x.done);
 }
 function updHtml() {
   const L = updList(); if (!L.length) return "";
   const open = L.filter(x => !x.done).length;
   return "<h2>Update SA (" + open + " to do) <small>The app has a time or crew that SA does not. Change it in SA, then tick it.</small></h2>" + L.map(x => {
-    const why = x.manual ? "Only in the app. Add it in SA so it is invoiced at month end." : "SA shows " + (winTxtSA(x.j) || "no time") + ". Set it to the window below.";
+    const why = x.manual ? "Only in the app. Add it in SA so it is invoiced at month end." : (x.diffTime ? "SA shows " + (winTxtSA(x.j) || "no time") + ". Set it to the window below. " : "") + (x.diffBud ? "Budget hours: SA has " + (+x.j.hours || 0) + " h, the app has " + x.r.budgetHrs + " h. Change it in SA." : "");
     return '<div class="row' + (x.done ? " closed" : "") + '"><div class="main"><h3>' + esc(x.j.client) + "</h3>" +
       '<div class="m">' + [x.j.address, x.j.service].filter(Boolean).map(esc).join(" · ") + "</div>" +
-      '<div class="t">App: ' + esc(winTxt(x.r)) + (crewTxt(x.r) ? " · Crew: " + esc(crewTxt(x.r)) : "") + "</div>" +
+      '<div class="t">App: ' + esc(winTxt(x.r) || "no time yet") + (crewTxt(x.r) ? " · Crew: " + esc(crewTxt(x.r)) : "") + "</div>" +
       '<div class="why">' + esc(why) + "</div></div>" +
       '<label class="chk"><input type="checkbox" data-upd="' + esc(x.j.id) + '"' + (x.done ? " checked" : "") + ">Updated in SA</label></div>";
   }).join("");
