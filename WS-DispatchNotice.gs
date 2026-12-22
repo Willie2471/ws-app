@@ -117,13 +117,17 @@ function dnCrewHtml_(crew) {
   }).join('') + '</tr></table>';
 }
 
-function dnMessage_(jobs, late) {
+function dnMessage_(jobs, late, greet, crewList) {
   var date = dnDayShort_(jobs[0].date), wins = {}; jobs.forEach(function (j) { wins[dnWin_(j)] = 1; });
   var one = Object.keys(wins).length === 1, multi = jobs.length > 1;
   var where = jobs.map(function (j) { return dnStreet_(j.address) + ' at ' + dnT12_(j.start); }).join(', ');
   if (late) return 'WS Lawn Care Services, LLC will also be at ' + (multi ? where : dnStreet_(jobs[0].address) + ' at ' + dnT12_(jobs[0].start)) + ' on ' + date + '. We will see you soon!';
-  if (!multi || one) return 'This is just a reminder that WS Lawn Care Services, LLC will be coming on ' + date + ', ' + dnWin_(jobs[0]) + '. We will see you soon! WS Lawn Care Services, LLC';
-  return 'This is just a reminder that WS Lawn Care Services, LLC will be coming on ' + date + ': ' + where + '. We will see you soon! WS Lawn Care Services, LLC';
+  var when = (!multi || one) ? 'on ' + date + ', ' + dnWin_(jobs[0]) : 'on ' + date + ': ' + where;
+  var names = (crewList || []).map(function (c) { return c.name; }).join(' & ');
+  return (greet ? greet + ',\n' : '') + 'WS Lawn Care Services, LLC will be coming to work on your property ' + when + '.' +
+    (names ? '\nYour crew: ' + names + '.' : '') +
+    '\n\nA few reminders: leave the back gate open and have pet waste picked up, store patio furniture and kids\' toys, turn sprinklers off during your appointment, and move any vehicle in the mowers\' path (we stay 5 ft away from vehicles on the grass or near driveway edges).' +
+    '\n\nQuestions or changes? Call or text 321.209.0668.\nWe will see you soon!\nWS Lawn Care Services, LLC';
 }
 function dnEmailHtml_(greet, jobs, late, crew) {
   var G = '#21A348', esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
@@ -226,12 +230,12 @@ function dnTick(dry) {
       if (!due) return;
       if (today === date) pend = pend.filter(function (d) { return d.start > nowHM; });          // same-day jobs whose window already started are not texted
       if (!pend.length) return;
-      var late = all.some(isDone), rec = pend[0]._rec, greet = dnGreeting_(rec), msg = dnMessage_(pend, late);
+      var late = all.some(isDone), rec = pend[0]._rec, greet = dnGreeting_(rec), crew = dnCrew_(pend), msg = dnMessage_(pend, late, greet, crew.list);
       report.push((dry ? 'WOULD SEND ' : 'SEND ') + (late ? 'LATE ' : '') + rec.name + ' (' + pend.length + ' job' + (pend.length > 1 ? 's' : '') + ' on ' + date + '): ' + msg);
       if (dry) return;
       try {
         var toEmail = mode === 'test' ? testEmail : rec.email, toPhone = mode === 'test' ? testPhone : rec.phone;
-        var crew = dnCrew_(pend), logId = 'dn-' + dnHash_(pend.map(function (d) { return d.id; }).sort().join('|')), st = nState_(logId);
+        var logId = 'dn-' + dnHash_(pend.map(function (d) { return d.id; }).sort().join('|')), st = nState_(logId);
         if (toEmail && st.indexOf('email sent') !== 0 && st !== 'sent') {
           MailApp.sendEmail({ to: toEmail, subject: late ? 'Added to your WS Lawn Care visit on ' + dnDayShort_(date) : 'WS Lawn Care Services: we will be there ' + dnDayShort_(date),
             htmlBody: dnEmailHtml_(greet, pend, late, crew.list), inlineImages: crew.images, body: msg + ' Questions? Call or text 321.209.0668.', name: DN_FROM_NAME, replyTo: 'support@wslawncareservicesllc.com' });
