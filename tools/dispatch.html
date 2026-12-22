@@ -65,6 +65,8 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 .empty b{display:block;font-size:1.05rem;color:var(--tx);margin-bottom:5px}
 .box{border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:.88rem;line-height:1.4}
 .box.warn{background:var(--amb-bg);color:#6E4200;border:1px solid #F2D98F}
+.box.bad{background:#FDECEC;color:#8A1C1C;border:1px solid #F0B4B4}
+.box.bad button{margin-top:6px}
 .box.off{background:#EEF2EF;color:var(--mut);border:1px solid var(--line)}
 .bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(1100px,calc(100% - 24px));background:#13241A;color:#fff;border-radius:16px;padding:10px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.28);z-index:20}
 .bar .n{font-weight:700;margin-right:4px}
@@ -205,7 +207,7 @@ function render() {
   }
   $("days").innerHTML = h;
   $("pick").value = date;
-  $("notes").innerHTML = sheet ? saNote() : '<div class="box off">The Work Calendar list hasn\'t loaded yet.</div>';
+  $("notes").innerHTML = oldDateNote() + (sheet ? saNote() : '<div class="box off">The Work Calendar list hasn\'t loaded yet.</div>');
 
   // filter dropdowns
   const all = jobsFor(date);
@@ -264,6 +266,15 @@ function renderPop() {
 
 /* ---------- side panel ---------- */
 // When SA's newest Pending report arrived (written by the relay as "YYYY-MM-DDTHH:MM", New York time).
+
+// Visits the customer was told about that SA has since moved or dropped. The sender ticketed Sandra; this keeps it visible until someone contacts the customer.
+function oldDateNote() {
+  const L = Object.entries(disp).filter(([id, r]) => (r.status === "moved" || r.status === "gone") && r.notice && r.notice.status && r.notice.status !== "no contact" && !r.notice.contacted);
+  return L.sort((a, b) => a[1].date < b[1].date ? -1 : 1).map(([id, r]) => '<div class="box bad"><b>Customer was told the wrong date: ' + esc(r.client) + "</b><br>Told " + esc(dayLbl(r.date)) + (r.notice.window ? ", " + esc(r.notice.window) : "") + ". " +
+    (r.status === "moved" ? "SA moved it to another day" + (r.movedTo ? " (" + esc(dayLbl(r.movedTo)) + ")" : "") + "." : "SA no longer shows this visit.") + " Call or text the customer.<br>" +
+    '<button class="btn sm" data-contacted="' + esc(id) + '">I contacted the customer</button></div>').join("");
+}
+const dayLbl = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 function saNote() {
   const s = sheet && sheet.saSeen; if (!s) return "";
   const at = new Date(s), nowNY = new Date(new Date().toLocaleString("en-US", { timeZone: TZ }));
@@ -340,6 +351,7 @@ document.addEventListener("click", async e => {
     else if (b && b.id === "nw") { date = shift(date, 7); listen(); }
     else if (b && b.id === "today") { date = todayET(); listen(); }
     else if (b && d.day) { date = d.day; sel.clear(); pop = null; openId = null; listen(); }
+    else if (b && d.contacted) { try { await setDoc(doc(db, "dispatch", d.contacted), { notice: { contacted: { by: myName, at: new Date().toISOString() } } }, { merge: true }); } catch { alert("Couldn't save. Check your signal and try again."); } }
     else if (b && d.pop !== undefined) { pop = d.pop || null; if (pop === "crew") window._pc = new Set(); render(); }
     else if (b && d.pm) { popMode = d.pm; keepTime(); render(); }
     else if (b && d.pc) { window._pc = window._pc || new Set(); window._pc.has(d.pc) ? window._pc.delete(d.pc) : window._pc.add(d.pc); renderPop(); }
