@@ -157,6 +157,11 @@ service cloud.firestore {
 
     // Crew page: one record per job per day (start, finish, skip reason, notes). The whole crew works one shared list,
     // so the crew on a job (or anyone, while a job has no crew) may record, undo or clear a visit; each save is stamped with who did it.
+    // Yard geofence pings (left / back), written only by the relay. Crew pages read their own day to time the drive.
+    match /geo/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
     match /visits/{id} {
       // On a job that Dispatch has crew for, only that crew (and admin / office / lead) can record, change or clear its visit.
       // A job with no dispatch yet, or with nobody assigned, stays open to everyone signed in.

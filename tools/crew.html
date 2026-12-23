@@ -147,7 +147,7 @@ function sheetJobs() { try { return sheet ? JSON.parse(sheet.json || "[]") : [];
 const t12 = t => { if (!t) return ""; const [h, m] = String(t).split(":").map(Number); return (h % 12 || 12) + ":" + String(m || 0).padStart(2, "0") + (h >= 12 ? " PM" : " AM"); };
 const winOf = j => { const d = disp[j.id] || {}; return d.start ? t12(d.start) + (d.end ? " – " + t12(d.end) : "") : ""; };
 const budOf = j => typeof (disp[j.id] || {}).budgetHrs === "number" ? disp[j.id].budgetHrs : (+j.hours || 0);   // the app's number; SA's is only the starting value
-let myRole = "staff", myPunches = null, denied = false;
+let myRole = "staff", myPunches = null, myGeo = {}, denied = false;
 const clockedIn = () => { const m = (myPunches || []).filter(p => !p.voided).sort((a, b) => a.at < b.at ? -1 : 1); return m.length && m[m.length - 1].type === "in"; };
 const isDisp = j => (disp[j.id] || {}).status === "dispatched" || !!visits[j.id];
 const gone = j => j.flag === "Moved" || j.flag === "Dropped" || j.flag === "Cancelled" || j.flag === "Left Pending";
@@ -227,7 +227,7 @@ function histHtml_(j) {
   if (h.height || h.grass) bits.push("<span>Last cut " + esc([h.height ? h.height + " in" : "", h.grass || ""].filter(Boolean).join(", ")) + "</span>");
   return '<div class="hist">' + bits.join("") + "</div>";
 }
-const driveHtml = v => v && typeof v.driveMins === "number" && v.startAt ? '<div class="sync">🚚 Drive time to this job: ' + hm(v.driveMins) + (v.driveFrom === "clock-in" ? " (from clock-in)" : " (from your last job)") + "</div>" : "";
+const driveHtml = v => v && typeof v.driveMins === "number" && v.startAt ? '<div class="sync">🚚 Drive time to this job: ' + hm(v.driveMins) + (v.driveFrom === "clock-in" ? " (from clock-in)" : v.driveFrom === "left the yard" ? " (from leaving the yard)" : " (from your last job)") + "</div>" : "";
 function stateOf(v) { return !v ? "todo" : v.status === "skipped" ? "skipped" : v.endAt ? "done" : v.startAt ? "running" : "todo"; }
 
 /* ----- visit report (what the customer sees in their email), saved on the visit as "rep" ----- */
@@ -342,9 +342,11 @@ function render() {
   }
   const pool = !anyDisp ? allJobs : mine ? mineAll : univ;   // the whole list this person is working, finished jobs included
   const done = pool.filter(j => stateOf(visits[j.id]) === "done").length, skp = pool.filter(j => stateOf(visits[j.id]) === "skipped").length;
-  const drive = pool.reduce((s, j) => { const v = visits[j.id]; return s + (v && v.startAt && typeof v.driveMins === "number" ? v.driveMins : 0); }, 0);
+  let drive = pool.reduce((s, j) => { const v = visits[j.id]; return s + (v && v.startAt && typeof v.driveMins === "number" ? v.driveMins : 0); }, 0);
+  const lastEnd = Object.values(visits).filter(v => v && v.by === (me && me.uid) && v.endAt).map(v => new Date(v.endAt).getTime()).sort((a, b) => a - b).pop();
+  const back = lastEnd && myGeo && myGeo.arrivedAt && new Date(myGeo.arrivedAt).getTime() > lastEnd ? Math.round((new Date(myGeo.arrivedAt).getTime() - lastEnd) / 60000) : 0;
   const onsite = jobs.reduce((s, j) => { const v = visits[j.id]; return s + (v && v.startAt && v.endAt ? mins(v.startAt, v.endAt) : 0); }, 0);
-  $("sum").innerHTML = (showDone ? "" : "<span>" + jobs.length + " to do</span>") + "<span>" + done + " completed job" + (done === 1 ? "" : "s") + "</span>" + (skp ? "<span>" + skp + " skipped</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "") + (drive ? "<span>" + hm(drive) + " driving</span>" : "");
+  $("sum").innerHTML = (showDone ? "" : "<span>" + jobs.length + " to do</span>") + "<span>" + done + " completed job" + (done === 1 ? "" : "s") + "</span>" + (skp ? "<span>" + skp + " skipped</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "") + ((drive += back) ? "<span>" + hm(drive) + " driving</span>" : "");
   // keep typing state and scroll position steady across live updates
   const y = window.scrollY, ad = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {}, active = ad.note || ad.repnote || ad.repx || null, activeKey = ad.repx ? "repx" : ad.repnote ? "repnote" : "note";
   const openRep = new Set(Array.from(document.querySelectorAll("details.rep:not([open])")).map(d => d.closest("article") && d.closest("article").id));
@@ -393,7 +395,8 @@ function driveBefore(startIso) {
   const t0 = new Date(startIso).getTime(), uid = me && me.uid;
   const ends = Object.values(visits).filter(v => v && v.by === uid && v.endAt && new Date(v.endAt).getTime() < t0).map(v => ({ t: new Date(v.endAt).getTime(), from: "job" }));
   const ins = (myPunches || []).filter(p => !p.voided && p.type === "in" && new Date(p.at).getTime() < t0).map(p => ({ t: new Date(p.at).getTime(), from: "clock-in" }));
-  const ref = ends.concat(ins).sort((a, b) => a.t - b.t).pop();
+  const left = myGeo && myGeo.leftAt && new Date(myGeo.leftAt).getTime() < t0 ? [{ t: new Date(myGeo.leftAt).getTime(), from: "left the yard" }] : [];
+  const ref = ends.concat(ins, left).sort((a, b) => a.t - b.t).pop();
   return ref ? { driveMins: Math.round((t0 - ref.t) / 60000), driveFrom: ref.from } : {};
 }
 async function beginJob(j, info, btn) {
@@ -614,6 +617,7 @@ try {
     onSnapshot(query(collection(db, "dispatch"), where("kind", "==", "repeatNote")), s => { rnotes = s.docs.map(d => d.data()); }, () => {});
     onSnapshot(query(collection(db, "dispatch"), where("date", "==", todayET())), s => { disp = {}; s.docs.forEach(d => { disp[d.id] = d.data(); }); render(); }, () => {});
     onSnapshot(query(collection(db, "punches"), where("date", "==", todayET()), where("uid", "==", u.uid)), s => { myPunches = s.docs.map(d => d.data()); render(); }, () => {});
+    onSnapshot(doc(db, "geo", todayET() + "_" + u.uid), s => { myGeo = s.exists() ? s.data() : {}; render(); }, () => {});   // yard geofence pings from the relay
     onSnapshot(query(collection(db, "visits"), where("date", "==", todayET())), { includeMetadataChanges: true }, s => {
       visits = {}; s.docs.forEach(d => { visits[d.id] = { ...d.data(), _pending: d.metadata.hasPendingWrites }; });
       render();
