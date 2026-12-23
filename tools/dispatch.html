@@ -206,7 +206,25 @@ function visible() {
 const winText = j => { const w = winOf(j); return w.s ? t12(w.s) + (w.e ? " – " + t12(w.e) : "") : ""; };
 const nameOf = id => (people.find(p => p.id === id) || {}).name || "Staff";
 
+// Visit report flow for a finished job: report sent -> email delivered -> photos viewed (photo page views are read on demand)
+const galViews = {};
+function reportFlow(j) {
+  const v = visitsAll[j.id]; if (!v || !v.endAt) return "";
+  const r = v.rep || {};
+  if (!r.status || r.status === "skipped") return '<div class="muted" style="font-size:.78rem">Report: not sent yet</div>';
+  if (r.status === "ready") return '<div class="muted" style="font-size:.78rem">Report: sending…</div>';
+  const g = r.galleryKey ? galViews[r.galleryKey] : null;
+  if (r.galleryKey && g === undefined) { galViews[r.galleryKey] = null; getDoc(doc(db, "galleries", r.galleryKey)).then(x => { galViews[r.galleryKey] = x.exists() ? x.data() : {}; render(); }).catch(() => { galViews[r.galleryKey] = {}; }); }
+  const parts = [(r.status === "tested" ? "Test report sent" : "Report sent")];
+  if (r.emailAt) parts.push(r.emailStatus === "bounced" ? '<b style="color:#b3261e">email bounced</b>' : r.emailStatus === "delivered" ? "email delivered" : "email sent");
+  if (r.textAt) parts.push("text sent");
+  parts.push(g && g.firstViewedAt ? '<b style="color:#166534">photos viewed</b>' : r.galleryKey ? "photos not viewed" : "no photo link");
+  return '<div style="font-size:.78rem;margin-top:2px">' + parts.join(" · ") + "</div>";
+}
 function noticeCell(j) {
+  return noticeLine(j) + reportFlow(j);
+}
+function noticeLine(j) {
   const n = recOf(j).notice;
   if (n && n.status) return n.status === "no contact" ? '<span class="pill err">No contact info</span>' : '<span class="pill disp">' + (n.status === "test" ? "Test notice sent" : n.late ? "Late notice sent" : "Notice sent") + "</span>";
   if (saDisp(j)) return '<span class="muted">SA sends it</span>';
@@ -516,7 +534,7 @@ function renderSide() {
         (act.length ? '<div style="margin-top:8px"><b>Repeating notes for this customer</b>' + act.map(n => '<div class="kv" style="display:flex;gap:8px;align-items:center;margin-top:4px"><span style="flex:1">' + esc(n.text) + " <i>(" + esc(n.from) + " to " + esc(n.to) + ")</i></span><button class=\"btn sm\" data-act=\"rnrm\" data-id=\"" + esc(n.id) + '">Remove</button></div>').join("") + "</div>" : "") +
         "</div>";
     })() +
-    '<div class="sec"><b>Customer notice</b><div class="kv">' + nt + "</div>" + (changed ? '<div class="box warn" style="margin-top:8px">The customer was told ' + esc(n.window) + ". The time is now " + esc(winText(j)) + ".</div>" : "") + "</div>" +
+    '<div class="sec"><b>Customer notice</b><div class="kv">' + nt + "</div>" + (reportFlow(j) ? '<div class="kv" style="margin-top:6px"><b>Visit report</b>' + reportFlow(j) + "</div>" : "") + (changed ? '<div class="box warn" style="margin-top:8px">The customer was told ' + esc(n.window) + ". The time is now " + esc(winText(j)) + ".</div>" : "") + "</div>" +
     '<div class="sec"><b>Schedule changes</b><div class="kv">To move, skip or cancel this job, change it in SA. It shows here after SA\'s next report. The app only holds the time window, crew and dispatch status.</div></div>' +
     '<div class="sec"><b>Order for the crew</b><div class="chips"><button class="btn alt sm" data-up="' + esc(j.id) + '"' + (i === 0 ? " disabled" : "") + '>↑ Earlier</button><button class="btn alt sm" data-dn="' + esc(j.id) + '"' + (i === list.length - 1 ? " disabled" : "") + ">↓ Later</button></div></div></aside>";
 }
