@@ -3,7 +3,8 @@
  * WS-Customers.gs, WS-Calendar.gs and WS-FeedbackTickets.gs in the same project).
  *
  * WHAT IT DOES: when Sandra sets jobs to Dispatched on the app's Dispatch board, the customer gets a notice (email + text)
- * the day before the visit at NOTICE_HOUR (9 AM). It replaces SA's Pending -> Dispatched automation, which must be switched off.
+ * within about 15 minutes of dispatch (10-minute hold, 15-minute check). Nothing goes out from 8 PM to 8 AM; it waits until 8 AM.
+ * Dispatches are normally finished by 6 PM. A job dispatched more than a day ahead waits until the day before. It replaces SA's Pending -> Dispatched automation, which must be switched off.
  *   - ONE notice per customer per visit day: properties with the same phone/email (e.g. the Sisson buildings) are combined.
  *   - A job dispatched after its group's notice already went out gets a short "we will also be at ..." notice (auto).
  *   - Before sending, the job is re-checked against SA's latest data. If SA moved or dropped it, nothing is sent; the job's
@@ -18,7 +19,7 @@
 var DN_TZ = 'America/New_York';
 var DN_RUNS = [2, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17];   // hours (New York) SA's Pending report is scheduled to run
 var DN_GRACE_MIN = 45;   // a run counts as missed if its report has not arrived this long after the scheduled time
-var DN_HOUR = 9;                      // notice goes out at 9 AM the day before
+var DN_QUIET_TO = 8, DN_QUIET_FROM = 20, DN_HOLD_MIN = 10;   // no notices from 8 PM to 8 AM; a 10-minute hold after dispatch so a slip can be undone
 var DN_FROM_NAME = 'WS Lawn Care Services';
 var DN_GONE = { 'Moved': 1, 'Dropped': 1, 'Cancelled': 1, 'Left Pending': 1 };
 
@@ -252,8 +253,10 @@ function dnTick(dry) {
       var isDone = function (d) { return d.notice && d.notice.status && d.notice.status !== 'no contact'; };
       var pend = all.filter(function (d) { return !isDone(d); });
       if (!pend.length) return;
-      var date = pend[0].date, dueDay = dnPrev_(date), due = today > dueDay || (today === dueDay && hour >= DN_HOUR);
+      var date = pend[0].date, dueDay = dnPrev_(date), due = today >= dueDay && hour >= DN_QUIET_TO && hour < DN_QUIET_FROM;
       if (!due) return;
+      var newest = 0; pend.forEach(function (d) { var t = Date.parse(d.dispatchedAt || ''); if (t > newest) newest = t; });
+      if (newest && now.getTime() - newest < DN_HOLD_MIN * 60000) return;
       if (today === date) pend = pend.filter(function (d) { return d.start > nowHM; });          // same-day jobs whose window already started are not texted
       if (!pend.length) return;
       var late = all.some(isDone), rec = pend[0]._rec, greet = dnGreeting_(rec), crew = dnCrew_(pend), msg = dnMessage_(pend, late, greet, crew.list);
