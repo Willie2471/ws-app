@@ -56,6 +56,7 @@ textarea{min-height:64px;resize:vertical}
 .rep>summary::-webkit-details-marker{display:none}
 .rep .rb{padding:0 12px 12px}
 .rep label{display:block;margin:12px 0 5px;font-size:.78rem;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.hist{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12.5px;color:#4b5a50;margin:6px 0}.hist b{color:#1b1b1b}.hist .pw{color:#8a4b00;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:#fff;color:var(--tx);border-radius:999px;padding:8px 13px;font-size:.86rem;font-weight:600;min-height:40px}
 .chip.on{background:var(--g);border-color:var(--g);color:#fff}
@@ -197,6 +198,32 @@ async function act(j, patch, btn) {
   try { await save(j, patch); } catch (e) { console.warn(e); alert(e && e.code === "permission-denied" ? "This job is assigned to someone else. Ask the office if it should be yours." : "Couldn't save. Check your signal and try again."); if (btn) btn.disabled = false; }
 }
 
+/* ----- customer history shown on each job card: last service, pet waste notice status, last cut ----- */
+const hist = {};   // "client|address" -> { last, pet, petDate, grass, height }, or {} if it could not be loaded
+const hkey = j => String(j.client || "").trim().toLowerCase() + "|" + String(j.address || "").trim().toLowerCase();
+function loadHist(j) {
+  const k = hkey(j); if (k in hist) return; hist[k] = null;
+  Promise.race([getDocs(query(collection(db, "visits"), where("client", "==", j.client || ""))), new Promise((_, rej) => setTimeout(rej, 6000))]).then(snap => {
+    const prev = snap.docs.map(d => d.data()).filter(x => x.date && x.date < todayET() && x.status !== "skipped" && String(x.address || "") === String(j.address || "")).sort((a, b) => a.date < b.date ? 1 : -1);
+    const h = {}, fin = prev.find(x => x.endAt); if (fin) h.last = fin.date;
+    const pn = prev.find(x => x.rep && ["1st Notice", "2nd Notice", "Final Notice"].includes(x.rep.pet) && ["ready", "sent", "tested"].includes(x.rep.status));
+    let lvl = 0; prev.forEach(x => { const i = x.rep && ["1st Notice", "2nd Notice", "Final Notice"].indexOf(x.rep.pet) + 1; if (i > 0 && ["ready", "sent", "tested"].includes(x.rep.status)) lvl = Math.max(lvl, i); });
+    if (lvl) { h.pet = REP_PET[lvl]; h.petDate = (prev.find(x => x.rep && x.rep.pet === h.pet && ["ready", "sent", "tested"].includes(x.rep.status)) || pn || {}).date; }
+    const cut = (prev.find(x => x.rep && (x.rep.grass || x.rep.height)) || {}).rep; if (cut) { h.grass = cut.grass; h.height = cut.height; }
+    hist[k] = h; render();
+  }).catch(() => { hist[k] = {}; });
+}
+function histHtml(j) {
+  const h = hist[hkey(j)];
+  if (h === undefined) { loadHist(j); return ""; }
+  if (!h) return "";
+  const md = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const ago = d => { const n = Math.round((Date.parse(todayET() + "T12:00:00Z") - Date.parse(d + "T12:00:00Z")) / 864e5); return n <= 0 ? "today" : n === 1 ? "1 day ago" : n + " days ago"; };
+  const bits = [h.last ? "<span>Last service <b>" + md(h.last) + "</b> (" + ago(h.last) + ")</span>" : "<span>First visit here</span>"];
+  bits.push(h.pet ? '<span class="pw">Pet waste: ' + esc(h.pet) + " on file" + (h.petDate ? " (" + md(h.petDate) + ")" : "") + "</span>" : "<span>Pet waste: no notices</span>");
+  if (h.height || h.grass) bits.push("<span>Last cut " + esc([h.height ? h.height + " in" : "", h.grass || ""].filter(Boolean).join(", ")) + "</span>");
+  return '<div class="hist">' + bits.join("") + "</div>";
+}
 function stateOf(v) { return !v ? "todo" : v.status === "skipped" ? "skipped" : v.endAt ? "done" : v.startAt ? "running" : "todo"; }
 
 /* ----- visit report (what the customer sees in their email), saved on the visit as "rep" ----- */
@@ -205,7 +232,8 @@ const prior = r => Math.max(0, Math.min(3, +r.petPrior || 0));
 function petChips(r, id, locked) {
   const p = prior(r), cur = REP_PET.indexOf(r.pet);
   return '<div class="chips">' + REP_PET.map((o, i) => {
-    const off = locked || (i > 0 && i > p + 1 && i !== cur);
+    if (i === 0) return "";   // no "Clear" button: pet waste is optional, and tapping the chosen notice again removes it
+    const off = locked || (i !== p + 1 && i !== cur);   // only the next notice in order is active; never back to an earlier one
     return '<button class="chip' + (r.pet === o ? " on" : "") + '" data-rep="pet" data-val="' + esc(o) + '" data-job="' + id + '"' + (off ? " disabled" : "") + ">" + esc(o) + "</button>";
   }).join("") + "</div>";
 }
@@ -231,8 +259,8 @@ function repHtml(j, v, st) {
     "<label>Trimmed hedges / limbs?</label>" + chips("hedges", REP_YNN) +
     "<label>Walked perimeter?</label>" + chips("perim", REP_PERIM) +
     (r.perim === "Issue Found" ? '<textarea data-repx="perimNote|' + id + '"' + (locked ? " disabled" : "") + ' placeholder="Describe what you found (the customer will read this)">' + esc(drafts["x:perimNote|" + j.id] != null ? drafts["x:perimNote|" + j.id] : r.perimNote || "") + "</textarea>" : "") +
-    "<label>Pet waste on property?</label>" + petChips(r, id, locked) +
-    (prior(r) ? '<div class="sync">Notices on file for this customer (they never expire): up to ' + REP_PET[prior(r)] + ". Notices go in order, so the next one allowed is " + (prior(r) >= 3 ? "none (Final was already sent)" : REP_PET[prior(r) + 1]) + ".</div>" : '<div class="sync">Notices go in order: 1st, then 2nd, then Final.</div>') +
+    "<label>Pet waste found? (optional)</label>" + petChips(r, id, locked) +
+    (prior(r) ? '<div class="sync">Notices on file for this customer (they never expire): up to ' + REP_PET[prior(r)] + ". " + (prior(r) >= 3 ? "Final was already sent, so no more notices can be added here. Tell the office." : "Only " + REP_PET[prior(r) + 1] + " can be added now.") + "</div>" : '<div class="sync">No notices on file. If pet waste is found, 1st Notice is the one to use.</div>') +
     "<label>Notes for the customer</label>" +
     '<textarea data-repnote="' + id + '"' + (locked ? " disabled" : "") + ' placeholder="Anything the customer should know (they will read this)">' + esc(cn) + "</textarea>" +
     "<label>After photos (" + MIN_PICS + " needed, up to " + MAX_PICS + ")</label>" +
@@ -267,7 +295,7 @@ function jobHtml(j) {
     (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
     '<div class="meta">' + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") + (winOf(j) ? '<span class="win">' + esc(winOf(j)) + "</span>" : "") + (budOf(j) > 0 ? '<span class="bud">Budget ' + budOf(j) + " h</span>" : "") + (disp[j.id] && (disp[j.id].crew || []).length ? "<span>Crew: " + esc(disp[j.id].crew.join(", ")) + "</span>" : "") +
     (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div>" +
-    (j.note ? '<div class="jnote">' + esc(j.note) + "</div>" : "") + clock + repHtml(j, v, st) + need +
+    histHtml(j) + (j.note ? '<div class="jnote">' + esc(j.note) + "</div>" : "") + clock + repHtml(j, v, st) + need +
     '<textarea data-note="' + esc(j.id) + '" placeholder="Note for the office only. The customer never sees this (saved when you leave the box)">' + esc(n) + "</textarea>" +
     '<div class="acts">' + acts + "</div>" + skip + pend + "</article>";
 }
@@ -308,9 +336,10 @@ function render() {
     $("list").innerHTML = showDone ? '<div class="empty"><b>Nothing completed yet</b>Finished jobs show here.</div>' : mine && mineAll.length ? '<div class="empty"><b>All your jobs are done. Nice work!</b>See them under Completed.</div>' : mine ? '<div class="empty"><b>Nothing assigned to you today</b>Tap All jobs to see the full list.</div>' : sheet ? '<div class="empty"><b>No jobs for today</b>Nothing is scheduled in the Service Autopilot reports for today.</div>' : '<div class="empty"><b>No job list yet</b>The Work Calendar hasn\'t loaded. Check back in a few minutes.</div>';
     return;
   }
-  const done = jobs.filter(j => stateOf(visits[j.id]) === "done").length, skp = jobs.filter(j => stateOf(visits[j.id]) === "skipped").length;
+  const pool = !anyDisp ? allJobs : mine ? mineAll : univ;   // the whole list this person is working, finished jobs included
+  const done = pool.filter(j => stateOf(visits[j.id]) === "done").length, skp = pool.filter(j => stateOf(visits[j.id]) === "skipped").length;
   const onsite = jobs.reduce((s, j) => { const v = visits[j.id]; return s + (v && v.startAt && v.endAt ? mins(v.startAt, v.endAt) : 0); }, 0);
-  $("sum").innerHTML = "<span>" + jobs.length + " stop" + (jobs.length > 1 ? "s" : "") + "</span><span>" + done + " done</span>" + (skp ? "<span>" + skp + " skipped</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "");
+  $("sum").innerHTML = (showDone ? "" : "<span>" + jobs.length + " to do</span>") + "<span>" + done + " completed job" + (done === 1 ? "" : "s") + "</span>" + (skp ? "<span>" + skp + " skipped</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "");
   // keep typing state and scroll position steady across live updates
   const y = window.scrollY, ad = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {}, active = ad.note || ad.repnote || ad.repx || null, activeKey = ad.repx ? "repx" : ad.repnote ? "repnote" : "note";
   const openRep = new Set(Array.from(document.querySelectorAll("details.rep:not([open])")).map(d => d.closest("article") && d.closest("article").id));
