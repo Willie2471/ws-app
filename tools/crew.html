@@ -202,8 +202,10 @@ async function act(j, patch, btn) {
 /* ----- customer history shown on each job card: last service, pet waste notice status, last cut ----- */
 const hkey = j => String(j.client || "").trim().toLowerCase() + "|" + String(j.address || "").trim().toLowerCase();
 function loadHist(j) {
-  const k = hkey(j); if (k in hist) return; hist[k] = null;
-  Promise.race([getDocs(query(collection(db, "visits"), where("client", "==", j.client || ""))), new Promise((_, rej) => setTimeout(rej, 6000))]).then(snap => {
+  const k = hkey(j); if (k in hist) return;
+  let q; try { q = getDocs(query(collection(db, "visits"), where("client", "==", j.client || ""))); } catch (e) { return; }   // database not ready on the first draw: try again on the next one
+  hist[k] = null;
+  Promise.race([q, new Promise((_, rej) => setTimeout(rej, 6000))]).then(snap => {
     const prev = snap.docs.map(d => d.data()).filter(x => x.date && x.date < todayET() && x.status !== "skipped" && String(x.address || "") === String(j.address || "")).sort((a, b) => a.date < b.date ? 1 : -1);
     const h = {}, fin = prev.find(x => x.endAt); if (fin) h.last = fin.date;
     const pn = prev.find(x => x.rep && ["1st Notice", "2nd Notice", "Final Notice"].includes(x.rep.pet) && ["ready", "sent", "tested"].includes(x.rep.status));
@@ -213,7 +215,8 @@ function loadHist(j) {
     hist[k] = h; render();
   }).catch(() => { hist[k] = {}; });
 }
-function histHtml(j) {
+function histHtml(j) { try { return histHtml_(j); } catch (e) { return ""; } }   // the history line must never stop the job list from drawing
+function histHtml_(j) {
   const h = hist[hkey(j)];
   if (h === undefined) { loadHist(j); return ""; }
   if (!h) return "";
