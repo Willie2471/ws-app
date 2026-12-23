@@ -37,7 +37,7 @@ tr.dup td{background:var(--red-bg)}
 .ev b{display:block}.ev small{color:var(--mut);display:block;margin-top:2px;line-height:1.35}
 .ev .ph a{display:inline-block;margin:6px 6px 0 0}.ev .ph img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
 .tag{display:inline-block;font-size:.64rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:#E7ECE8;color:var(--mut);margin-right:6px}
-.tag.v{background:#E8EEFB;color:var(--blue)}.tag.s{background:#DDF3E3;color:#166534}.tag.n{background:#FFF1C9;color:#7A5200}.tag.x{background:var(--red-bg);color:var(--red)}
+.tag.v{background:#E8EEFB;color:var(--blue)}.tag.s{background:#DDF3E3;color:#166534}.tag.n{background:#FFF1C9;color:#7A5200}.tag.x{background:var(--red-bg);color:var(--red)}.tag.m{background:#EDE7F6;color:#4527A0}
 .box{border-radius:12px;padding:10px 12px;margin:8px 0;font-size:.86rem;background:#EEF2EF;color:var(--mut);border:1px solid var(--line)}
 #stmt{display:none}
 @media print{
@@ -93,8 +93,16 @@ function render() {
     ev.push({ ts: v.startAt || (v.date + "T12:00:00"), kind: "v", html: body });
   });
   data.disp.filter(d => d.notice && d.notice.at && inMon(d.date)).forEach(d => ev.push({ ts: d.notice.at, kind: "n", html: "<b>Day-before notice " + (d.notice.status === "test" ? "(test) " : "") + "sent for " + esc(dayL(d.date)) + "</b><small>Arrival window " + esc(d.notice.window || "") + (d.notice.to ? " · to " + esc(d.notice.to) : "") + "</small>" }));
+  const mk = x => /@/.test(x) ? String(x).replace(/^(.).*(@.*)$/, "$1***$2") : "***" + String(x).slice(-4);
+  data.visits.filter(v => v.rep && (v.rep.emailAt || v.rep.textAt) && inMon(v.date)).forEach(v => {   // visit report: sent / delivered / bounced, photos viewed
+    const r = v.rep, g = data.gal[r.galleryKey] || {}, test = r.status === "tested" ? " (test)" : "", lines = [];
+    if (r.emailAt) lines.push("Email " + (r.emailStatus === "bounced" ? '<span class="tag x">Bounced</span>' : r.emailStatus === "delivered" ? "delivered" : "sent (delivery not confirmed yet)") + " to " + esc(mk(r.emailTo)));
+    if (r.textAt) lines.push("Text sent to " + esc(mk(r.textTo)) + " (delivery isn't reported back for texts)");
+    lines.push(g.firstViewedAt ? "<b style='display:inline;color:#166534'>Photos viewed</b> " + esc(dt(g.firstViewedAt)) + (g.viewedVia === "t" ? " (opened from the text)" : g.viewedVia === "e" ? " (opened from the email)" : "") + (g.lastViewedAt && g.lastViewedAt !== g.firstViewedAt ? " · last " + esc(dt(g.lastViewedAt)) : "") : r.galleryKey ? "Photos not viewed yet" : "No photo link in this report");
+    ev.push({ ts: r.emailAt || r.textAt, kind: "m", html: "<b>Visit report" + test + " for " + esc(dayL(v.date)) + "</b><small>" + lines.join("<br>") + "</small>" });
+  });
   ev.sort((a, b) => a.ts < b.ts ? 1 : -1);
-  const tag = { s: "SA", v: "Crew", n: "Notice" };
+  const tag = { s: "SA", v: "Crew", n: "Notice", m: "Message" };
   $("print").hidden = false;
   $("out").innerHTML = '<div class="card"><h2>' + esc(cur) + '</h2><div class="chips"><span class="chip">' + ch.length + " charge" + (ch.length === 1 ? "" : "s") + " · " + money(total) + '</span><span class="chip">' + data.visits.filter(v => inMon(v.date)).length + ' crew visits</span>' + (dupIds.size ? '<span class="chip w">' + dupIds.size + " charges look duplicated</span>" : "") + "</div></div>" +
     '<div class="card"><h2>Charges</h2>' + (ch.length ? "<table><tr><th>Completed</th><th>Service</th><th>Address</th><th class='r'>Amount</th></tr>" + ch.map(x => "<tr" + (dupIds.has(x.jobId) ? ' class="dup"' : "") + "><td>" + esc(dayL(x.completedDate || x.jobDate)) + "</td><td>" + esc(x.service) + "</td><td>" + esc(x.address) + "</td><td class='r'>" + money(x.amount) + "</td></tr>").join("") + "<tr><td colspan='3'><b>Total</b></td><td class='r'><b>" + money(total) + "</b></td></tr></table>" : '<div class="box">No completed jobs from SA for this period.</div>') + "</div>" +
@@ -115,7 +123,9 @@ async function load(name) {
   history.replaceState(null, "", "?c=" + encodeURIComponent(name));
   const q = c => getDocs(query(collection(db, c), where("client", "==", name))).then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => []);
   const [sa, visits, disp] = await Promise.all([q("saDone"), q("visits"), q("dispatch")]);
-  data = { sa, visits, disp }; months(); render();
+  const gal = {};   // customer photo pages: when the customer opened them
+  await Promise.all(visits.filter(v => v.rep && v.rep.galleryKey).map(v => getDoc(doc(db, "galleries", v.rep.galleryKey)).then(s => { if (s.exists()) gal[v.rep.galleryKey] = s.data(); }).catch(() => {})));
+  data = { sa, visits, disp, gal }; months(); render();
 }
 function suggest() {
   const t = nrm($("q").value); if (!t) { $("pick").innerHTML = ""; return; }
