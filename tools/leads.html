@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Leads</title>
+<link rel="icon" href="../icons/favicon.png" type="image/png">
+<style>
+:root{--g:#21A348;--gd:#14702F;--bg:#F4F7F4;--card:#fff;--tx:#14201A;--mut:#5F6F65;--line:#DCE5DD;--amb:#B45309;--ambbg:#FEF3C7;--red:#B42318;--blue:#1565c0}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 40px}
+.hd{padding:12px 14px 6px}
+h1{margin:0;font-size:20px}
+.sub{color:var(--mut);font-size:13px;margin-top:2px}
+.tabs{display:flex;gap:6px;padding:8px 14px;overflow-x:auto}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;white-space:nowrap;min-height:40px;color:var(--tx)}
+.tabs button.on{background:var(--gd);color:#fff;border-color:var(--gd)}
+.list{padding:4px 14px}
+.lead{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
+.lead.new{border-left:5px solid var(--g)}
+.lead b{font-size:16px}
+.lead .m{font-size:13px;color:var(--mut);margin-top:3px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:#E8F5E9;color:var(--gd);margin-left:6px;vertical-align:1px}
+.tag.test{background:var(--ambbg);color:var(--amb)}
+.tag.st{background:#E3F2FD;color:var(--blue)}
+.empty{text-align:center;color:var(--mut);padding:30px 14px;font-size:14px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:50;align-items:flex-end}
+.sheet.on{display:flex}
+.panel{background:#fff;width:100%;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 28px}
+.panel h2{margin:0 0 2px;font-size:20px}
+.row{display:flex;gap:8px;margin:12px 0}
+.row a,.row button,.btn{flex:1;text-align:center;text-decoration:none;border:0;border-radius:12px;min-height:46px;display:flex;align-items:center;justify-content:center;font:inherit;font-size:15px;font-weight:700;background:var(--gd);color:#fff;cursor:pointer;padding:0 10px}
+.row .sec,.btn.sec{background:#ECEFF1;color:#2c3e2c}
+dl{margin:10px 0;display:grid;grid-template-columns:120px 1fr;gap:6px 10px;font-size:14px}
+dt{color:var(--mut)}dd{margin:0;word-break:break-word}
+select,textarea{width:100%;font:inherit;font-size:16px;padding:10px;border:1.5px solid var(--line);border-radius:10px}
+textarea{min-height:80px}
+.note{background:#F4F7F4;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:6px;white-space:pre-wrap}
+.msg{padding:30px 14px;text-align:center;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="hd"><h1>Leads</h1><div class="sub">Estimate requests from our website form</div></div>
+<div class="tabs" id="tabs"></div>
+<div class="list" id="list"><div class="msg">Loading...</div></div>
+
+<div class="sheet" id="sh"><div class="panel" id="pn"></div></div>
+
+<script src="../firebase-config.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, updateDoc, collection, onSnapshot, arrayUnion } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TZ = "America/New_York";
+const when = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+const STATUS = { new: "New", contacted: "Contacted", quoted: "Quoted", won: "Won", lost: "Lost" };
+let db, auth, rows = [], tab = "open", me = "";
+
+$("tabs").innerHTML = [["open", "Open"], ["new", "New"], ["all", "All"], ["closed", "Won / Lost"]].map(t => `<button data-t="${t[0]}">${t[1]}</button>`).join("");
+$("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { tab = b.dataset.t; render(); } });
+$("sh").addEventListener("click", e => { if (e.target === $("sh")) $("sh").classList.remove("on"); });
+
+function pass(r) {
+  const s = r.status || "new";
+  if (tab === "new") return s === "new";
+  if (tab === "open") return s === "new" || s === "contacted" || s === "quoted";
+  if (tab === "closed") return s === "won" || s === "lost";
+  return true;
+}
+function render() {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === tab));
+  const a = rows.filter(pass);
+  $("list").innerHTML = a.length ? a.map(r => `<div class="lead ${r.status === "new" ? "new" : ""}" data-id="${esc(r.id)}">
+    <b>${esc(r.firstName)} ${esc(r.lastName)}</b>${r.test ? '<span class="tag test">TEST</span>' : ""}<span class="tag st">${esc(STATUS[r.status] || r.status)}</span>
+    <div class="m">${esc(r.service || "")}${r.propertyType ? " · " + esc(r.propertyType) : ""}${r.frequency ? " · " + esc(r.frequency) : ""}</div>
+    <div class="m">${esc(r.address || "")}${r.city ? ", " + esc(r.city) : ""} · ${esc(when(r.submittedAt))}</div></div>`).join("") : '<div class="empty">Nothing here yet.</div>';
+}
+$("list").addEventListener("click", e => { const c = e.target.closest(".lead"); if (c) open(c.dataset.id); });
+
+function open(id) {
+  const r = rows.find(x => x.id === id); if (!r) return;
+  const tel = String(r.phone || "").replace(/[^\d+]/g, "");
+  const li = a => (a && a.length) ? a.join(", ") : "";
+  const f = [["Service", r.service], ["Property", r.propertyType], ["How often", r.frequency], ["Areas", li(r.areas)], ["Water spigot", r.spigot], ["Stains", li(r.stains)], ["Area covered", r.areaCovered], ["Add-ons", li(r.addOns)], ["Scope", r.scope], ["Notes", r.notes], ["Heard about us", r.heardFrom], ["Text/email OK", r.textOptIn ? "Yes, they checked the box" : "Box not checked"], ["Agreed to", li(r.acks)], ["Sent", when(r.submittedAt)], ["Email", r.email], ["Phone", r.phone]].filter(x => x[1]);
+  $("pn").innerHTML = `<h2>${esc(r.firstName)} ${esc(r.lastName)}${r.test ? ' <span class="tag test">TEST</span>' : ""}</h2>
+    <div class="sub">${esc(r.address || "")}${r.city ? ", " + esc(r.city) : ""}${r.zip ? " " + esc(r.zip) : ""}${r.ticket ? " · Ticket " + esc(r.ticket) : ""}</div>
+    <div class="row">${tel ? `<a href="tel:${esc(tel)}">Call</a><a href="sms:${esc(tel)}" class="sec">Text</a>` : ""}${r.email ? `<a href="mailto:${esc(r.email)}" class="sec">Email</a>` : ""}</div>
+    <dl>${f.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join("")}</dl>
+    <div class="sub" style="margin:8px 0 4px">Status</div>
+    <select id="stSel">${Object.keys(STATUS).map(k => `<option value="${k}"${k === (r.status || "new") ? " selected" : ""}>${STATUS[k]}</option>`).join("")}</select>
+    <div class="sub" style="margin:12px 0 4px">Office notes</div>
+    ${(r.log || []).map(n => `<div class="note">${esc(n)}</div>`).join("")}
+    <textarea id="nt" placeholder="Add a note (who you called, what they said)"></textarea>
+    <div class="row"><button class="sec" id="x">Close</button><button id="sv">Save</button></div>`;
+  $("sh").classList.add("on");
+  $("x").onclick = () => $("sh").classList.remove("on");
+  $("sv").onclick = async () => {
+    const b = $("sv"); b.disabled = true; b.textContent = "Saving...";
+    try {
+      const upd = { status: $("stSel").value, updatedAt: new Date().toISOString() }, t = $("nt").value.trim();
+      if (t) upd.log = arrayUnion(when(new Date().toISOString()) + " " + (me || "Office") + ": " + t);
+      await updateDoc(doc(db, "leads", id), upd);
+      $("sh").classList.remove("on");
+    } catch (e) { b.disabled = false; b.textContent = "Save"; alert("Could not save. Check your signal."); }
+  };
+}
+
+try {
+  const app = initializeApp(window.FIREBASE_CONFIG); auth = getAuth(app); db = getFirestore(app);
+  onAuthStateChanged(auth, u => {
+    if (!u) return;
+    me = (u.displayName || (u.email || "").split("@")[0] || "").replace(/^./, c => c.toUpperCase());
+    onSnapshot(collection(db, "leads"), s => {
+      rows = s.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => String(b.submittedAt || "").localeCompare(String(a.submittedAt || "")));
+      render();
+    }, e => { $("list").innerHTML = '<div class="msg">Leads are for the office. Ask Willie if you need access.</div>'; });
+  });
+} catch (e) { $("list").innerHTML = '<div class="msg">Could not load. Check your signal.</div>'; }
+render();
+</script>
+</body>
+</html>

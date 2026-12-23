@@ -170,6 +170,22 @@ service cloud.firestore {
       allow delete: if signedIn() && (isOffice() || onCrew());
     }
 
+    // Estimate requests from the website form (estimate/index.html). The public can ONLY add a request:
+    // no reading, changing or deleting. Staff (office roles) read and work them; only the admin deletes.
+    match /leads/{id} {
+      allow create: if request.auth == null
+        && request.resource.data.keys().hasOnly(['firstName','lastName','address','city','state','zip','email','phone','textOptIn','heardFrom','service','propertyType','frequency','areas','stains','addOns','acks','spigot','areaCovered','scope','notes','source','page','status','test','submittedAt'])
+        && request.resource.data.firstName is string && request.resource.data.firstName.size() > 0 && request.resource.data.firstName.size() <= 100
+        && request.resource.data.lastName is string && request.resource.data.lastName.size() > 0 && request.resource.data.lastName.size() <= 100
+        && request.resource.data.address is string && request.resource.data.address.size() > 0 && request.resource.data.address.size() <= 200
+        && request.resource.data.email is string && request.resource.data.email.size() <= 100
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+        && request.resource.data.get('notes', '').size() <= 1500 && request.resource.data.get('scope', '').size() <= 1500
+        && request.resource.data.status == 'new' && request.resource.data.source == 'website-form';
+      allow read, update: if isOffice();
+      allow delete: if isAdmin();
+    }
+
     // Ticket categories etc. Only admins can change them.
     // Also: calendar / calendarMoney (see below), lineupChanges (office roles may post), lineupMoney (job prices, office roles only; the script writes it).
     match /config/{id} {
