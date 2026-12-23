@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Request a Free Estimate | WS Lawn Care Services</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;overflow-x:hidden}
+body{background:#f4f6f0;font-family:'DM Sans',system-ui,sans-serif;color:#1a2e1a;padding:16px 10px 40px;display:flex;justify-content:center;align-items:flex-start}
+.card{width:100%;max-width:780px;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,.04),0 20px 60px rgba(0,0,0,.10)}
+.hd{background:linear-gradient(135deg,#2d6a2f 0%,#4a9c4e 60%,#6bbf6e 100%);padding:clamp(22px,5vw,34px) clamp(18px,5vw,38px);color:#fff}
+.badge{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);border-radius:99px;padding:4px 12px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}
+.hd h1{font-family:'Playfair Display',serif;font-size:clamp(22px,5vw,32px);line-height:1.15}
+.hd p{margin-top:10px;font-size:14px;line-height:1.6;opacity:.88;max-width:480px}
+.trust{display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px clamp(16px,4vw,38px);background:#f0f5ef;border-bottom:1px solid #e2e9e1;font-size:13px;font-weight:500;color:#3d6b3f}
+form{padding:clamp(16px,4vw,32px)}
+.step{display:none}.step.on{display:block}
+.prog{font-size:12px;font-weight:700;color:#4a9c4e;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px}
+h2{font-size:19px;margin:0 0 14px;color:#1a3d1b}
+label.l,.q{display:block;font-weight:700;font-size:15px;margin:16px 0 6px}
+.q small,label.l small{font-weight:400;color:#5f6f65}
+.req::before{content:"* ";color:#c62828}
+input[type=text],input[type=email],input[type=tel],select,textarea{width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid #c9d6ca;border-radius:10px;background:#fff;color:#1a2e1a}
+textarea{min-height:110px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#4a9c4e;box-shadow:0 0 0 3px rgba(74,156,78,.18)}
+.bad{border-color:#c62828!important;background:#fff6f6}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.row{grid-template-columns:1fr}}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border:1.5px solid #c9d6ca;border-radius:10px;margin-bottom:8px;font-size:15px;line-height:1.45;cursor:pointer}
+.opt input{margin-top:3px;width:18px;height:18px;flex-shrink:0;accent-color:#2d6a2f}
+.opt:has(input:checked){border-color:#4a9c4e;background:#f0f8f0}
+.grp.bad{outline:2px solid #c62828;outline-offset:3px;border-radius:10px}
+.nav{display:flex;gap:10px;margin-top:22px}
+button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:12px;min-height:50px;padding:0 22px;cursor:pointer}
+.next,.send{flex:1;background:#2d6a2f;color:#fff}
+.back{background:#eceff1;color:#2c3e2c}
+button:disabled{opacity:.6}
+.err{color:#c62828;font-size:14px;font-weight:600;margin-top:12px;display:none}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.thanks{display:none;text-align:center;padding:clamp(36px,8vw,60px) clamp(18px,5vw,40px)}
+.thanks .ck{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#2d6a2f,#6bbf6e);color:#fff;font-size:36px;display:flex;align-items:center;justify-content:center;margin:0 auto 20px}
+.thanks h2{font-family:'Playfair Display',serif;font-size:28px;margin-bottom:14px}
+.thanks p{line-height:1.7;color:#445e46;max-width:460px;margin:0 auto 14px}
+.spam{background:#fff8e6;border:1px solid #f0d98a;border-radius:12px;padding:12px 16px;font-size:13.5px;color:#7a5c00;max-width:460px;margin:18px auto 0;text-align:left;line-height:1.6}
+.ft{background:#f0f5ef;border-top:1px solid #e2e9e1;padding:12px clamp(16px,4vw,38px);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;color:#7a9b7c}
+.ft b{color:#2d6a2f}.ft i{color:#a0b8a2}
+.testbar{background:#fff3e0;color:#e65100;font-weight:700;text-align:center;padding:8px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="testbar" class="testbar" style="display:none">TEST MODE: this request is marked as a test</div>
+  <div class="hd">
+    <div class="badge">&#10022; Free Estimate</div>
+    <h1>Request a Free Estimate</h1>
+    <p>Tell us about your property and the services you need. We'll get back to you promptly with a custom quote &mdash; no obligation, ever.</p>
+  </div>
+  <div class="trust"><span>&#128703; Pressure Washing</span><span>&#127794; Wood Line Trimming</span><span>&#128167; Sprinkler Head Replacement</span><span>&#129717; Mulch Install</span><span>&#129704; Rock Bed Renovations</span></div>
+
+  <form id="f" novalidate autocomplete="on">
+    <div class="hp"><label>Leave this empty<input type="text" id="hp" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+    <!-- 1 name + address -->
+    <div class="step on" data-s="a">
+      <div class="prog">Step <span class="sn"></span></div>
+      <h2>About you</h2>
+      <div class="row">
+        <div><label class="l req" for="first">First Name</label><input type="text" id="first" maxlength="100" autocomplete="given-name"></div>
+        <div><label class="l req" for="last">Last Name</label><input type="text" id="last" maxlength="100" autocomplete="family-name"></div>
+      </div>
+      <h2 style="margin-top:22px">What is the Service Address?</h2>
+      <label class="l req" for="addr">Address</label><input type="text" id="addr" maxlength="200" autocomplete="street-address">
+      <div class="row">
+        <div><label class="l" for="city">City</label><input type="text" id="city" maxlength="100" autocomplete="address-level2"></div>
+        <div><label class="l" for="state">State</label><select id="state"><option>Florida</option></select></div>
+      </div>
+      <label class="l req" for="zip">Postal Code</label><input type="text" id="zip" maxlength="10" inputmode="numeric" autocomplete="postal-code">
+    </div>
+
+    <!-- 2 contact -->
+    <div class="step" data-s="b">
+      <div class="prog">Step <span class="sn"></span></div>
+      <h2>How can we reach you?</h2>
+      <label class="l req" for="email">Email</label><input type="email" id="email" maxlength="100" autocomplete="email">
+      <label class="l req" for="phone">Mobile Phone</label><input type="tel" id="phone" maxlength="20" placeholder="###-###-####" autocomplete="tel">
+      <label class="opt" style="margin-top:16px"><input type="checkbox" id="optin"><span>By checking this box, I acknowledge that WS Lawn Care may text/email me about my quote or service. You may opt-out by texting STOP, however by doing so, you could miss notifications about your billing, service, etc.</span></label>
+    </div>
+
+    <!-- 3 service -->
+    <div class="step" data-s="c">
+      <div class="prog">Step <span class="sn"></span></div>
+      <h2>Your service</h2>
+      <label class="l req" for="heard">First off how did you hear about us?</label>
+      <select id="heard"><option value="">Choose one</option><option>Customer Referral</option><option>Door Hanger</option><option>EveryChat Responder</option><option>Google Search</option><option>NextDoor</option><option>Other</option><option>Postcard</option><option>Search Engine</option><option>Talk Of Titusville</option><option>Website</option></select>
+      <label class="l req" for="service">What service are you interested in?</label>
+      <select id="service"><option value="">Choose one</option><option value="lawn">Lawn Maintenance Services</option><option value="wash">Power Wash Services</option><option value="other">Other</option></select>
+    </div>
+
+    <!-- 4a lawn -->
+    <div class="step" data-s="lawn">
+      <div class="prog">Step <span class="sn"></span></div>
+      <h2>Lawn maintenance details</h2>
+      <div class="q req">Please choose a property type?</div>
+      <div class="grp" data-g="propertyType"><label class="opt"><input type="radio" name="lp" value="Commercial">Commercial</label><label class="opt"><input type="radio" name="lp" value="Residential">Residential</label></div>
+      <div class="q req">How often do you need service?</div>
+      <div class="grp" data-g="frequency"><label class="opt"><input type="radio" name="lf" value="Weekly (Every 7 Days April - October)">Weekly (Every 7 Days April - October)</label><label class="opt"><input type="radio" name="lf" value="Bi-Weekly (Every 14 Days November-March)">Bi-Weekly (Every 14 Days November-March)</label><label class="opt"><input type="radio" name="lf" value="Not sure">Not sure, I'll let you decide based on my grass type and time of season</label></div>
+      <div class="q req">Please confirm</div>
+      <div class="grp" data-g="acks"><label class="opt"><input type="checkbox" name="ack" value="mowing-includes">I understand lawn mowing service includes mowing, string trimmer, edging, and blowing. Extra charge for excessive grass that requires double cut. What is excessive grass? Shrub trimming, weed maintenance are offered at additional cost.</label>
+        <label class="opt"><input type="checkbox" name="ack" value="dog-waste-items">I understand we will have dog waste, yard furniture, etc moved day of mowing. $20 extra charge for dog waste, excessive trash and physically moving excessive yard items off lawn. Service will be terminated after 3 warnings.</label></div>
+      <div class="q">Additional Add On Services <small>(we can quote after our initial service)</small></div>
+      <label class="opt"><input type="checkbox" name="addon" value="Hedge/Shrub Maintenance">Hedge/Shrub Maintenance</label><label class="opt"><input type="checkbox" name="addon" value="Mulch/Rock Spray Maintenance">Mulch/Rock Spray Maintenance</label>
+      <div class="grp" data-g="acks"><label class="opt"><input type="checkbox" name="ack" value="card-on-file">We require credit card on file to be auto drafted for one time and reoccurring services. I will supply a payment method at time of booking and aware my payment is auto drafted on date of invoice.</label></div>
+    </div>
+
+    <!-- 4b power wash -->
+    <div class="step" data-s="wash">
+      <div class="prog">Step <span class="sn"></span></div>
+      <h2>Power wash details</h2>
+      <div class="q req">Please choose a property type?</div>
+      <div class="grp" data-g="propertyType"><label class="opt"><input type="radio" name="wp" value="Commercial">Commercial</label><label class="opt"><input type="radio" name="wp" value="Residential">Residential</label></div>
+      <div class="q req">How often do you need service?</div>
+      <div class="grp" data-g="frequency"><label class="opt"><input type="radio" name="wf" value="Monthly">Monthly</label><label class="opt"><input type="radio" name="wf" value="Quarterly (3 Months)">Quarterly (3 Months)</label><label class="opt"><input type="radio" name="wf" value="Annually">Annually</label><label class="opt"><input type="radio" name="wf" value="One Time">One Time</label></div>
+      <div class="q req">Check all the areas that services will be needed.</div>
+      <div class="grp" data-g="areas"><label class="opt"><input type="checkbox" name="area" value="Driveway">Driveway</label><label class="opt"><input type="checkbox" name="area" value="Fence">Fence</label><label class="opt"><input type="checkbox" name="area" value="Shed">Shed</label><label class="opt"><input type="checkbox" name="area" value="Other">Other</label></div>
+      <label class="l req" for="spigot">Do we have access to water spigot?</label>
+      <select id="spigot"><option value="">Choose one</option><option>Yes</option><option>No</option></select>
+      <div class="q req">Are there any stains? <small>Although we use commercial strength equipment not all stains can be removed.</small></div>
+      <div class="grp" data-g="stains"><label class="opt"><input type="checkbox" name="stain" value="Oil">Oil</label><label class="opt"><input type="checkbox" name="stain" value="Rust">Rust</label><label class="opt"><input type="checkbox" name="stain" value="Mold">Mold</label><label class="opt"><input type="checkbox" name="stain" value="Tire Marks">Tire Marks</label><label class="opt"><input type="checkbox" name="stain" value="Paint">Paint</label><label class="opt"><input type="checkbox" name="stain" value="None">None</label></div>
+      <div class="q req">Please confirm</div>
+      <div class="grp" data-g="acks"><label class="opt"><input type="checkbox" name="ack" value="price-by-sqft">I understand price is based on sqft of area/surface.</label>
+        <label class="opt"><input type="checkbox" name="ack" value="card-on-file">We require credit card on file to be auto drafted for one time and reoccurring services. I will supply a payment method at time of booking and aware my payment is auto drafted on date of invoice.</label></div>
+    </div>
+
+    <!-- 4c other -->
+    <div class="step" data-s="other">
+      <div class="prog">Step <span class="sn"></span></div>
+      <h2>Tell us what you need</h2>
+      <div class="q req">Please choose a property type?</div>
+      <div class="grp" data-g="propertyType"><label class="opt"><input type="radio" name="op" value="Commercial">Commercial</label><label class="opt"><input type="radio" name="op" value="Residential">Residential</label></div>
+      <div class="q req">How often do you need service?</div>
+      <div class="grp" data-g="frequency"><label class="opt"><input type="radio" name="of" value="Bi-Weekly-Recurring">Bi-Weekly-Recurring</label><label class="opt"><input type="radio" name="of" value="Monthly">Monthly</label><label class="opt"><input type="radio" name="of" value="One Time">One Time</label><label class="opt"><input type="radio" name="of" value="Weekly-Recurring">Weekly-Recurring</label></div>
+      <div class="q req">Area Covered</div>
+      <div class="grp" data-g="areaCovered"><label class="opt"><input type="radio" name="oa" value="Back">Back</label><label class="opt"><input type="radio" name="oa" value="Extra Lot">Extra Lot</label><label class="opt"><input type="radio" name="oa" value="Front">Front</label><label class="opt"><input type="radio" name="oa" value="Front &amp; Back">Front &amp; Back</label><label class="opt"><input type="radio" name="oa" value="Front, Back, &amp; Extra Lot">Front, Back, &amp; Extra Lot</label></div>
+      <label class="l" for="scope">In a brief summary describe in as much detail the scope of work <small>Don't worry if you can't explain it all, we will contact you with additional questions if necessary.</small></label>
+      <textarea id="scope" maxlength="1500"></textarea>
+      <div class="q req">Please confirm</div>
+      <div class="grp" data-g="acks"><label class="opt"><input type="checkbox" name="ack" value="card-on-file">We require credit card on file to be auto drafted for one time and reoccurring services. I will supply a payment method at time of booking and aware my payment is auto drafted on date of invoice.</label></div>
+    </div>
+
+    <!-- 5 last -->
+    <div class="step" data-s="end">
+      <div class="prog">Last step</div>
+      <h2>Anything else?</h2>
+      <label class="l" for="notes">Is there anything additional you would like us to know or a particular service not listed above? Please briefly describe.</label>
+      <textarea id="notes" maxlength="1500"></textarea>
+      <p style="margin-top:14px;font-size:14px;color:#445e46;line-height:1.6">Have photos of the work needed? Text them to <b>321.209.0668</b> after you submit and we will attach them to your request. Need someone to call you? Call or text the same number.</p>
+    </div>
+
+    <div class="err" id="err"></div>
+    <div class="nav"><button type="button" class="back" id="back" style="display:none">Back</button><button type="button" class="next" id="next">Next</button></div>
+  </form>
+
+  <div class="thanks" id="thanks">
+    <div class="ck">&#10003;</div>
+    <h2>We Got Your Request!</h2>
+    <p>Thank you for reaching out to <b>WS Lawn Care Services LLC</b>! We have received your request and will be in touch soon with a custom estimate. If we have any further questions about your property or needs, a member of our team will reach out to you directly. <b>Keep an eye on your email and phone over the coming days</b> for your quote and next steps.</p>
+    <div class="spam"><b>Don't miss our email!</b> If you don't see a message from us, please check your <b>spam or junk folder</b> and add us to your trusted senders so nothing gets missed.</div>
+  </div>
+
+  <div class="ft"><b>WS Lawn Care Services LLC</b><i>"You Grow It, We Mow It!"</i></div>
+</div>
+
+<script>
+(function () {
+  var Q = new URLSearchParams(location.search), TEST = Q.get('test') === '1';
+  var SRC = (Q.get('src') || 'website').replace(/[^\w-]/g, '').slice(0, 30);
+  var T0 = Date.now();
+  var $ = function (id) { return document.getElementById(id); };
+  var steps = [].slice.call(document.querySelectorAll('.step'));
+  var order = ['a', 'b', 'c', 'svc', 'end'], cur = 0;
+  if (TEST) $('testbar').style.display = 'block';
+
+  function path() { var s = $('service').value; return ['a', 'b', 'c', s || 'lawn', 'end']; }   // 4th slot is the service-specific page
+  function show(i) {
+    var p = path(); cur = i;
+    steps.forEach(function (el) { el.classList.toggle('on', el.getAttribute('data-s') === p[i]); });
+    document.querySelectorAll('.sn').forEach(function (n) { n.textContent = (i + 1) + ' of 5'; });
+    $('back').style.display = i ? '' : 'none';
+    $('next').textContent = i === 4 ? 'Submit Request' : 'Next';
+    $('err').style.display = 'none';
+    window.scrollTo(0, 0); try { parent.postMessage({ wsEstimateHeight: document.documentElement.scrollHeight }, '*'); } catch (e) {}
+  }
+  function bad(el, on) { if (el) el.classList.toggle('bad', !!on); }
+  function checked(step, g) { return step.querySelectorAll('[data-g="' + g + '"] input:checked'); }
+
+  function validate(i) {
+    var p = path(), s = document.querySelector('.step[data-s="' + p[i] + '"]'), ok = true, msg = '';
+    function need(el) { var v = !el.value.trim(); bad(el, v); if (v) ok = false; }
+    function grp(g, all) {
+      s.querySelectorAll('[data-g="' + g + '"]').forEach(function (gr) {
+        var boxes = gr.querySelectorAll('input'), n = gr.querySelectorAll('input:checked').length;
+        var fail = all ? n < boxes.length : n < 1;
+        gr.classList.toggle('bad', fail); if (fail) ok = false;
+      });
+    }
+    if (p[i] === 'a') { need($('first')); need($('last')); need($('addr')); need($('zip')); }
+    if (p[i] === 'b') {
+      need($('email')); need($('phone'));
+      var em = !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test($('email').value.trim()); if ($('email').value.trim() && em) { bad($('email'), true); ok = false; msg = 'Please enter a valid email address.'; }
+      var digits = $('phone').value.replace(/\D/g, ''); if ($('phone').value.trim() && digits.length < 10) { bad($('phone'), true); ok = false; msg = 'Please enter a 10 digit phone number.'; }
+    }
+    if (p[i] === 'c') { need($('heard')); need($('service')); }
+    if (p[i] === 'lawn') { grp('propertyType'); grp('frequency'); grp('acks', true); }
+    if (p[i] === 'wash') { grp('propertyType'); grp('frequency'); grp('areas'); grp('stains'); grp('acks', true); need($('spigot')); }
+    if (p[i] === 'other') { grp('propertyType'); grp('frequency'); grp('areaCovered'); grp('acks', true); }
+    if (!ok) { var e = $('err'); e.textContent = msg || 'Please fill in the highlighted items.'; e.style.display = 'block'; var f = s.querySelector('.bad'); if (f && f.scrollIntoView) f.scrollIntoView({ block: 'center' }); }
+    return ok;
+  }
+  document.querySelectorAll('input,select,textarea').forEach(function (el) { el.addEventListener('input', function () { bad(el, false); var g = el.closest('.grp'); if (g) g.classList.remove('bad'); }); el.addEventListener('change', function () { var g = el.closest('.grp'); if (g) g.classList.remove('bad'); }); });
+
+  $('back').onclick = function () { if (cur > 0) show(cur - 1); };
+  $('next').onclick = function () { if (!validate(cur)) return; if (cur < 4) show(cur + 1); else submit(); };
+
+  function vals(s, name) { return [].map.call(s.querySelectorAll('input[name="' + name + '"]:checked'), function (x) { return x.value; }); }
+  function one(s, name) { var v = vals(s, name); return v[0] || ''; }
+  function sv(x) { return { stringValue: String(x == null ? '' : x) }; }
+  function arr(a) { return { arrayValue: { values: a.map(sv) } }; }
+
+  function submit() {
+    var btn = $('next'); btn.disabled = true; btn.textContent = 'Sending...';
+    if ($('hp').value || Date.now() - T0 < 4000) { done(); return; }          // robots: pretend it worked, store nothing
+    var p = path(), s = document.querySelector('.step[data-s="' + p[3] + '"]'), svc = $('service').value;
+    var d = {
+      firstName: sv($('first').value.trim()), lastName: sv($('last').value.trim()), address: sv($('addr').value.trim()), city: sv($('city').value.trim()),
+      state: sv('Florida'), zip: sv($('zip').value.trim()), email: sv($('email').value.trim()), phone: sv($('phone').value.trim()),
+      textOptIn: { booleanValue: $('optin').checked }, heardFrom: sv($('heard').value),
+      service: sv(svc === 'lawn' ? 'Lawn Maintenance Services' : svc === 'wash' ? 'Power Wash Services' : 'Other'),
+      propertyType: sv(one(s, 'lp') || one(s, 'wp') || one(s, 'op')), frequency: sv(one(s, 'lf') || one(s, 'wf') || one(s, 'of')),
+      areas: arr(vals(s, 'area')), stains: arr(vals(s, 'stain')), addOns: arr(vals(s, 'addon')), acks: arr(vals(s, 'ack')),
+      spigot: sv(svc === 'wash' ? $('spigot').value : ''), areaCovered: sv(one(s, 'oa')), scope: sv(svc === 'other' ? $('scope').value.trim() : ''),
+      notes: sv($('notes').value.trim()), source: sv('website-form'), page: sv(SRC), status: sv('new'),
+      test: { booleanValue: TEST }, submittedAt: sv(new Date().toISOString())
+    };
+    fetch('https://firestore.googleapis.com/v1/projects/ws-staff-hub/databases/(default)/documents/leads', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: d })
+    }).then(function (r) { if (!r.ok) throw new Error(r.status); done(); }).catch(function () {
+      btn.disabled = false; btn.textContent = 'Submit Request';
+      var e = $('err'); e.innerHTML = 'We could not send your request. Please try again, or call or text us at <b>321.209.0668</b>.'; e.style.display = 'block';
+    });
+  }
+  function done() {
+    $('f').style.display = 'none'; $('thanks').style.display = 'block'; window.scrollTo(0, 0);
+    try { parent.postMessage({ wsEstimateHeight: document.documentElement.scrollHeight, wsEstimateDone: true }, '*'); } catch (e) {}
+    if (!TEST) setTimeout(function () { try { window.top.location.href = 'https://www.wslawncareservicesllc.com/thank-you'; } catch (e) {} }, 1200);
+  }
+  show(0);
+})();
+</script>
+</body>
+</html>

@@ -28,6 +28,7 @@ export const TOOLS = [
   { id: "crew",        name: "Crew",                icon: "🚚", url: "", native: "tools/crew.html", adminOnly: false, alwaysOn: true },
   { id: "pinclock",    name: "Crew Clock",          icon: "⏱️", url: "", native: "tools/pinclock.html", adminOnly: false, alwaysOn: true, navHide: true },
   { id: "dispatch",    name: "Dispatch",            icon: "🧭", url: "", native: "tools/dispatch.html", adminOnly: false, officeOnly: true },
+  { id: "leads",       name: "Leads",               icon: "📥", url: "", native: "tools/leads.html", adminOnly: false, officeOnly: true },
   { id: "dayclose",    name: "Day Close",           icon: "✅", url: "", native: "tools/dayclose.html", adminOnly: false, officeOnly: true, navHide: true },
   { id: "customer",    name: "Customer History",    icon: "👤", url: "", native: "tools/customer.html", adminOnly: false, officeOnly: true, navHide: true },
   { id: "checkin",     name: "Monthly Check-in",    icon: "🤝", url: "", native: "tools/checkin.html", adminOnly: false },

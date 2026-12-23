@@ -151,6 +151,7 @@ window.wsNotice = (function () {
     { name:'Maintenance', c:'#E8710A', d:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z', href:SD+'maintenance', inhouse:1 },
     { name:'Work Calendar', c:'#D99A00', d:'M3 15h18a1 1 0 0 1 1 1v2H2v-2a1 1 0 0 1 1-1zM5 15v-1a7 7 0 0 1 14 0v1M12 7v8M8.5 8.5V15M15.5 8.5V15', href:'#', inhouse:1 },
     { name:'Dispatch', c:'#1F6FEB', d:'M3 17a3 3 0 1 0 6 0 3 3 0 0 0-6 0zM15 7a3 3 0 1 0 6 0 3 3 0 0 0-6 0zM9 17h5a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h5', href:SD+'dispatch', inhouse:1 },
+    { name:'Leads', c:'#2E7D32', d:'M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z', href:SD+'leads', inhouse:1 },
     { name:'Autopilot', img:SA, d:I.check, href:'https://my.serviceautopilot.com/', pkg:'com.serviceautopilot.ServiceAutopilot' },
     { name:'Everychat', img:EC, d:I.msg, href:'https://my.everychat.com/inbox?channel=sms' },
     { name:'Dialpad', img:DP, d:I.phone, href:'https://dialpad.com/app/history/new' },
@@ -165,6 +166,7 @@ window.wsNotice = (function () {
     { name:'Maintenance', c:'#E8710A', d:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z', href:SD+'maintenance', inhouse:1 },
     { name:'Work Calendar', c:'#D99A00', d:'M3 15h18a1 1 0 0 1 1 1v2H2v-2a1 1 0 0 1 1-1zM5 15v-1a7 7 0 0 1 14 0v1M12 7v8M8.5 8.5V15M15.5 8.5V15', href:'#', inhouse:1 },
     { name:'Dispatch', c:'#1F6FEB', d:'M3 17a3 3 0 1 0 6 0 3 3 0 0 0-6 0zM15 7a3 3 0 1 0 6 0 3 3 0 0 0-6 0zM9 17h5a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h5', href:SD+'dispatch', inhouse:1 },
+    { name:'Leads', c:'#2E7D32', d:'M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z', href:SD+'leads', inhouse:1 },
     { name:'Brainstorm Room', c:'#C2347E', d:'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.6 1 1.3 1 2.3h6c0-1 .4-1.7 1-2.3A7 7 0 0 0 12 2z', href:SD+'brainstorm', inhouse:1 },
     { name:'Autopilot', img:SA, d:I.check, href:'https://my.serviceautopilot.com/', pkg:'com.serviceautopilot.ServiceAutopilot' },
     { name:'Everychat', img:EC, d:I.msg, href:'https://my.everychat.com/inbox?channel=sms' },
@@ -184,7 +186,7 @@ window.wsNotice = (function () {
 
   // Which in-house apps this person's role may open (the app shell sends the list). No list = show everything, as before.
   var ALLOWED = (function () { var a = new URLSearchParams(window.location.search).get('apps'); return a === null ? null : a.split(','); })();
-  var TOOLMAP = { 'Estimate Tools': ['estimator', 'mowing'], 'Staff Hub': ['staff-hub'], 'Text': ['staff-hub'], 'Maintenance': ['maintenance'], 'Work Calendar': ['calendar'], 'Dispatch': ['dispatch'], 'Brainstorm Room': ['brainstorm'], 'Quick Add': ['quick-add'], 'Crew': ['crew'] };
+  var TOOLMAP = { 'Estimate Tools': ['estimator', 'mowing'], 'Staff Hub': ['staff-hub'], 'Text': ['staff-hub'], 'Maintenance': ['maintenance'], 'Work Calendar': ['calendar'], 'Dispatch': ['dispatch'], 'Leads': ['leads'], 'Brainstorm Room': ['brainstorm'], 'Quick Add': ['quick-add'], 'Crew': ['crew'] };
   function allowedTile(a) { if (!ALLOWED) return true; var m = TOOLMAP[a.name]; return !m || m.some(function (id) { return ALLOWED.indexOf(id) >= 0; }); }
   APPS = APPS.filter(allowedTile); DOCK = DOCK.filter(allowedTile);
 
