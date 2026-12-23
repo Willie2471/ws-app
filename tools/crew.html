@@ -131,6 +131,7 @@ const PHOTO_WORKER = "https://wsphotoupload.will-671.workers.dev/", MAX_PICS = 8
 const REP_GRASS = ["Bahia", "Bermuda", "St. Augustine", "Zoysia", "Centipede", "Unable To Identify"];
 const REP_HEIGHTS = ["2.00", "2.25", "2.50", "2.75", "3.00", "3.25", "3.50", "3.75", "4.00", "4.25", "4.50", "4.75", "5.00"];
 const REP_DIRS = ["12 to 6", "3 to 9", "2 to 8", "10 to 4", "1 to 7", "Varies"];
+const hist = {};   // "client|address" -> { last, pet, petDate, grass, height }, or {} if it could not be loaded
 const REP_YNN = ["Yes", "Next Visit", "N/A"], REP_PERIM = ["Clear", "Issue Found"], REP_PET = ["Clear", "1st Notice", "2nd Notice", "Final Notice"];
 const SKIP_REASONS = ["Customer not home / gate locked", "Weather", "Equipment problem", "Customer asked to skip", "Ran out of time", "Other"];
 
@@ -199,7 +200,6 @@ async function act(j, patch, btn) {
 }
 
 /* ----- customer history shown on each job card: last service, pet waste notice status, last cut ----- */
-const hist = {};   // "client|address" -> { last, pet, petDate, grass, height }, or {} if it could not be loaded
 const hkey = j => String(j.client || "").trim().toLowerCase() + "|" + String(j.address || "").trim().toLowerCase();
 function loadHist(j) {
   const k = hkey(j); if (k in hist) return; hist[k] = null;
