@@ -172,6 +172,8 @@ function dnLastRun_() {
 }
 
 function dnTick(dry) {
+  dry = (dry === true);   // time-driven triggers pass an event object here, which used to make every scheduled run a dry run
+  try { leadsTick(dry); } catch (e) { Logger.log('leadsTick: ' + e); } // website-form lead alerts (no free trigger slot)
   var props = PropertiesService.getScriptProperties(), mode = String(props.getProperty('NOTIFY_MODE') || 'off').toLowerCase();
   if (!dry && mode !== 'test' && mode !== 'live') return 'Dispatch notices are off (NOTIFY_MODE).';
   var testPhone = nPhone_(props.getProperty('NOTIFY_TEST_PHONE')), testEmail = String(props.getProperty('NOTIFY_TEST_EMAIL') || '').trim();
@@ -188,7 +190,8 @@ function dnTick(dry) {
     if (seen && !dry) {
       var seenMs = 0; try { seenMs = Utilities.parseDate(seen, DN_TZ, "yyyy-MM-dd'T'HH:mm").getTime(); } catch (e) {}
       var lastRun = dnLastRun_();
-      if (seenMs && lastRun && seenMs < lastRun && Date.now() - lastRun > DN_GRACE_MIN * 6e4) return 'Paused: SA\'s Pending report did not arrive at its scheduled time (last report ' + seen + '). Notices resume after the next SA Pending report.';
+      if (mode === 'test' && seenMs && lastRun && seenMs < lastRun && Date.now() - lastRun > DN_GRACE_MIN * 6e4) Logger.log('SA Pending report late (last ' + seen + '); test mode keeps going.');
+      if (mode === 'live' && seenMs && lastRun && seenMs < lastRun && Date.now() - lastRun > DN_GRACE_MIN * 6e4) return 'Paused: SA\'s Pending report did not arrive at its scheduled time (last report ' + seen + '). Notices resume after the next SA Pending report.';
     }
     var byId = {}, byKey = {};
     var ident = function (j) { return nNorm_(j.client) + '|' + nStreet_(j.address) + '|' + nNorm_(j.service); };   // SA keys include the date, so a moved job is found by client + address + service
