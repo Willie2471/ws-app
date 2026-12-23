@@ -94,8 +94,9 @@ h1{margin:0;font-size:1.35rem;color:var(--gd)}
   <div id="notes"></div>
   <div class="bar">
     <div class="seg" id="seg"><button data-v="month" class="on">Month</button><button data-v="week">Week</button><button data-v="day">Day</button></div>
-    <div class="nav"><button id="prev" aria-label="Previous">‹</button><button id="today">Today</button><button id="next" aria-label="Next">›</button></div>
+    <div class="nav"><button id="hist" style="margin-right:6px;display:none">History</button><button id="prev" aria-label="Previous">‹</button><button id="today">Today</button><button id="next" aria-label="Next">›</button></div>
   </div>
+  <div id="histov" style="display:none;position:fixed;inset:0;z-index:60;background:#F4F7F4;flex-direction:column"><div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid #DCE5DD;font-weight:800"><span>Customer history</span><button id="histx" style="border:1px solid #DCE5DD;background:#fff;border-radius:12px;padding:8px 14px;font-weight:700">Done</button></div><iframe id="histfr" title="Customer history" style="flex:1;border:0;width:100%"></iframe></div>
   <div id="addArea"></div>
   <div id="main"></div>
   <p class="sum" id="sum"></p>
@@ -385,7 +386,7 @@ try {
   onAuthStateChanged(auth, async u => {
     if (!u) return;
     me = u; myName = u.displayName || (u.email || "Staff").split("@")[0];
-    try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists()) { isOffice = ["admin", "office", "lead"].includes(s.data().role); canAdd = ["admin", "office"].includes(s.data().role); if (s.data().name) myName = s.data().name; } } catch {}
+    try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists()) { isOffice = ["admin", "office", "lead"].includes(s.data().role); canAdd = ["admin", "office"].includes(s.data().role); document.getElementById("hist").style.display = canAdd ? "" : "none"; if (s.data().name) myName = s.data().name; } } catch {}
     onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; offline = false; keep(); render(); }, () => { offline = !!sheet; render(); });
     if (isOffice) onSnapshot(doc(db, "config", "calendarMoney"), s => { moneyDoc = s.exists() ? s.data() : null; render(); }, () => {});
     { const from = new Date(Date.now() - 42 * 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -405,6 +406,13 @@ try {
 } catch (e) { console.warn(e); }
 window.addEventListener("online", () => render());
 setInterval(() => { if (!form) render(); }, 5 * 60 * 1000);
+</script>
+<script>
+(function () {
+  var ov = document.getElementById("histov"), fr = document.getElementById("histfr");
+  document.getElementById("hist").addEventListener("click", function () { if (!fr.getAttribute("src")) fr.src = "customer.html"; ov.style.display = "flex"; });
+  document.getElementById("histx").addEventListener("click", function () { ov.style.display = "none"; });
+})();
 </script>
 </body>
 </html>

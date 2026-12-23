@@ -116,10 +116,13 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
   .row .sv,.row .nt{display:none}.row .lm{display:block!important}
   .day{padding:7px 2px}.day i{display:none}
 }
+.vtabs{display:flex;gap:8px;margin:8px 0 6px}.vtabs .btn{flex:1;min-height:42px;padding:8px 12px}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="vtabs" id="vtabs"><button class="btn" data-vt="d">Dispatch</button><button class="btn alt" data-vt="e">End of day</button></div>
+  <div id="eodwrap" style="display:none"><iframe id="eodfr" title="End of day" style="width:100%;height:calc(100vh - 64px);border:0"></iframe></div>
   <div class="top">
     <div><h1>Dispatch</h1><div class="sub">Set times, assign crews and dispatch jobs. Customers get their notice the day before.</div></div>
     <div style="display:flex;gap:8px"><input id="pick" type="date" class="btn alt" style="font-weight:600" aria-label="Pick a date"><button class="btn alt" id="mapbtn">Route map</button><button class="btn alt" id="today">Today</button></div>
@@ -671,6 +674,20 @@ try {
     wkKey = ""; listen();
   });
 } catch (e) { console.warn(e); }
+</script>
+<script>
+(function () {
+  var wrap = document.querySelector(".wrap"), fr = document.getElementById("eodfr");
+  function show(v) {
+    var eod = v === "e";
+    Array.prototype.forEach.call(wrap.children, function (c) { if (c.id === "vtabs") return; c.style.display = c.id === "eodwrap" ? (eod ? "block" : "none") : (eod ? "none" : ""); });
+    Array.prototype.forEach.call(document.querySelectorAll("#vtabs .btn"), function (b) { b.classList.toggle("alt", b.dataset.vt !== v); });
+    if (eod && !fr.getAttribute("src")) fr.src = "dayclose.html?embed=1";
+    window.scrollTo(0, 0);
+  }
+  document.getElementById("vtabs").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) show(b.dataset.vt); });
+  if (location.hash === "#eod") show("e");
+})();
 </script>
 </body>
 </html>
