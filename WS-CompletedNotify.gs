@@ -293,3 +293,29 @@ function msgBounceCheck_() {
     nPatchRep_(id, { emailStatus: bounced.indexOf(to) > -1 ? 'bounced' : 'delivered' });
   });
 }
+
+/* ---- One-time backfill: reports sent before message status existed never saved their photo-page code on the visit.
+   The code is derived from the visit id, so this recomputes it, keeps it only when that photo page really exists,
+   and saves it as rep.galleryKey. Run msgBackfill by hand. Safe to run again. ---- */
+function nGalKey_(visitId) {
+  var salt = PropertiesService.getScriptProperties().getProperty('GALLERY_SALT'); if (!salt) return '';
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'gal|' + visitId + '|' + PROJECT_ID + '|' + salt)).replace(/[^A-Za-z0-9]/g, '').slice(0, 10);
+}
+function msgBackfill() {
+  var qr = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: { from: [{ collectionId: 'visits' }],
+    where: { fieldFilter: { field: { fieldPath: 'rep.status' }, op: 'IN', value: { arrayValue: { values: [{ stringValue: 'sent' }, { stringValue: 'tested' }] } } } }, limit: 200 } } });
+  var rows = qr.body; if (typeof rows === 'string') { try { rows = JSON.parse(rows); } catch (e) { rows = []; } }
+  if (!Array.isArray(rows)) return 'Query failed ' + qr.code;
+  var fixed = 0, none = 0, had = 0;
+  rows.forEach(function (x) {
+    if (!x.document) return;
+    var id = x.document.name.split('/').pop(), rep = (((x.document.fields || {}).rep || {}).mapValue || {}).fields || {};
+    if (rep.galleryKey && rep.galleryKey.stringValue) { had++; return; }
+    var key = nGalKey_(id); if (!key) return;
+    var g = api_(FS + '/galleries/' + key);
+    if (g.code !== 200) { none++; return; }
+    nPatchRep_(id, { galleryKey: key }); fixed++;
+  });
+  var msg = 'Backfill: ' + fixed + ' linked, ' + none + ' had no photo page, ' + had + ' already linked.';
+  Logger.log(msg); return msg;
+}
