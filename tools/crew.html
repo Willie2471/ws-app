@@ -137,7 +137,7 @@ const SKIP_REASONS = ["Customer not home / gate locked", "Weather", "Equipment p
 
 let sheet = null, manual = [], visits = {}, disp = {}, mineChoice = null, me = null, myName = "Staff", db = null, offline = false;
 let doneTab = false, rnotes = [], photoJob = null, skipping = null, uploading = {}, acking = null;      // acking: {id, notes, prefill}
-const MIN_PICS = 2;                        // job id whose skip form is open
+const MIN_PICS = 1;                        // job id whose skip form is open
 const drafts = {};                          // typed-but-unsaved notes per job id (survive a re-render)
 try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { sheet = c.sheet; manual = c.manual || []; offline = true; } } catch {}
 const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify({ sheet, manual })); } catch {} };
@@ -267,7 +267,7 @@ function repHtml(j, v, st) {
     (prior(r) ? '<div class="sync">Notices on file for this customer (they never expire): up to ' + REP_PET[prior(r)] + ". " + (prior(r) >= 3 ? "Final was already sent, so no more notices can be added here. Tell the office." : "Only " + REP_PET[prior(r) + 1] + " can be added now.") + "</div>" : '<div class="sync">No notices on file. If pet waste is found, 1st Notice is the one to use.</div>') +
     "<label>Notes for the customer</label>" +
     '<textarea data-repnote="' + id + '"' + (locked ? " disabled" : "") + ' placeholder="Anything the customer should know (they will read this)">' + esc(cn) + "</textarea>" +
-    "<label>After photos (" + MIN_PICS + " needed, up to " + MAX_PICS + ")</label>" +
+    "<label>After photos (at least " + MIN_PICS + " required, up to " + MAX_PICS + ")</label>" +
     '<div class="pics">' + pics.map((u, i) => '<span class="pic"><a href="' + esc(u) + '" target="_blank" rel="noopener">Photo ' + (i + 1) + "</a>" + (locked ? "" : '<button data-picrm="' + id + '" data-i="' + i + '" aria-label="Remove photo ' + (i + 1) + '">×</button>') + "</span>").join("") +
     (busy ? '<span class="sync wait">Uploading ' + busy + "…</span>" : "") +
     (!locked && pics.length + busy < MAX_PICS ? '<button type="button" class="addpic" data-addphoto="' + id + '">+ Add photo</button>' : "") + "</div>" +
@@ -409,10 +409,10 @@ async function beginJob(j, info, btn) {
 }
 async function finishJob(j, btn) {
   const v = visits[j.id] || {}, r = v.rep || {}, np = (r.photos || []).length;
-  if (np < MIN_PICS && !confirm("Only " + np + " of " + MIN_PICS + " after photos. Finish anyway?\n\nTap Cancel to go add them.")) return;
+  if (np < MIN_PICS) { alert("Add at least 1 after photo before you finish. The customer's report and status depend on it."); return; }
   if (btn) btn.disabled = true;
   const soil = await soilTemp(j), now = new Date().toISOString();
-  await act(j, { status: "done", endAt: now, crewNames: ((disp[j.id] || {}).crew || []).slice(), photoWaived: np < MIN_PICS, rep: { ...r, status: "ready", readyAt: now, readyBy: myName, soil } }, btn);
+  await act(j, { status: "done", endAt: now, crewNames: ((disp[j.id] || {}).crew || []).slice(), photoWaived: false, rep: { ...r, status: "ready", readyAt: now, readyBy: myName, soil } }, btn);
   toTop();
 }
 // After a job is finished the list re-sorts (done jobs sink), so jump to the top where the next job waits.
@@ -433,6 +433,7 @@ async function repSave(j, patch) {
 async function repSend(j, btn) {
   const r = (visits[j.id] || {}).rep || {};
   const filled = ["grass", "height", "dir", "weed", "hedges", "perim", "pet", "note"].some(k => r[k]) || (r.photos || []).length;
+  if (!(r.photos || []).length) { alert("Add at least 1 after photo before sending the report."); return; }
   if (!filled && !confirm("The report is empty. Send the customer a short message with no summary?")) return;
   if (btn) btn.disabled = true;
   const soil = await soilTemp(j);
