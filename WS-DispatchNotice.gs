@@ -231,12 +231,14 @@ function dnTick(dry) {
     var groups = {}, nocontact = [];
     active.forEach(function (d) {
       var rec = dnFind_(book, d.client, d.address);
-      if (!rec && String(d.client) === 'Arreola, Willie') rec = { name: 'Willie Arreola', phone: testPhone, email: testEmail, kind: 'Residential' };   // sandbox test client: always goes to the test phone/email
+      var sandbox = /^Mock, /.test(String(d.client)) || String(d.client) === 'Arreola, Willie';
+      if (!rec && sandbox) { var nm = String(d.client).split(', '); rec = { name: nm[1] + ' ' + nm[0], phone: testPhone, email: testEmail, kind: 'Residential' }; }   // sandbox test clients: always go to the test phone/email
       d._rec = rec;
-      var ck = rec && (rec.phone || rec.email.toLowerCase());
+      var ck = rec && (rec.phone || rec.email.toLowerCase()) + (sandbox ? '|' + d.client : '');   // each sandbox client gets its own notice
       if (!ck) { nocontact.push(d); return; }
       var g = ck + '|' + d.date; (groups[g] = groups[g] || []).push(d);
     });
+    if (dry) report.push('Test mode sends to phone ending ' + String(testPhone || '').slice(-4) + ' and ' + (testEmail ? testEmail.replace(/^(.).*@/, '$1***@') : 'no email'));
     var sent = 0, held = 0;
     nocontact.forEach(function (d) {
       if (!d.start) return;

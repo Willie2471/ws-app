@@ -47,10 +47,12 @@ h2{font-size:.95rem;margin:20px 0 8px}
 .acts{display:flex;gap:6px;flex-shrink:0}
 .link{background:none;border:0;color:var(--mut);text-decoration:underline;font-size:.8rem;margin-top:12px}
 </style>
+<script>if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add("emb");</script>
+<style>.emb #hd h1{display:none}.emb #hd{padding-top:6px}</style>
 </head>
 <body>
 <div class="wrap">
-  <div class="hd"><h1>Crew Clock</h1><div class="sub" id="sub"></div></div>
+  <div class="hd" id="hd"><h1>Crew Clock</h1><div class="sub" id="sub"></div></div>
   <div class="card" id="main"></div>
   <div id="office" hidden>
     <h2>Needs approval</h2><div id="appr"></div>

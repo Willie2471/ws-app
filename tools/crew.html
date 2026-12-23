@@ -68,6 +68,15 @@ textarea{min-height:64px;resize:vertical}
 .addpic{background:#fff;cursor:pointer}
 .repst{margin-top:10px;font-size:.84rem;font-weight:700;color:var(--gd)}
 .repst.q{color:var(--blue)}
+.cbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 2px;padding:11px 14px;border-radius:14px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:.92rem;width:100%;text-align:left;color:var(--tx)}
+.cbar.in{background:#E8F6EC;border-color:#BFE3C9;color:var(--gd)}
+.cbar.out{background:#FEF3C7;border-color:#F6D58B;color:#7C2D12}
+.cbar small{font-weight:500;opacity:.85}
+.cbar .go{font-size:.8rem;text-decoration:underline;white-space:nowrap}
+#clockov{position:fixed;inset:0;z-index:60;background:var(--bg,#F4F7F4);display:none;flex-direction:column}
+#clockov.on{display:flex}
+#clockov .ctop{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line);font-weight:800}
+#clockov iframe{flex:1;border:0;width:100%}
 .shade{position:fixed;inset:0;background:rgba(10,20,14,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;border-radius:18px 18px 0 0;width:100%;max-width:760px;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
 .sheet h2{margin:0 0 4px;font-size:1.15rem;color:var(--gd)}
@@ -92,14 +101,17 @@ textarea{min-height:64px;resize:vertical}
 <body>
 <div class="wrap">
   <div class="hd"><h1>Crew</h1><div class="sub" id="sub"></div></div>
+  <button class="cbar" id="cbar" data-goclock="1" hidden></button>
   <div id="notes"></div>
   <div class="sum" id="sum"></div>
   <div id="list"></div>
 </div>
+<div id="clockov"><div class="ctop"><span>⏱ Crew Clock</span><button class="btn alt" id="clockx" style="width:auto;min-height:38px;padding:6px 14px">Done</button></div><iframe id="clockfr" title="Crew Clock"></iframe></div>
 <input type="file" id="picker" accept="image/*" capture="environment" hidden>
 
 <script src="../firebase-config.js"></script>
 <script type="module">
+document.addEventListener("DOMContentLoaded", () => { const x = document.getElementById("clockx"); if (x) x.addEventListener("click", () => { document.getElementById("clockov").classList.remove("on"); }); });
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { todaysTip } from "../tip.js";
@@ -260,7 +272,18 @@ function jobHtml(j) {
     '<div class="acts">' + acts + "</div>" + skip + pend + "</article>";
 }
 
+function clockBar() {
+  const b = $("cbar"); if (!b) return;
+  if (myPunches === null) { b.hidden = true; return; }
+  const m = myPunches.filter(p => !p.voided).sort((a, b) => a.at < b.at ? -1 : 1), last = m[m.length - 1];
+  b.hidden = false;
+  if (last && last.type === "in") { b.className = "cbar in"; b.innerHTML = '<span>● Clocked in <small>since ' + esc(timeET(last.at)) + '</small></span><span class="go">Clock out</span>'; }
+  else { b.className = "cbar out"; b.innerHTML = '<span>Not clocked in <small>' + (last ? "(clocked out " + esc(timeET(last.at)) + ")" : "") + '</small></span><span class="go">Clock in</span>'; }
+}
+function openClock() { const f = $("clockfr"); if (!f.getAttribute("src")) f.src = "pinclock.html?embed=1"; $("clockov").classList.add("on"); }
+function closeClock() { $("clockov").classList.remove("on"); }
 function render() {
+  clockBar();
   const t = todayET(), allJobs = todaysJobs(t);
   const isFin = j => { const st = stateOf(visits[j.id]); return st === "done" || st === "skipped"; };
   const mineAll = allJobs.filter(j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid) && isDisp(j));
@@ -301,10 +324,10 @@ function render() {
 function deniedHtml() {
   if (!denied) return "";
   const tip = (todaysTip() || {}).text || "";
-  return '<div class="shade"><div class="sheet"><h2>Clock in first</h2><div class="n" style="background:#FDF0EE;border-color:#E9B4AC;color:#7A1F14">You are not clocked in. You cannot start a job until you clock in on the Crew Clock with your PIN.</div>' +
+  return '<div class="shade"><div class="sheet"><h2>Clock in first</h2><div class="n" style="background:#FDF0EE;border-color:#E9B4AC;color:#7A1F14">You are not clocked in. You cannot start a job until you clock in with your PIN.</div>' +
     (tip ? '<div class="n"><small>Safety tip for today</small>' + esc(tip) + "</div>" : "") +
     '<div class="n"><small>Before you roll</small>Walk the property and look for hazards. Check for pets, children and people in the work area. Never mow or trim over pet waste.</div>' +
-    '<div class="acts"><button class="btn big" data-goclock="1">⏱ Open Crew Clock</button>' + (myRole === "admin" ? '<button class="btn alt" data-adminstart="1">Start anyway (admin)</button>' : "") + '<button class="btn alt" data-denyno="1">Close</button></div></div></div>';
+    '<div class="acts"><button class="btn big" data-goclock="1">⏱ Clock in now</button>' + (myRole === "admin" ? '<button class="btn alt" data-adminstart="1">Start anyway (admin)</button>' : "") + '<button class="btn alt" data-denyno="1">Close</button></div></div></div>';
 }
 function ackHtml() {
   if (!acking) return "";
@@ -494,7 +517,7 @@ document.addEventListener("click", async e => {
   if (d.repsend) { const j = find(d.repsend); if (j) await repSend(j, b); return; }
   if (d.repedit) { const j = find(d.repedit); if (j) await repSave(j, { status: "draft" }); return; }
   if (d.picrm) { const j = find(d.picrm); if (!j) return; const r = (visits[j.id] || {}).rep || {}; await repSave(j, { photos: (r.photos || []).filter((_, i) => i !== Number(d.i)) }); return; }
-  if (d.goclock) { try { window.top.location.hash = "tool/pinclock"; } catch { location.href = "pinclock.html"; } return; }
+  if (d.goclock) { denied = false; openClock(); render(); return; }
   if (d.denyno) { denied = false; render(); return; }
   if (d.adminstart) { denied = false; const j = find(window._deniedJob); if (j) { b.disabled = true; const info = await startInfo(j); if (info.notes.length) { acking = info; render(); } else await beginJob(j, info, b); } return; }
   if (d.start) { const j = find(d.start); if (!j) return; if (myPunches !== null && !clockedIn()) { window._deniedJob = d.start; denied = true; render(); return; } b.disabled = true; const info = await startInfo(j); if (info.notes.length) { acking = info; render(); } else await beginJob(j, info, b); }
