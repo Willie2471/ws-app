@@ -140,7 +140,7 @@ $("avatarBtn").addEventListener("click", () => { if ($("app").dataset.page === "
 function navTo(route) { if ($("app").dataset.page === "home") return nav(route); dropClockFrame(); history.replaceState({ n: depth }, "", "#" + route); go(route); }
 window.addEventListener("hashchange", () => { if (auth.currentUser) go(location.hash.slice(1) || "home"); });
 function startRoute() {                          // first screen after sign-in; deep links still have Home underneath
-  const first = location.hash.slice(1) || (new URLSearchParams(location.search).get("channel") ? "tool/staff-hub" : "home");
+  const first = location.hash.slice(1) || (new URLSearchParams(location.search).get("channel") || new URLSearchParams(location.search).get("ticket") ? "tool/staff-hub" : "home");
   history.replaceState({ n: 0 }, "", "#home"); depth = 0;
   if (first === "home") go("home");
   else nav(first);                                    // alert taps open ./?channel=field
@@ -312,7 +312,7 @@ function openTool(id) {
   const t = visibleTools().find(x => x.id === id);
   if (!t) return false;
   let src = t.native || t.url;
-  if (t.id === "staff-hub" && t.native) { const ch = pendingChannel || new URLSearchParams(location.search).get("channel"); pendingChannel = ""; if (ch) src += "?channel=" + encodeURIComponent(ch); }
+  if (t.id === "staff-hub" && t.native) { const ch = pendingChannel || new URLSearchParams(location.search).get("channel"), tk = pendingTicket || new URLSearchParams(location.search).get("ticket"); pendingChannel = ""; pendingTicket = ""; if (tk) src += "?ticket=" + encodeURIComponent(tk); else if (ch) src += "?channel=" + encodeURIComponent(ch); }
   if (!src || src.startsWith("PASTE")) { toast(t.name + " isn't set up yet."); return false; }
   // Maintenance shows Cloud Settings to the admin only.
   if (t.id === "maintenance" && t.native && isAdmin()) src += (src.includes("?") ? "&" : "?") + "role=admin";
@@ -452,10 +452,13 @@ $("pbX").addEventListener("click", () => { $("pushBan").hidden = true; });
 $("pbOpen").addEventListener("click", () => {
   $("pushBan").hidden = true;
   const ch = new URL(pbUrl, location.href).searchParams.get("channel");
-  if (ch) { pendingChannel = ch; frameSrc.delete($("toolFrame")); }
-  navTo("tool/staff-hub");
+  const tk = new URL(pbUrl, location.href).searchParams.get("ticket");
+  if (tk) { pendingTicket = tk; frameSrc.delete($("toolFrame")); }
+  else if (ch) { pendingChannel = ch; frameSrc.delete($("toolFrame")); }
+  const hh = new URL(pbUrl, location.href).hash.replace(/^#/, "");   // a push that names a screen (e.g. #tool/brainstorm) opens that screen
+  navTo(tk || ch ? "tool/staff-hub" : (/^(tool\/|home|calendar)/.test(hh) ? hh : "tool/staff-hub"));
 });
-let pendingChannel = "";
+let pendingChannel = "", pendingTicket = "";
 // Quick Post-it note from any page: the Home page opened on its own with only that sheet showing, over the current screen.
 let pnFrame = null;
 function closePN() { if (pnFrame) { pnFrame.remove(); pnFrame = null; } }

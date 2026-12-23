@@ -212,6 +212,11 @@ const S = {
 /* ---------- quick-message link: index.html?channel=field opens that channel with the message box ready ---------- */
 const WANT_CHANNEL = (new URLSearchParams(location.search).get("channel") || "").trim();
 let wantDone = !WANT_CHANNEL;
+// A ticket alert: ?ticket=WS-0047 opens that ticket itself (not the feed, not the list). If it can't be found in 8 seconds, the ticket list opens.
+const WANT_TICKET = (new URLSearchParams(location.search).get("ticket") || "").trim().toUpperCase();
+let ticketDone = !WANT_TICKET;
+if (WANT_TICKET) { wantDone = true; setTimeout(() => { if (!ticketDone) { ticketDone = true; openTickets(); } }, 8000); }
+function ticketLink() { if (ticketDone) return; const t = S.tickets.find(x => String(x.code || "").toUpperCase() === WANT_TICKET); if (t) { ticketDone = true; openTicket(t.id); } }
 function deepLink() {
   if (wantDone) return;
   const c = S.convs[WANT_CHANNEL];
@@ -480,6 +485,7 @@ function startTickets() {
     renderSidebar();
     if (S.view === "tickets") renderTicketList();
     if (S.view === "ticket") renderTicketHead();
+    ticketLink();
   };
   qs.forEach((q, i) => S.tUnsub.push(onSnapshot(q, snap => { parts[i] = snap.docs.map(data); merge(); }, console.error)));
 }
