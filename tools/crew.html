@@ -103,7 +103,7 @@ textarea{min-height:64px;resize:vertical}
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { todaysTip } from "../tip.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, collection, query, where }
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, addDoc, runTransaction, serverTimestamp, onSnapshot, collection, query, where }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
@@ -122,7 +122,7 @@ const REP_YNN = ["Yes", "Next Visit", "N/A"], REP_PERIM = ["Clear", "Issue Found
 const SKIP_REASONS = ["Customer not home / gate locked", "Weather", "Equipment problem", "Customer asked to skip", "Ran out of time", "Other"];
 
 let sheet = null, manual = [], visits = {}, disp = {}, mineChoice = null, me = null, myName = "Staff", db = null, offline = false;
-let rnotes = [], photoJob = null, skipping = null, uploading = {}, acking = null;      // acking: {id, notes, prefill}
+let doneTab = false, rnotes = [], photoJob = null, skipping = null, uploading = {}, acking = null;      // acking: {id, notes, prefill}
 const MIN_PICS = 2;                        // job id whose skip form is open
 const drafts = {};                          // typed-but-unsaved notes per job id (survive a re-render)
 try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { sheet = c.sheet; manual = c.manual || []; offline = true; } } catch {}
@@ -159,6 +159,26 @@ async function save(j, patch) {
   };
   delete rec.id; delete rec._pending;
   await setDoc(doc(db, "visits", j.id), rec);
+}
+// A note the crew leaves for the office opens a ticket for the office role (Sandra). Editing the note later updates that same ticket.
+async function noteTicket(j, val) {
+  const v = visits[j.id] || {};
+  const desc = ["Customer: " + (j.client || ""), "Address: " + (j.address || ""), "Service: " + (j.service || ""), "Visit date: " + todayET() + " (from " + myName + ")", "", "Crew note:", val].join("\n");
+  try {
+    if (v.noteTicket) { await updateDoc(doc(db, "tickets", v.noteTicket), { description: desc, updatedAt: serverTimestamp() }); return {}; }
+    if (!val) return {};
+    let ids = []; try { const us = await getDocs(query(collection(db, "users"), where("role", "==", "office"))); ids = us.docs.map(d => d.id); } catch {}
+    const n = await runTransaction(db, async tx => { const r = doc(db, "counters", "tickets"), s0 = await tx.get(r), nn = (s0.exists() ? s0.data().n : 0) + 1; tx.set(r, { n: nn }); return nn; });
+    const code = "WS-" + String(n).padStart(4, "0"), title = "Crew note: " + (j.client || "customer");
+    const ref = await addDoc(collection(db, "tickets"), { number: n, code, title, category: "Field Issue", priority: "normal", status: "open", description: desc, photos: [], source: "crewnote",
+      createdBy: me.uid, createdByName: myName, assignedTo: ids[0] || "", assignees: ids, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    try {
+      const text = "\uD83C\uDFAB " + code + " opened by " + myName + ": " + title + " (Field Issue)";
+      await addDoc(collection(db, "conversations", "tickets", "messages"), { uid: me.uid, name: myName, text, system: true, createdAt: serverTimestamp() });
+      await updateDoc(doc(db, "conversations", "tickets"), { lastMessageAt: serverTimestamp(), lastMessageBy: me.uid, lastMessageText: text.slice(0, 120) });
+    } catch {}
+    return { noteTicket: ref.id, noteTicketCode: code };
+  } catch (e) { console.warn(e); return {}; }
 }
 async function act(j, patch, btn) {
   if (btn) btn.disabled = true;
@@ -242,22 +262,27 @@ function jobHtml(j) {
 
 function render() {
   const t = todayET(), allJobs = todaysJobs(t);
-  const mineJobs = allJobs.filter(j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid) && isDisp(j));
+  const isFin = j => { const st = stateOf(visits[j.id]); return st === "done" || st === "skipped"; };
+  const mineAll = allJobs.filter(j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid) && isDisp(j));
   const waiting = allJobs.filter(j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid) && !isDisp(j)).length;
   const anyDisp = allJobs.some(j => ((disp[j.id] || {}).crewIds || []).length);
-  const mine = anyDisp && (mineChoice !== null ? mineChoice : mineJobs.length > 0);
-  const jobs0 = mine ? mineJobs : (anyDisp ? allJobs.filter(isDisp) : allJobs);
-  const fin = j => { const st = stateOf(visits[j.id]); return st === "done" || st === "skipped" ? 1 : 0; };
-  const jobs = jobs0.map((j, i) => [j, i]).sort((a, b) => fin(a[0]) - fin(b[0]) || a[1] - b[1]).map(x => x[0]);   // finished stops drop to the bottom so the next one is on top
+  const mine = anyDisp && (mineChoice !== null ? mineChoice : mineAll.length > 0);
+  // finished jobs move to their own Completed tab so the next job is always the first one on screen
+  const univ = anyDisp ? allJobs.filter(isDisp) : allJobs;
+  const mineJobs = mineAll.filter(j => !isFin(j)), allActive = univ.filter(j => !isFin(j)), doneJobs = univ.filter(isFin);
+  const showDone = anyDisp && doneTab;
+  const jobs0 = !anyDisp ? allJobs : showDone ? doneJobs : mine ? mineJobs : allActive;
+  const fin = j => isFin(j) ? 1 : 0;
+  const jobs = jobs0.map((j, i) => [j, i]).sort((a, b) => fin(a[0]) - fin(b[0]) || a[1] - b[1]).map(x => x[0]);
   $("sub").textContent = dayName(t);
   const notes = [];
-  if (anyDisp) notes.push('<div class="acts"><button class="btn ' + (mine ? "" : "alt") + '" data-mine="1">My jobs (' + mineJobs.length + ')</button><button class="btn ' + (mine ? "alt" : "") + '" data-mine="0">All jobs (' + allJobs.length + ')</button></div>');
+  if (anyDisp) notes.push('<div class="acts"><button class="btn ' + (mine && !showDone ? "" : "alt") + '" data-mine="1">My jobs (' + mineJobs.length + ')</button><button class="btn ' + (!mine && !showDone ? "" : "alt") + '" data-mine="0">All jobs (' + allActive.length + ')</button><button class="btn ' + (showDone ? "" : "alt") + '" data-mine="done">Completed (' + doneJobs.length + ')</button></div>');
   if (mine && waiting) notes.push('<div class="note off">' + waiting + " more job" + (waiting > 1 ? "s are" : " is") + " assigned to you but not dispatched yet. They show here when the office dispatches them.</div>");
   if (offline) notes.push('<div class="note off">No connection: showing the list saved on this phone' + (sheet && sheet.syncedAt ? " (updated " + esc(timeET(sheet.syncedAt)) + ")" : "") + ". Start, Finish and notes still work and save when the signal returns.</div>");
   $("notes").innerHTML = notes.join("");
   if (!jobs.length) {
     $("sum").innerHTML = "";
-    $("list").innerHTML = mine ? '<div class="empty"><b>Nothing assigned to you today</b>Tap All jobs to see the full list.</div>' : sheet ? '<div class="empty"><b>No jobs for today</b>Nothing is scheduled in the Service Autopilot reports for today.</div>' : '<div class="empty"><b>No job list yet</b>The Work Calendar hasn\'t loaded. Check back in a few minutes.</div>';
+    $("list").innerHTML = showDone ? '<div class="empty"><b>Nothing completed yet</b>Finished jobs show here.</div>' : mine && mineAll.length ? '<div class="empty"><b>All your jobs are done. Nice work!</b>See them under Completed.</div>' : mine ? '<div class="empty"><b>Nothing assigned to you today</b>Tap All jobs to see the full list.</div>' : sheet ? '<div class="empty"><b>No jobs for today</b>Nothing is scheduled in the Service Autopilot reports for today.</div>' : '<div class="empty"><b>No job list yet</b>The Work Calendar hasn\'t loaded. Check back in a few minutes.</div>';
     return;
   }
   const done = jobs.filter(j => stateOf(visits[j.id]) === "done").length, skp = jobs.filter(j => stateOf(visits[j.id]) === "skipped").length;
@@ -381,7 +406,7 @@ function shrink(file) {
     rd.onerror = rej; rd.readAsDataURL(file);
   });
 }
-// Photo annotator: pen, circle, arrow on a photo before it uploads (e.g. circle a broken sprinkler head).
+// Photo annotator: pen and typed text on a photo before it uploads (e.g. write "broken head" and underline it).
 function annotate(file) {
   return new Promise(resolve => {
     const rd = new FileReader();
@@ -394,26 +419,34 @@ function annotate(file) {
         if (w > M || h > M) { if (w > h) { h = Math.round(h * M / w); w = M; } else { w = Math.round(w * M / h); h = M; } }
         const base = document.createElement("canvas"); base.width = w; base.height = h; base.getContext("2d").drawImage(img, 0, 0, w, h);
         const ov = document.createElement("div"); ov.className = "an";
-        ov.innerHTML = '<div class="bar"><button data-t="pen" class="on">✏️ Draw</button><button data-t="circle">⭕ Circle</button><button data-t="arrow">➡️ Arrow</button><button data-t="undo">↩ Undo</button><span class="sp"></span><button data-t="skip">No marks</button><button data-t="done" class="go">Done</button></div><div class="stage"></div><div class="hint">Draw on the photo to point something out, then tap Done.</div>';
+        ov.innerHTML = '<div class="bar"><button data-t="pen" class="on">✏️ Draw</button><button data-t="text">🔤 Text</button><button data-t="undo">↩ Undo</button><span class="sp"></span><button data-t="skip">No marks</button><button data-t="done" class="go">Done</button></div><div class="stage"></div><div class="hint">Draw on the photo, or tap Text and then tap where the words go. Then tap Done.</div>';
         const cv = document.createElement("canvas"); cv.width = w; cv.height = h; ov.querySelector(".stage").appendChild(cv);
         document.body.appendChild(ov);
         const g = cv.getContext("2d"), marks = []; let tool = "pen", cur = null;
         const lw = Math.max(5, Math.round(Math.max(w, h) / 160));
-        function arrow(a, b) {
-          g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-          const ang = Math.atan2(b.y - a.y, b.x - a.x), hl = lw * 5;
-          g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - hl * Math.cos(ang - .45), b.y - hl * Math.sin(ang - .45)); g.lineTo(b.x - hl * Math.cos(ang + .45), b.y - hl * Math.sin(ang + .45)); g.closePath(); g.fill();
-        }
         function draw(m) {
           g.strokeStyle = g.fillStyle = "#ff1f1f"; g.lineWidth = lw; g.lineCap = g.lineJoin = "round";
           if (m.t === "pen") { g.beginPath(); m.pts.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); if (m.pts.length === 1) g.lineTo(m.pts[0].x + .1, m.pts[0].y); g.stroke(); }
-          else if (m.t === "circle") { const rx = Math.abs(m.b.x - m.a.x) / 2, ry = Math.abs(m.b.y - m.a.y) / 2; g.beginPath(); g.ellipse((m.a.x + m.b.x) / 2, (m.a.y + m.b.y) / 2, Math.max(rx, 2), Math.max(ry, 2), 0, 0, Math.PI * 2); g.stroke(); }
-          else if (m.t === "arrow") arrow(m.a, m.b);
+          else if (m.t === "text") {
+            const fs = lw * 6; g.font = "bold " + fs + "px Arial, sans-serif"; g.textBaseline = "middle"; g.lineJoin = "round";
+            g.lineWidth = Math.max(3, fs / 5); g.strokeStyle = "#fff"; g.strokeText(m.s, m.a.x, m.a.y); g.fillStyle = "#ff1f1f"; g.fillText(m.s, m.a.x, m.a.y);
+          }
         }
         function redraw() { g.drawImage(base, 0, 0); marks.forEach(draw); if (cur) draw(cur); }
         const pt = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * w / r.width, y: (e.clientY - r.top) * h / r.height }; };
-        cv.addEventListener("pointerdown", e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); const q = pt(e); cur = tool === "pen" ? { t: "pen", pts: [q] } : { t: tool, a: q, b: q }; redraw(); });
-        cv.addEventListener("pointermove", e => { if (!cur) return; const q = pt(e); if (cur.t === "pen") cur.pts.push(q); else cur.b = q; redraw(); });
+        cv.addEventListener("pointerdown", e => {
+          e.preventDefault(); const q = pt(e);
+          if (tool === "text") {                                  // tap where the words go, type, press Enter or tap away
+            const old = ov.querySelector(".antxt"); if (old) old.blur();
+            const inp = document.createElement("input"); inp.className = "antxt"; inp.type = "text"; inp.maxLength = 60; inp.placeholder = "Type here";
+            inp.style.cssText = "position:fixed;left:" + Math.max(8, Math.min(e.clientX, window.innerWidth - 220)) + "px;top:" + Math.max(60, e.clientY - 20) + "px;width:210px;font-size:18px;padding:8px 10px;border:2px solid #21A348;border-radius:8px;z-index:10000";
+            let fin = false; const done = () => { if (fin) return; fin = true; const v = inp.value.trim(); inp.remove(); if (v) { marks.push({ t: "text", a: q, s: v }); redraw(); } };
+            inp.addEventListener("keydown", k => { if (k.key === "Enter") done(); }); inp.addEventListener("blur", done);
+            ov.appendChild(inp); setTimeout(() => inp.focus(), 30); return;
+          }
+          cv.setPointerCapture(e.pointerId); cur = { t: "pen", pts: [q] }; redraw();
+        });
+        cv.addEventListener("pointermove", e => { if (!cur) return; cur.pts.push(pt(e)); redraw(); });
         const end = () => { if (cur) { marks.push(cur); cur = null; redraw(); } };
         cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
         ov.addEventListener("click", e => {
@@ -456,7 +489,7 @@ document.addEventListener("click", async e => {
   const find = id => todaysJobs(todayET()).find(j => j.id === id);
   const d = b.dataset;
   if (d.addphoto) { photoJob = d.addphoto; const pk = $("picker"); pk.value = ""; pk.click(); return; }
-  if (d.mine) { mineChoice = d.mine === "1"; render(); return; }
+  if (d.mine) { doneTab = d.mine === "done"; if (!doneTab) mineChoice = d.mine === "1"; render(); return; }
   if (d.rep) { const j = find(d.job); if (!j) return; const r = (visits[j.id] || {}).rep || {}; await repSave(j, { [d.rep]: r[d.rep] === d.val ? "" : d.val }); return; }
   if (d.repsend) { const j = find(d.repsend); if (j) await repSend(j, b); return; }
   if (d.repedit) { const j = find(d.repedit); if (j) await repSave(j, { status: "draft" }); return; }
@@ -499,7 +532,7 @@ document.addEventListener("focusout", async e => {
   const j = todaysJobs(todayET()).find(x => x.id === id); if (!j) return;
   const val = (e.target.value || "").trim(), prev = (visits[id] && visits[id].note) || "";
   if (val === prev) { delete drafts[id]; return; }
-  try { await save(j, { note: val }); delete drafts[id]; } catch { alert("Couldn't save the note. Check your signal."); }
+  try { const tk = await noteTicket(j, val); await save(j, { note: val, ...tk }); delete drafts[id]; } catch { alert("Couldn't save the note. Check your signal."); }
 });
 
 /* ----- live data ----- */
