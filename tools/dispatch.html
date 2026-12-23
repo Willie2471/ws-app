@@ -547,7 +547,9 @@ async function dispatchJobs(jobs) {
   const ok = jobs.filter(j => !saDisp(j) && !isDisp(j) && winOf(j).s), skipNoTime = jobs.filter(j => !saDisp(j) && !isDisp(j) && !winOf(j).s);
   if (!ok.length) { alert(skipNoTime.length ? "Set a time window first. The customer notice needs it." : "Nothing to dispatch here."); return; }
   const noCrew = ok.filter(j => !crewOf(j).length).length;
-  let msg = "Dispatch " + ok.length + " job" + (ok.length > 1 ? "s" : "") + "? Customers are notified the day before at 9 AM.";
+  const hrET = +new Date().toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }) % 24;
+  let msg = "Dispatch " + ok.length + " job" + (ok.length > 1 ? "s" : "") + "? Customers get their text and email within about 15 to 25 minutes. Nothing is sent from 8 PM to 8 AM; those wait until 8 AM.";
+  if (hrET >= 18 || hrET < 8) msg += "\n\nIt is past the 6 PM cutoff for finishing dispatches. " + (hrET >= 20 || hrET < 8 ? "These notices will go out at 8 AM." : "Notices still go out tonight, before 8 PM.");
   if (skipNoTime.length) msg += "\n\n" + skipNoTime.length + " with no time window will be skipped.";
   if (noCrew) msg += "\n\n" + noCrew + " have no crew assigned yet.";
   if (!confirm(msg)) return;
