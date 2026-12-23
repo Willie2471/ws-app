@@ -19,5 +19,8 @@ sub.textContent=(v(f.first)?"Hi "+v(f.first)+", here":"Here")+" are the photos f
 const ph=document.getElementById("ph");((f.photos||{}).arrayValue||{}).values.forEach(x=>{const u=v(x);if(!/^https:\/\//.test(u))return;const d=document.createElement("div");d.className="p";const i=document.createElement("img");i.alt="Visit photo";i.loading="lazy";
 const m=u.match(/[?&]id=([\w-]+)|\/d\/([\w-]+)/),id=m&&(m[1]||m[2]),tries=id?["https://lh3.googleusercontent.com/d/"+id+"=w1400","https://drive.google.com/thumbnail?id="+id+"&sz=w1400",u]:[u];let n=0;
 i.onerror=()=>{n++;if(n<tries.length)i.src=tries[n];else{d.innerHTML='<a class="btn" href="'+u+'">Open photo</a>'}};i.src=tries[0];d.appendChild(i);ph.appendChild(d)});
+try{const via=(new URLSearchParams(location.search).get("c")||"").slice(0,1),now=new Date().toISOString(),first=!v(f.firstViewedAt),fl={lastViewedAt:{stringValue:now}};   // log the view (staff see it in Customer history)
+if(first){fl.firstViewedAt={stringValue:now};fl.viewedVia={stringValue:/^[et]$/.test(via)?via:""}}
+fetch("https://firestore.googleapis.com/v1/projects/ws-staff-hub/databases/(default)/documents/galleries/"+k+"?"+Object.keys(fl).map(x=>"updateMask.fieldPaths="+x).join("&"),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:fl})}).catch(()=>{})}catch(e){}
 }catch(e){sub.textContent="This photo link could not be opened. Please call or text 321.209.0668 and we will send your photos.";}})();
 </script></body></html>

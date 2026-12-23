@@ -197,10 +197,15 @@ service cloud.firestore {
       allow read: if signedIn() && ((id != 'lineupMoney' && id != 'calendarMoney') || isOffice());
       allow write: if isAdmin() || (id == 'lineupChanges' && isOffice());
     }
-    // Customer photo page (app.../v/?k=code): anyone with the unguessable code can read ONE page; no listing, no writes (the relay writes with its own key).
+    // Customer photo page (app.../v/?k=code): anyone with the unguessable code can read ONE page; no listing. The relay writes the page itself.
+    // The page may only stamp when it was viewed (first / last time, and "e" email or "t" text), nothing else.
     match /galleries/{id} {
       allow get: if true;
-      allow list, write: if false;
+      allow list, create, delete: if false;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['firstViewedAt', 'lastViewedAt', 'viewedVia']) &&
+        (!('firstViewedAt' in request.resource.data) || request.resource.data.firstViewedAt is string) &&
+        (!('lastViewedAt' in request.resource.data) || request.resource.data.lastViewedAt is string) &&
+        (!('viewedVia' in request.resource.data) || request.resource.data.viewedVia in ['', 'e', 't']);
     }
   }
 }

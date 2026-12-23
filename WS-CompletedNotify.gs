@@ -129,7 +129,7 @@ function nEmailHtml_(d) {
     '<p style="font-size:14px">We just completed work on your property' + (d.address ? ' at <b>' + esc(d.address) + '</b>' : '') + (d.date ? ' on ' + esc(d.date) : '') + '. Feel free to contact us with any questions or concerns.</p>' +
     '<p style="text-align:center"><a href="' + NOTIFY_REVIEW_URL + '" style="background:#1e6b2e;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">How Did We Do?</a></p>' +
     (sum ? hr + '<div style="text-align:center;color:' + G + ';font-weight:bold;font-size:20px;margin-bottom:6px">Visit Summary</div>' + sum : '') +
-    ((d.photoUrls || []).length ? '<p style="font-size:13px;margin-top:16px">&#128247; Photos from today\'s visit are attached.</p>' : '') +
+    ((d.photoUrls || []).length ? '<p style="font-size:13px;margin-top:16px">&#128247; Photos from today\'s visit are attached.' + (d.galleryKey ? ' <a href="' + NOTIFY_SHORT + '/v/?k=' + d.galleryKey + '&c=e" style="color:#1a56c4">View them online</a>' : '') + '</p>' : '') +
     hr + '<div style="color:' + G + ';font-weight:bold;font-size:14px">Anything You Need To Tell Us?</div>' +
     '<div style="font-size:12px;margin:3px 0 10px">Feel free to reach out to us here with any special request including additional services.</div>' +
     '<a href="' + NOTIFY_ASK_URL + (d.address ? '#' + String(d.address).split(',')[0].replace(/[^A-Za-z0-9 ]/g, '').split(' ').join('_') : '') + '" style="background:#1e6b2e;color:#fff;padding:10px 18px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">Ask Us Here!</a>' +
@@ -202,6 +202,7 @@ function nPetTicket_(visitId, v, r, isTest) {
 
 // Every 5 minutes: visits the crew marked "Send report to customer" (rep.status = ready) go out once.
 function reportTick() {
+  try { msgBounceCheck_(); } catch (e) { Logger.log('Bounce check: ' + e); }
   var props = PropertiesService.getScriptProperties(), mode = String(props.getProperty('NOTIFY_MODE') || 'off').toLowerCase();
   if (mode !== 'test' && mode !== 'live') return 'Notify is off.';
   var hook = props.getProperty('EVERYCHAT_WEBHOOK'); if (!hook) return 'No EVERYCHAT_WEBHOOK property.';
@@ -232,7 +233,8 @@ function reportTick() {
         date: nDate_(v.date) || Utilities.formatDate(today, SA_TZ, 'MM/dd/yyyy'),
         phone: mode === 'test' ? testPhone : hit.phone, email: mode === 'test' ? testEmail : hit.email, mode: mode,
         rep: r, photoUrls: photos, petNotice: nPetLevel_(r.pet) ? r.pet : '',
-        photoLine: galleryKey ? ('See your visit photos: ' + NOTIFY_SHORT + '/v/?k=' + galleryKey) : ''
+        galleryKey: galleryKey,
+        photoLine: galleryKey ? ('See your visit photos: ' + NOTIFY_SHORT + '/v/?k=' + galleryKey + '&c=t') : ''
       };
       if (!body.phone && !body.email) { nLog_(logId, 'no contact', { client: client, address: v.address }); nPatchRep_(id, { status: 'nocontact' }); skipped++; return; }
       if (body.email && st !== 'email sent') { nSendEmail_(body.email, body); nLog_(logId, 'email sent', { client: client, address: v.address }); }
@@ -245,7 +247,8 @@ function reportTick() {
         try { nPetTicket_(id, v, r, mode === 'test'); nLog_('pw-' + id, 'ticket', { client: client, address: v.address }); } catch (e) { Logger.log('Pet waste ticket failed: ' + e); }
       }
       nLog_(logId, mode === 'test' ? 'sent (test)' : 'sent', { client: client, address: v.address });
-      nPatchRep_(id, { status: mode === 'test' ? 'tested' : 'sent', sentAt: new Date().toISOString() });
+      var nowIso = new Date().toISOString();
+      nPatchRep_(id, { status: mode === 'test' ? 'tested' : 'sent', sentAt: nowIso, galleryKey: galleryKey, emailStatus: body.email ? 'sent' : '', emailAt: body.email ? nowIso : '', emailTo: body.email || '', textStatus: body.phone ? 'sent' : '', textAt: body.phone ? nowIso : '', textTo: body.phone || '' });
       sent++;
     });
     return 'Sent ' + sent + ', skipped ' + skipped + ' of ' + docs.length + ' waiting report(s).';
@@ -264,4 +267,29 @@ function testCompletedNotify() {
   if (email) nSendEmail_(email, d);
   var res = UrlFetchApp.fetch(hook, { method: 'post', contentType: 'application/json', payload: JSON.stringify(d), muteHttpExceptions: true });
   Logger.log('Email ' + (email ? 'sent' : 'skipped') + '; webhook HTTP ' + res.getResponseCode() + ' ' + String(res.getContentText()).slice(0, 200));
+}
+
+/* ---- Message status: email "sent" -> "delivered" (no bounce after 30 min) or "bounced". Texts stay "sent" (EveryChat accepted it).
+   "Viewed photos" is written by the customer photo page (v/index.html) onto galleries/{key}. Shown in Calendar > History. ---- */
+function msgBounceCheck_() {
+  var props = PropertiesService.getScriptProperties();
+  if (Date.now() - (+props.getProperty('MSG_CHECK_AT') || 0) < 10 * 60000) return;
+  props.setProperty('MSG_CHECK_AT', String(Date.now()));
+  var qr = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: { from: [{ collectionId: 'visits' }],
+    where: { fieldFilter: { field: { fieldPath: 'rep.emailStatus' }, op: 'EQUAL', value: { stringValue: 'sent' } } }, limit: 50 } } });
+  if (qr.code !== 200) return;
+  var rows = qr.body; if (typeof rows === 'string') { try { rows = JSON.parse(rows); } catch (e) { rows = []; } }
+  var docs = (Array.isArray(rows) ? rows : []).filter(function (x) { return x.document; }).map(function (x) { return x.document; });
+  if (!docs.length) return;
+  var bounced = '';
+  GmailApp.search('from:(mailer-daemon OR postmaster) newer_than:4d', 0, 30).forEach(function (t) {
+    t.getMessages().slice(0, 2).forEach(function (m) { bounced += ' ' + String(m.getPlainBody() || '').slice(0, 4000).toLowerCase(); });
+  });
+  docs.forEach(function (doc) {
+    var id = doc.name.split('/').pop(), v = {};
+    Object.keys(doc.fields || {}).forEach(function (k) { v[k] = nVal_(doc.fields[k]); });
+    var r = v.rep || {}, to = String(r.emailTo || '').toLowerCase(), at = Date.parse(r.emailAt || '');
+    if (!to || !at || Date.now() - at < 30 * 60000) return;
+    nPatchRep_(id, { emailStatus: bounced.indexOf(to) > -1 ? 'bounced' : 'delivered' });
+  });
 }
