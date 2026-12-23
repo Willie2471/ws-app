@@ -150,7 +150,8 @@ function nSendEmail_(to, d) {
 }
 // Public photo page: the text links to NOTIFY_SHORT/v/?k=CODE. Doc id = random unguessable code; reused if the visit retries.
 function nGallery_(visitId, first, photos, date, address) {
-  var key = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'gal|' + visitId + '|' + PROJECT_ID + '|' + (PropertiesService.getScriptProperties().getProperty('GALLERY_SALT') || (function () { var s = Utilities.getUuid(); PropertiesService.getScriptProperties().setProperty('GALLERY_SALT', s); return s; })()))).replace(/[^A-Za-z0-9]/g, '').slice(0, 10);
+  if (!PropertiesService.getScriptProperties().getProperty('GALLERY_SALT')) PropertiesService.getScriptProperties().setProperty('GALLERY_SALT', Utilities.getUuid());
+  var key = nGalKey_(visitId);
   var f = function (x) { return { stringValue: String(x == null ? '' : x) }; };
   api_(FS + '/galleries/' + key, { method: 'patch', payload: { fields: { first: f(first), date: f(date), address: f(String(address || '').split(',')[0]),
     photos: { arrayValue: { values: photos.map(f) } }, at: f(new Date().toISOString()) } } });
@@ -299,7 +300,7 @@ function msgBounceCheck_() {
    and saves it as rep.galleryKey. Run msgBackfill by hand. Safe to run again. ---- */
 function nGalKey_(visitId) {
   var salt = PropertiesService.getScriptProperties().getProperty('GALLERY_SALT'); if (!salt) return '';
-  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'gal|' + visitId + '|' + PROJECT_ID + '|' + salt)).replace(/[^A-Za-z0-9]/g, '').slice(0, 10);
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'gal|' + visitId + '|' + salt)).replace(/[^A-Za-z0-9]/g, '').slice(0, 10);
 }
 function msgBackfill() {
   var qr = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: { from: [{ collectionId: 'visits' }],
@@ -313,7 +314,7 @@ function msgBackfill() {
     if (rep.galleryKey && rep.galleryKey.stringValue) { had++; return; }
     var key = nGalKey_(id); if (!key) return;
     var g = api_(FS + '/galleries/' + key);
-    if (g.code !== 200) { none++; return; }
+    if (g.code !== 200) { none++; Logger.log('No photo page for ' + id.slice(0, 18) + ' (photos on visit: ' + ((((rep.photos || {}).arrayValue || {}).values || []).length) + ', lookup ' + g.code + ')'); return; }
     nPatchRep_(id, { galleryKey: key }); fixed++;
   });
   var msg = 'Backfill: ' + fixed + ' linked, ' + none + ' had no photo page, ' + had + ' already linked.';
