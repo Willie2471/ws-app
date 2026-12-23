@@ -118,7 +118,7 @@ function row(j, kind) {
   const v = visits[j.id] || {};
   const closed = !!v.saDone || inSA(j);
   let t = "";
-  if (kind === "done" || kind === "extra") t = '<div class="t">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (bud(j) > 0 ? " (budget " + bud(j) + " h)" : "") + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
+  if (kind === "done" || kind === "extra") t = '<div class="t">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (bud(j) > 0 ? " (budget " + bud(j) + " h)" : "") + (typeof v.driveMins === "number" ? " · drove " + hm(v.driveMins) : "") + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
   if (kind === "running") t = '<div class="t">Started ' + esc(timeET(v.startAt)) + ", not finished" + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
   if (kind === "skipped") t = '<div class="why">Skipped: ' + esc(v.skipReason || "no reason given") + (v.byName ? " · " + esc(v.byName) : "") + "</div>";
   const warn = (kind === "skipped" || kind === "none" || kind === "running") && saMap[j.id] ? '<div class="bad">Completed in SA, but the crew did not record it as done. Check this one.</div>' : "";
@@ -187,6 +187,7 @@ function render() {
   const g = groups(), jobs = jobsFor(date);
   const doneAll = g.done.concat(g.extra);
   const onsite = doneAll.reduce((s, j) => { const v = visits[j.id]; return s + (v && v.startAt && v.endAt ? mins(v.startAt, v.endAt) : 0); }, 0);
+  const drove = doneAll.reduce((s, j) => { const v = visits[j.id]; return s + (v && typeof v.driveMins === "number" ? v.driveMins : 0); }, 0);
   const todo = doneAll.filter(j => !(visits[j.id] || {}).saDone && !inSA(j)).length;
   const notes = [];
   if (!sheet) notes.push('<div class="box off">The Work Calendar list hasn\'t loaded yet. Jobs the crew recorded still show below.</div>');
@@ -199,7 +200,7 @@ function render() {
     return;
   }
   $("sum").innerHTML = "<span>" + doneAll.length + " done</span>" + (todo ? "<span class='w'>" + todo + " to complete in SA</span>" : (doneAll.length ? "<span>All entered in SA</span>" : "")) +
-    (g.skipped.length ? "<span>" + g.skipped.length + " skipped</span>" : "") + (g.none.length ? "<span class='w'>" + g.none.length + " not recorded</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "");
+    (g.skipped.length ? "<span>" + g.skipped.length + " skipped</span>" : "") + (g.none.length ? "<span class='w'>" + g.none.length + " not recorded</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "") + (drove ? "<span>" + hm(drove) + " driving</span>" : "");
   $("list").innerHTML = clockHtml() +
     updHtml() +
     section("Done in the field", "Complete these in SA", g.done, "done") +
