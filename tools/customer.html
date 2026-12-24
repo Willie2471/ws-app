@@ -51,13 +51,26 @@ tr.dup td{background:var(--red-bg)}
 </head>
 <body>
 <div class="wrap">
-  <div class="hd"><h1>Customer history</h1><div class="sub">Every visit, charge and message for one customer, with time stamps. Admin and office only.</div></div>
+  <div class="hd"><button class="btn alt" id="back" type="button" hidden style="min-height:36px;padding:6px 14px;margin-bottom:8px">&larr; Back</button><h1>Customer history</h1><div class="sub">Every visit, charge and message for one customer, with time stamps. Admin and office only.</div></div>
   <div class="bar"><input id="q" type="search" placeholder="Type a customer name (Last, First)" autocomplete="off"><select id="mon" aria-label="Month"></select><button class="btn alt" id="print" hidden>Print statement</button></div>
   <div class="list" id="pick"></div>
   <div id="out"></div>
   <div id="stmt"></div>
 </div>
 <script src="../firebase-config.js"></script>
+<script>
+(function () {
+  // Back button: hidden inside the Calendar overlay (it has its own X). From a link (Dispatch, Day Close) it goes back one page; opened on its own it goes to the Calendar.
+  var b = document.getElementById("back"), inOv = window.frameElement && window.frameElement.id === "histfr";
+  if (inOv) return;
+  b.hidden = false;
+  b.addEventListener("click", function () {
+    var linked = /[?&]c=/.test(location.search), start = location.href;
+    if (linked && history.length > 1) { history.back(); setTimeout(function () { if (location.href === start) go(); }, 400); } else go();
+    function go() { try { (window.parent !== window ? window.parent : window).location.hash = "#tool/calendar"; } catch (e) { location.href = "../#tool/calendar"; } }
+  });
+})();
+</script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
