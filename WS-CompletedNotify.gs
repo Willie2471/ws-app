@@ -136,13 +136,18 @@ function nEmailHtml_(d) {
     '<div style="margin:18px 0 8px"><img src="' + NOTIFY_SHORT + '/email/grass.png" width="560" alt="" style="width:100%;max-width:560px;height:auto;display:block"></div>' +
     '<p style="font-size:12px;color:#555">WS Lawn Care Services, LLC &middot; 321.209.0668 &middot; support@wslawncareservicesllc.com</p></div>';
 }
+// Test mode only: a unique time tag on email subjects so Gmail does not fold each test into an old conversation. In live mode this returns '' (customers see the plain subject), so nothing needs changing at go-live.
+function nTestTag_() {
+  if (String(PropertiesService.getScriptProperties().getProperty('NOTIFY_MODE') || 'off').toLowerCase() !== 'test') return '';
+  return '[TEST ' + Utilities.formatDate(new Date(), 'America/New_York', 'h:mm:ss a') + '] ';
+}
 function nSendEmail_(to, d) {
   var attach = [];
   // Photos are no longer attached: the tracked 'View Your Visit Photos' button is how the customer sees them (and how the app knows).
   if (nPetLevel_((d.rep || {}).pet)) {
     try { var pr = UrlFetchApp.fetch(NOTIFY_POLICY_URL, { muteHttpExceptions: true }); if (pr.getResponseCode() === 200) attach.push(pr.getBlob().setName('WS Lawn Care Pet Waste Policy.pdf')); } catch (e) {}
   }
-  MailApp.sendEmail({ to: to, subject: 'Your visit report from WS Lawn Care Services', htmlBody: nEmailHtml_(d),
+  MailApp.sendEmail({ to: to, subject: nTestTag_() + 'Your visit report from WS Lawn Care Services', htmlBody: nEmailHtml_(d),
     body: 'We just completed work on your property. Contact us at 321.209.0668.', name: 'WS Lawn Care Services',
     replyTo: 'support@wslawncareservicesllc.com', attachments: attach });
 }

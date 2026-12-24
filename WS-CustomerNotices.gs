@@ -189,7 +189,7 @@ function cnTick_() {
         var t = cnTemplate_(kind, { street: street, dateText: cnDateText_(c.date) });
         var gkey = '', seeUrl = '';
         if (c.photo) { try { gkey = cnGallery_(id, kind, first, street, c); if (gkey) seeUrl = NOTIFY_SHORT + '/v/?k=' + gkey + '&c=e'; } catch (e) { Logger.log('Notice photo page: ' + e); } }
-        MailApp.sendEmail({ to: to, subject: (mode === 'test' ? '[TEST] ' : '') + t.subject, htmlBody: cnHtml_(t, { firstName: first, street: street, photo: String(c.photo || ''), seeUrl: seeUrl }),
+        MailApp.sendEmail({ to: to, subject: nTestTag_() + t.subject, htmlBody: cnHtml_(t, { firstName: first, street: street, photo: String(c.photo || ''), seeUrl: seeUrl }),
           body: t.title + '. Questions? Call or text 321.209.0668.', name: 'WS Lawn Care Services', replyTo: 'support@wslawncareservicesllc.com' });
         nLog_(logId, mode === 'test' ? 'sent (test)' : 'sent', { client: client, kind: kind });
         cnPatch_(id, kind, { status: mode === 'test' ? 'tested' : 'sent', sentAt: new Date().toISOString(), emailTo: to, emailStatus: 'sent', galleryKey: gkey }, last ? false : undefined, true);
