@@ -214,7 +214,10 @@ function reportFlow(j) {
   if (!r.status || r.status === "skipped") return '<div class="muted" style="font-size:.78rem">Report: not sent yet</div>';
   if (r.status === "ready") return '<div class="muted" style="font-size:.78rem">Report: sending…</div>';
   const g = r.galleryKey ? galViews[r.galleryKey] : null;
-  if (r.galleryKey && g === undefined) { galViews[r.galleryKey] = null; getDoc(doc(db, "galleries", r.galleryKey)).then(x => { galViews[r.galleryKey] = x.exists() ? x.data() : {}; render(); }).catch(() => { galViews[r.galleryKey] = {}; }); }
+  if (r.galleryKey && g === undefined) {                       // live: a photo view shows up without reloading
+    const k = r.galleryKey; galViews[k] = null;
+    onSnapshot(doc(db, "galleries", k), x => { galViews[k] = x.exists() ? x.data() : {}; render(); }, () => { galViews[k] = {}; });
+  }
   const parts = [(r.status === "tested" ? "Test report sent" : "Report sent")];
   if (r.emailAt) parts.push(r.emailStatus === "bounced" ? '<b style="color:#b3261e">email bounced</b>' : r.emailStatus === "delivered" ? "email delivered" : "email sent");
   if (r.textAt) parts.push("text sent");
