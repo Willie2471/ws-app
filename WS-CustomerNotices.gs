@@ -161,7 +161,7 @@ function cnPreviewAll() {
   if (!testEmail) throw new Error('Set NOTIFY_TEST_EMAIL first.');
   Object.keys(CN_KINDS).forEach(function (k) {
     var t = cnTemplate_(k, { street: '301 Mockingbird Ln', dateText: 'Monday, December 28' });
-    MailApp.sendEmail({ to: testEmail, subject: '[PREVIEW] ' + t.subject, htmlBody: cnHtml_(t, { firstName: 'Willie', street: '301 Mockingbird Ln', photo: t.photoCaption ? NOTIFY_SHORT + '/email/rain-ruts.jpg' : '' }), body: t.title, name: 'WS Lawn Care Services', replyTo: 'support@wslawncareservicesllc.com' });
+    MailApp.sendEmail({ to: testEmail, subject: '[PREVIEW] ' + t.subject, htmlBody: cnHtml_(t, { firstName: 'Willie', street: '301 Mockingbird Ln' }), body: t.title, name: 'WS Lawn Care Services', replyTo: 'support@wslawncareservicesllc.com' });
   });
   Logger.log('Sent previews to the test email.');
 }
