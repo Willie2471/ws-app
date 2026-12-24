@@ -227,14 +227,20 @@ function reportFlow(j) {
   parts.push(g && g.firstViewedAt ? '<b style="color:#166534">photos viewed</b>' : r.galleryKey ? "photos not viewed" : "no photo link");
   return '<div style="font-size:.78rem;margin-top:2px">' + parts.join(" · ") + "</div>";
 }
+const hhmmNow = () => new Date().toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
 function noticeCell(j) {
-  return noticeLine(j) + reportFlow(j);
+  const v = visitsAll[j.id] || {};
+  const cn = noticeLines(v, iso => new Date(iso).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" })).map(t => '<div style="font-size:.78rem;margin-top:2px">📣 ' + esc(t) + "</div>").join("");
+  return noticeLine(j) + cn + reportFlow(j);
 }
 function noticeLine(j) {
   const n = recOf(j).notice;
   if (n && n.status) return n.status === "no contact" ? '<span class="pill err">No contact info</span>' : '<span class="pill disp">' + (n.status === "test" ? "Test notice sent" : n.late ? "Late notice sent" : "Notice sent") + "</span>";
   if (saDisp(j)) return '<span class="muted">SA sends it</span>';
   if (!isDisp(j)) return '<span class="muted">—</span>';
+  const v0 = visitsAll[j.id] || {};
+  if (v0.status === "skipped") return '<span class="muted">Skipped, no visit notice</span>';
+  if (j.date === todayET() && (recOf(j).start || j.start || "") && (recOf(j).start || j.start) <= hhmmNow()) return '<span class="muted">Not sent (window already started)</span>';
   const due = shift(j.date, -1);
   return '<span class="muted">' + (due <= todayET() ? "Sending soon" : "Due " + shortDow(due) + " 9 AM") + "</span>";
 }
