@@ -273,7 +273,7 @@ function dnTick(dry) {
         var toEmail = mode === 'test' ? testEmail : rec.email, toPhone = mode === 'test' ? testPhone : rec.phone;
         var logId = 'dn-' + dnHash_(pend.map(function (d) { return d.id; }).sort().join('|')), st = nState_(logId);
         if (toEmail && st.indexOf('email sent') !== 0 && st !== 'sent') {
-          MailApp.sendEmail({ to: toEmail, subject: late ? 'Added to your WS Lawn Care visit on ' + dnDayShort_(date) : 'WS Lawn Care Services: we will be there ' + dnDayShort_(date),
+          MailApp.sendEmail({ to: toEmail, subject: nTestTag_() + (late ? 'Added to your WS Lawn Care visit on ' + dnDayShort_(date) : 'WS Lawn Care Services: we will be there ' + dnDayShort_(date)),
             htmlBody: dnEmailHtml_(greet, pend, late, crew.list), inlineImages: crew.images, body: msg + ' Questions? Call or text 321.209.0668.', name: DN_FROM_NAME, replyTo: 'support@wslawncareservicesllc.com' });
           nLog_(logId, 'email sent');
         }
