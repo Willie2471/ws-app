@@ -262,6 +262,8 @@ function dnTick(dry) {
       if (!due) return;
       var newest = 0; pend.forEach(function (d) { var t = Date.parse(d.dispatchedAt || ''); if (t > newest) newest = t; });
       if (newest && now.getTime() - newest < DN_HOLD_MIN * 60000) return;
+      pend = pend.filter(function (d) { var vr = api_(FS + '/visits/' + encodeURIComponent(d.id)), vf = vr.code === 200 ? ((dnBody_(vr) || {}).fields || {}) : {}; return !(vf.status && vf.status.stringValue === 'skipped'); });   // visit already skipped: no "we will be there" notice
+      if (!pend.length) return;
       if (today === date) pend = pend.filter(function (d) { return d.start > nowHM; });          // same-day jobs whose window already started are not texted
       if (!pend.length) return;
       var late = all.some(isDone), rec = pend[0]._rec, greet = dnGreeting_(rec), crew = dnCrew_(pend), msg = dnMessage_(pend, late, greet, crew.list);
