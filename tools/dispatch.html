@@ -120,6 +120,7 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 </style>
 </head>
 <body>
+<input type="file" id="cnpicker" accept="image/*" capture="environment" hidden>
 <div class="wrap">
   <div class="vtabs" id="vtabs"><button class="btn" data-vt="d">Dispatch</button><button class="btn alt" data-vt="e">End of day</button></div>
   <div id="eodwrap" style="display:none"><iframe id="eodfr" title="End of day" style="width:100%;height:calc(100vh - 64px);border:0"></iframe></div>
@@ -150,7 +151,7 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { NOTICES, noticePatch, noticeSent, noticeLines } from "../cnotice.js";
+import { NOTICES, SKIP_REASONS, noticePatch, noticeSent, noticeLines, uploadNoticePhoto } from "../cnotice.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, writeBatch, onSnapshot, collection, query, where, addDoc, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -173,6 +174,7 @@ const addMin = (t, n) => { const [h, m] = t.split(":").map(Number); const x = Ma
 let rnotes = [], manAmt = {}, money = {}, date = todayET(), sheet = null, manual = [], disp = {}, people = [], db = null, me = null, myName = "Staff", unsubs = [];
 const F = { q: "", crew: "", svc: "", st: "" };
 let visitsAll = {};
+let cnSel = "s:0", cnNoMail = false, cnDate = "", cnp = { url: "", busy: false, id: "" };   // office "Tell the customer" panel
 let sel = new Set(), pop = null, openId = null, popMode = "same";
 
 function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
@@ -355,6 +357,23 @@ function lastBlock(j) {
 
 
 /* ---------- carry-over from the last visit ---------- */
+function cnChoice() {
+  const sk = cnSel.startsWith("s:"), R = sk ? SKIP_REASONS[Number(cnSel.slice(2))] || SKIP_REASONS[0] : null, N = sk ? (R.n ? NOTICES.find(x => x.k === R.n) : null) : NOTICES.find(x => x.k === cnSel.slice(2));
+  return { sk, R, N };
+}
+function cnPanel(j) {
+  const v = visitsAll[j.id] || {}, { sk, R, N } = cnChoice(), already = !!N && noticeSent(v, N.k), mailed = !!N && !(sk && cnNoMail) && !already;
+  const opts = grp => SKIP_REASONS.map((r, ix) => (!!r.n === grp) ? '<option value="s:' + ix + '"' + (cnSel === "s:" + ix ? " selected" : "") + ">" + esc(r.label) + "</option>" : "").join("");
+  const mine = cnp.id === j.id;
+  return '<div class="sec"><b>Tell the customer</b><div class="kv">Sends an email within about 5 minutes (test mode: to Willie only). A skip reason also marks this visit Skipped.</div>' +
+    noticeLines(v, iso => new Date(iso).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" })).map(t => '<div class="kv" style="margin-top:4px">📣 ' + esc(t) + "</div>").join("") +
+    '<div style="margin-top:8px"><select id="cnKind" aria-label="Notice" style="border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;max-width:100%"><optgroup label="Skip, customer is told why">' + opts(true) + '</optgroup><optgroup label="Skip, no email">' + opts(false) + '</optgroup><optgroup label="Heads-up (visit stays on)">' +
+    NOTICES.filter(n => !n.skip).map(n => '<option value="k:' + n.k + '"' + (cnSel === "k:" + n.k ? " selected" : "") + ">" + esc(n.label) + "</option>").join("") + "</optgroup></select></div>" +
+    (sk ? (N ? '<div class="kv" style="margin-top:6px">✉ Customer gets: <b>' + esc(N.label) + "</b>" + (already ? " (already sent)" : "") + '</div><label class="kv" style="display:block;margin-top:4px"><input type="checkbox" id="cnNoMail"' + (cnNoMail ? " checked" : "") + "> Do not email the customer</label>" : '<div class="kv" style="margin-top:6px">No email goes to the customer.</div>') : "") +
+    (N && N.date ? '<div style="margin-top:6px"><span class="kv">New service date </span><input type="date" id="cnDate" value="' + esc(cnDate) + '"></div>' : "") +
+    (N && N.photo && mailed ? '<div class="kv" style="margin-top:6px">Photo (' + (N.photo === "req" ? "required" : "optional") + "): " + (mine && cnp.busy ? "uploading…" : mine && cnp.url ? '✔ <a href="' + esc(cnp.url) + '" target="_blank" rel="noopener">added</a> ' : "") + '<button class="btn sm alt" data-act="cnphoto">' + (mine && cnp.url ? "Retake" : "📷 Add photo") + "</button></div>" : "") +
+    '<div style="margin-top:8px"><button class="btn sm" data-act="cnsend">' + (sk ? "Skip visit" + (mailed ? " and send email" : "") : "Send notice") + "</button></div></div>";
+}
 let hist = [], histIdx = null;
 function carryIdx() {   // repeat jobs (same customer, address and service), newest first, from dispatch records of the last 6 weeks
   if (histIdx) return histIdx;
@@ -539,9 +558,7 @@ function renderSide() {
         "</div>";
     })() +
     '<div class="sec"><b>Customer notice</b><div class="kv">' + nt + "</div>" + (reportFlow(j) ? '<div class="kv" style="margin-top:6px"><b>Visit report</b>' + reportFlow(j) + "</div>" : "") + (changed ? '<div class="box warn" style="margin-top:8px">The customer was told ' + esc(n.window) + ". The time is now " + esc(winText(j)) + ".</div>" : "") + "</div>" +
-    '<div class="sec"><b>Tell the customer</b><div class="kv">Sends an email within about 5 minutes (test mode: to Willie only). Skip reasons also mark this visit Skipped.</div>' +
-      noticeLines(visitsAll[j.id], iso => new Date(iso).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" })).map(t => '<div class="kv" style="margin-top:4px">📣 ' + esc(t) + "</div>").join("") +
-      '<div class="two" style="margin-top:8px"><select id="cnKind" aria-label="Notice" style="border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit"><optgroup label="Skip (customer is told why)">' + NOTICES.filter(n => n.skip).map(n => '<option value="' + n.k + '">' + esc(n.label) + "</option>").join("") + '</optgroup><optgroup label="Heads-up (visit stays on)">' + NOTICES.filter(n => !n.skip).map(n => '<option value="' + n.k + '">' + esc(n.label) + "</option>").join("") + '</optgroup></select><button class="btn sm" data-act="cnsend">Send notice</button></div></div>' +
+    cnPanel(j) +
     '<div class="sec"><b>Schedule changes</b><div class="kv">To move, skip or cancel this job, change it in SA. It shows here after SA\'s next report. The app only holds the time window, crew and dispatch status.</div></div>' +
     '<div class="sec"><b>Order for the crew</b><div class="chips"><button class="btn alt sm" data-up="' + esc(j.id) + '"' + (i === 0 ? " disabled" : "") + '>↑ Earlier</button><button class="btn alt sm" data-dn="' + esc(j.id) + '"' + (i === list.length - 1 ? " disabled" : "") + ">↓ Later</button></div></div></aside>";
 }
@@ -604,15 +621,21 @@ document.addEventListener("click", async e => {
     else if (b && d.blk) { const [bs, be] = d.blk.split("-"); if (pop === "time") { popMode = "same"; window._tS = bs; window._tE = be; render(); } else if ($("sS")) { $("sS").value = bs; $("sE").value = be; document.querySelectorAll("[data-blk]").forEach(x => x.classList.toggle("on", x.dataset.blk === d.blk)); } }
     else if (b && d.pm) { popMode = d.pm; keepTime(); render(); }
     else if (b && d.pc) { window._pc = window._pc || new Set(); window._pc.has(d.pc) ? window._pc.delete(d.pc) : window._pc.add(d.pc); renderPop(); }
+    else if (b && d.act === "cnphoto") { const pk = $("cnpicker"); pk.value = ""; pk.click(); }
     else if (b && d.act === "cnsend") {
-      const j = openId && jobsFor(date).find(x => x.id === openId), k = $("cnKind") ? $("cnKind").value : "", n = NOTICES.find(x => x.k === k);
-      if (!j || !n) return;
-      if (noticeSent(visitsAll[j.id], k)) { alert("That notice was already sent for this visit."); return; }
-      if (n.skip && !confirm('Send the "' + n.label + '" email to ' + j.client + " and mark this visit Skipped?")) return;
-      if (!n.skip && !confirm('Send the "' + n.label + '" email to ' + j.client + "?")) return;
-      const prev = visitsAll[j.id] || {}, patch = { ...noticePatch(prev, k, myName) };
-      if (n.skip) Object.assign(patch, { status: "skipped", skipReason: n.label, startAt: null, endAt: null });
-      try { await setDoc(doc(db, "visits", j.id), { date, key: String(j.key), client: j.client || "", address: j.address || "", service: j.service || "", ...patch, by: me.uid, byName: myName, updatedAt: new Date().toISOString() }, { merge: true }); }
+      const j = openId && jobsFor(date).find(x => x.id === openId); if (!j) return;
+      const { sk, R, N } = cnChoice(), prev = visitsAll[j.id] || {};
+      const mailed = !!N && !(sk && cnNoMail) && !noticeSent(prev, N.k);
+      if (!sk && N && noticeSent(prev, N.k)) { alert("That notice was already sent for this visit."); return; }
+      if (cnp.busy) { alert("The photo is still uploading. Wait a moment."); return; }
+      if (mailed && N.date && !cnDate) { alert("Pick the new service date first."); return; }
+      const photo = cnp.id === j.id ? cnp.url : "";
+      if (mailed && N.photo === "req" && !photo) { alert("Add a photo first. This email needs one."); return; }
+      const msg = sk ? "Skip this visit for " + j.client + " (" + R.label + ")" + (mailed ? ' and email "' + N.label + '"' : " with no email") + "?" : 'Send the "' + N.label + '" email to ' + j.client + "?";
+      if (!confirm(msg)) return;
+      const patch = mailed ? { ...noticePatch(prev, N.k, myName, { photo, date: N.date ? cnDate : "" }) } : {};
+      if (sk) Object.assign(patch, { status: "skipped", skipReason: R.label, startAt: null, endAt: null });
+      try { await setDoc(doc(db, "visits", j.id), { date, key: String(j.key), client: j.client || "", address: j.address || "", service: j.service || "", ...patch, by: me.uid, byName: myName, updatedAt: new Date().toISOString() }, { merge: true }); cnp = { url: "", busy: false, id: "" }; cnDate = ""; render(); }
       catch (e) { console.warn(e); alert("Couldn't save. Check your signal and try again."); }
     }
     else if (b && d.act) {
@@ -668,6 +691,15 @@ document.addEventListener("click", async e => {
 function keepTime() { const g = id => $(id) && $(id).value; window._tS = g("tS") || window._tS; window._tE = g("tE") || window._tE; window._tL = g("tL") || window._tL; window._tG = g("tG") || window._tG; }
 document.addEventListener("change", async e => {
   const t = e.target;
+  if (t.id === "cnKind") { cnSel = t.value; render(); return; }
+  if (t.id === "cnNoMail") { cnNoMail = t.checked; render(); return; }
+  if (t.id === "cnDate") { cnDate = t.value; return; }
+  if (t.id === "cnpicker") {
+    const j = openId && jobsFor(date).find(x => x.id === openId), f = (t.files || [])[0]; t.value = ""; if (!j || !f || !f.type.startsWith("image/")) return;
+    cnp = { url: "", busy: true, id: j.id }; render();
+    try { cnp = { url: await uploadNoticePhoto(f, j.client), busy: false, id: j.id }; } catch (er) { console.warn(er); cnp = { url: "", busy: false, id: "" }; alert("The photo didn't upload. It needs a signal. Try again when you have one."); }
+    render(); return;
+  }
   if (t.name === "cNm") { const r = $("cNr"); if (r) r.style.display = t.value === "rep" ? "block" : "none"; return; }
   if (!t.dataset || !t.dataset.bud) return;
   const j = jobsFor(date).find(x => x.id === t.dataset.bud), v = parseFloat(t.value);
