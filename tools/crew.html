@@ -109,6 +109,7 @@ textarea{min-height:64px;resize:vertical}
 </div>
 <div id="clockov"><div class="ctop"><span>⏱ Crew Clock</span><button class="btn alt" id="clockx" style="width:auto;min-height:38px;padding:6px 14px">Done</button></div><iframe id="clockfr" title="Crew Clock"></iframe></div>
 <input type="file" id="picker" accept="image/*" capture="environment" hidden>
+<input type="file" id="cnpicker" accept="image/*" capture="environment" hidden>
 
 <script src="../firebase-config.js"></script>
 <script type="module">
@@ -116,7 +117,7 @@ document.addEventListener("DOMContentLoaded", () => { const x = document.getElem
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { todaysTip } from "../tip.js";
-import { NOTICES, noticePatch, noticeSent, noticeLines } from "../cnotice.js";
+import { NOTICES, SKIP_REASONS, noticePatch, noticeSent, noticeLines, uploadNoticePhoto } from "../cnotice.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, addDoc, runTransaction, serverTimestamp, onSnapshot, collection, query, where }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -134,8 +135,8 @@ const REP_HEIGHTS = ["2.00", "2.25", "2.50", "2.75", "3.00", "3.25", "3.50", "3.
 const REP_DIRS = ["12 to 6", "3 to 9", "2 to 8", "10 to 4", "1 to 7", "Varies"];
 const hist = {};   // "client|address" -> { last, pet, petDate, grass, height }, or {} if it could not be loaded
 const REP_YNN = ["Yes", "Next Visit", "N/A"], REP_PERIM = ["Clear", "Issue Found"], REP_PET = ["Clear", "1st Notice", "2nd Notice", "Final Notice"];
-const NOTICE_SKIPS = NOTICES.filter(n => n.skip), NOTICE_HEADS = NOTICES.filter(n => !n.skip);
-const SKIP_OTHER = ["Customer not home / gate locked", "Equipment problem", "Customer asked to skip", "Ran out of time", "Other"];   // no customer email
+const NOTICE_HEADS = NOTICES.filter(n => !n.skip);
+let skipSel = 0, skipNoMail = false, noticeSel = "late", noticeDate = "", cnp = { url: "", busy: false };   // skip / notice panel choices; cnp = photo for the notice
 let noticing = null;      // job id whose "Tell the customer" box is open
 
 let sheet = null, manual = [], visits = {}, disp = {}, mineChoice = null, me = null, myName = "Staff", db = null, offline = false;
@@ -293,12 +294,20 @@ function jobHtml(j) {
   else acts = '<button class="lnk" data-undo="' + esc(j.id) + '">Undo</button>';
   const need = st === "running" ? (((v.rep || {}).photos || []).length >= MIN_PICS ? '<div class="need ok">✔ Photos done. Tap Finish when the job is complete.</div>' : '<div class="need">Reminder: take ' + MIN_PICS + " after photos at the end of the job as proof (" + (((v.rep || {}).photos || []).length) + " of " + MIN_PICS + " so far).</div>") : "";
   let skip = "";
+  const photoBox = (N, on) => !(N && N.photo && on) ? "" : '<div class="n"><small>Photo for the customer (' + (N.photo === "req" ? "required" : "optional") + ')</small>' +
+    (cnp.busy ? '<div class="sync wait">⏳ Uploading the photo…</div>' : cnp.url ? '<div class="sync">✔ <a href="' + esc(cnp.url) + '" target="_blank" rel="noopener">Photo added</a> <button class="lnk" data-cnphoto="1">Retake</button></div>' : '<button type="button" class="addpic" data-cnphoto="1">📷 Add photo</button>') + "</div>";
   if (skipping === j.id) {
-    skip = '<select id="skipWhy"><optgroup label="Customer gets an email">' + NOTICE_SKIPS.map(n => '<option value="n:' + n.k + '">' + esc(n.label) + "</option>").join("") + '</optgroup><optgroup label="No email to the customer">' + SKIP_OTHER.map(r => "<option>" + esc(r) + "</option>").join("") + "</optgroup></select>" +
+    const R = SKIP_REASONS[skipSel] || SKIP_REASONS[0], N = R.n ? NOTICES.find(x => x.k === R.n) : null, already = !!N && noticeSent(v, N.k), mailed = !!N && !skipNoMail && !already;
+    const opts = grp => SKIP_REASONS.map((r, ix) => (!!r.n === grp) ? '<option value="' + ix + '"' + (ix === skipSel ? " selected" : "") + ">" + esc(r.label) + "</option>" : "").join("");
+    skip = '<select id="skipWhy"><optgroup label="Customer gets an email">' + opts(true) + '</optgroup><optgroup label="No email to the customer">' + opts(false) + "</optgroup></select>" +
+      (N ? '<div class="sync">✉ Customer gets: <b>' + esc(N.label) + "</b>" + (already ? " (already sent for this visit)" : "") + '</div><label style="display:block;margin:6px 0;font-size:14px"><input type="checkbox" id="skipNoMail"' + (skipNoMail ? " checked" : "") + "> Do not email the customer</label>" : '<div class="sync">No email goes to the customer.</div>') +
+      photoBox(N, mailed) +
       '<div class="acts"><button class="btn big warn" data-skipok="' + esc(j.id) + '">Confirm skip</button><button class="btn alt" data-skipno="1">Cancel</button></div>';
   }
   if (noticing === j.id) {
-    skip += '<div class="n"><small>Tell the customer (email)</small><select id="noticeKind">' + NOTICE_HEADS.map(n => '<option value="' + n.k + '"' + (noticeSent(v, n.k) ? " disabled" : "") + ">" + esc(n.label) + (noticeSent(v, n.k) ? " (already sent)" : "") + "</option>").join("") + "</select></div>" +
+    const N = NOTICES.find(x => x.k === noticeSel) || NOTICE_HEADS[0];
+    skip += '<div class="n"><small>Tell the customer (email)</small><select id="noticeKind">' + NOTICE_HEADS.map(n => '<option value="' + n.k + '"' + (n.k === N.k ? " selected" : "") + (noticeSent(v, n.k) ? " disabled" : "") + ">" + esc(n.label) + (noticeSent(v, n.k) ? " (already sent)" : "") + "</option>").join("") + "</select></div>" +
+      (N.date ? '<div class="n"><small>New service date</small><input type="date" id="noticeDate" value="' + esc(noticeDate) + '"></div>' : "") + photoBox(N, true) +
       '<div class="acts"><button class="btn big" data-noticeok="' + esc(j.id) + '">Send notice</button><button class="btn alt" data-noticeno="1">Cancel</button></div>';
   }
   const nl = noticeLines(v, timeET).map(t => '<div class="sync">📣 ' + esc(t) + "</div>").join("");
@@ -579,18 +588,45 @@ document.addEventListener("click", async e => {
   else if (d.ackok) { const j = find(d.ackok), info = acking; acking = null; if (j) await beginJob(j, info, b); }
   else if (d.ackno) { acking = null; render(); }
   else if (d.stop) { const j = find(d.stop); if (j) await finishJob(j, b); }
-  else if (d.skip) { skipping = d.skip; render(); }
-  else if (d.skipno) { skipping = null; render(); }
-  else if (d.skipok) { const j = find(d.skipok); let why = $("skipWhy") ? $("skipWhy").value : "Other"; skipping = null; if (j) { const patch = { status: "skipped", startAt: null, endAt: null }; if (why.startsWith("n:")) { const n = NOTICES.find(x => x.k === why.slice(2)); patch.skipReason = n ? n.label : why; if (n) Object.assign(patch, noticePatch(visits[j.id], n.k, myName)); } else patch.skipReason = why; await act(j, patch, b); } }
-  else if (d.notice) { noticing = d.notice; skipping = null; render(); }
-  else if (d.noticeno) { noticing = null; render(); }
-  else if (d.noticeok) { const j = find(d.noticeok); const k = $("noticeKind") ? $("noticeKind").value : ""; noticing = null; if (j && k) { if (noticeSent(visits[j.id], k)) { alert("That notice was already sent for this visit."); render(); } else await act(j, noticePatch(visits[j.id], k, myName), b); } }
+  else if (d.skip) { skipping = d.skip; noticing = null; skipSel = 0; skipNoMail = false; cnp = { url: "", busy: false }; render(); }
+  else if (d.skipno) { skipping = null; cnp = { url: "", busy: false }; render(); }
+  else if (d.cnphoto) { const pk = $("cnpicker"); pk.value = ""; pk.click(); return; }
+  else if (d.skipok) {
+    const j = find(d.skipok); if (!j) return;
+    const R = SKIP_REASONS[skipSel] || SKIP_REASONS[0], N = R.n ? NOTICES.find(x => x.k === R.n) : null, mailed = !!N && !skipNoMail && !noticeSent(visits[j.id], N.k);
+    if (cnp.busy) { alert("The photo is still uploading. Wait a moment."); return; }
+    if (mailed && N.photo === "req" && !cnp.url) { alert("Add a photo of the " + N.label.toLowerCase() + " first. The customer's email needs it."); return; }
+    const patch = { status: "skipped", startAt: null, endAt: null, skipReason: R.label };
+    if (mailed) Object.assign(patch, noticePatch(visits[j.id], N.k, myName, { photo: N.photo ? cnp.url : "" }));
+    skipping = null; cnp = { url: "", busy: false }; await act(j, patch, b);
+  }
+  else if (d.notice) { noticing = d.notice; skipping = null; noticeSel = (NOTICE_HEADS.find(n => !noticeSent(visits[d.notice], n.k)) || NOTICE_HEADS[0]).k; noticeDate = ""; cnp = { url: "", busy: false }; render(); }
+  else if (d.noticeno) { cnp = { url: "", busy: false }; noticing = null; render(); }
+  else if (d.noticeok) {
+    const j = find(d.noticeok), N = NOTICES.find(x => x.k === noticeSel); if (!j || !N) return;
+    if (noticeSent(visits[j.id], N.k)) { alert("That notice was already sent for this visit."); render(); return; }
+    if (N.date && !noticeDate) { alert("Pick the new service date first."); return; }
+    if (cnp.busy) { alert("The photo is still uploading. Wait a moment."); return; }
+    if (N.photo === "req" && !cnp.url) { alert("Add a photo first."); return; }
+    noticing = null; const url = cnp.url; cnp = { url: "", busy: false };
+    await act(j, noticePatch(visits[j.id], N.k, myName, { photo: url, date: N.date ? noticeDate : "" }), b);
+  }
   else if (d.undo) { const j = find(d.undo); if (j && confirm("Clear this visit and start over?")) { try { await deleteDoc(doc(db, "visits", j.id)); } catch { alert("Couldn't undo. Check your signal."); } } }
 });
 document.addEventListener("input", e => { const t = e.target.dataset || {}; if (t.repx) drafts["x:" + t.repx] = e.target.value; else if (t.note) drafts[t.note] = e.target.value; else if (t.repnote) drafts["r:" + t.repnote] = e.target.value; });
 document.addEventListener("change", async e => {
   const t = e.target, d = t.dataset || {};
   if (d.repsel) { const j = todaysJobs(todayET()).find(x => x.id === d.job); if (j) await repSave(j, { [d.repsel]: t.value }); }
+  else if (t.id === "skipWhy") { skipSel = Number(t.value) || 0; render(); }
+  else if (t.id === "skipNoMail") { skipNoMail = t.checked; render(); }
+  else if (t.id === "noticeKind") { noticeSel = t.value; render(); }
+  else if (t.id === "noticeDate") { noticeDate = t.value; }
+  else if (t.id === "cnpicker") {
+    const j = todaysJobs(todayET()).find(x => x.id === (skipping || noticing)), f = (t.files || [])[0]; t.value = ""; if (!j || !f || !f.type.startsWith("image/")) return;
+    cnp = { url: "", busy: true }; render();
+    try { cnp = { url: await uploadNoticePhoto(f, j.client), busy: false }; } catch (er) { console.warn(er); cnp = { url: "", busy: false }; alert("The photo didn't upload. It needs a signal. Try again when you have one."); }
+    render();
+  }
   else if (t.id === "picker") { const j = todaysJobs(todayET()).find(x => x.id === photoJob); const files = Array.from(t.files || []); t.value = ""; if (j && files.length) await addPhotos(j, files); }
 });
 document.addEventListener("focusout", async e => {

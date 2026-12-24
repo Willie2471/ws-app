@@ -18,18 +18,24 @@ var CN_KINDS = {
   resched:   { skip: true,  label: 'Need to reschedule' },
   late:      { skip: false, label: 'Running late' },
   wx:        { skip: false, label: 'Weather watch' },
-  today:     { skip: false, label: 'Added to today\'s lineup' }
+  today:     { skip: false, label: 'Added to today\'s lineup' },
+  notHome:   { skip: true,  label: 'Customer not home / gate locked' },
+  ready:     { skip: true,  label: 'Items in the yard' },
+  dogs:      { skip: true,  label: 'Dog or animal in the yard' },
+  storm:     { skip: true,  label: 'Storm / severe weather closure' },
+  tall:      { skip: false, label: 'Grass taller than normal' },
+  resDate:   { skip: false, label: 'New service date confirmed' }
 };
 
 // subject + heading + paragraphs (plain text, escaped when built). {a} = street address.
 function cnTemplate_(kind, d) {
   var a = d.street ? ' at ' + d.street : '';
   switch (kind) {
-    case 'rain': return { subject: '\uD83C\uDF27 Rain delay: your mowing visit', title: 'Rain Delay', paras: [
+    case 'rain': return { subject: '\uD83C\uDF27 Rain delay: your mowing visit', title: 'Rain Delay', stockPhoto: 'rain-ruts.jpg', stockCaption: 'This is what wet-weather mowing can do to a lawn.', paras: [
       'Because of rain and wet ground, we held off mowing your property' + a + ' today. We will come back at our next opportunity, as soon as the ground is firm enough.',
       'Why we wait: mowing wet turf compacts the soil and leaves ruts, tears the grass blades instead of cutting them cleanly (which invites fungus and disease), and leaves wet clumps that smother the grass underneath. A short delay protects the lawn you have invested in.',
       'If you are on an every-other-week schedule, a weekly schedule in the rainy season means a rained-out visit only pushes you back one week instead of two. Call or text us at 321.209.0668 if you would like to switch.'] };
-    case 'pet': return { subject: 'Pet waste in the work area: we could not mow today', title: 'Pet Waste Notice', paras: [
+    case 'pet': return { subject: 'Pet waste in the work area: we could not mow today', title: 'Pet Waste Notice', photoCaption: true, paras: [
       'Our crew could not mow your property' + a + ' today because pet waste was in the work area. For safety and sanitation our crew never mows over or around it.',
       'Please clear the yard before our next visit. If pet waste is still present at the next visit, the affected area may be bypassed or the service rescheduled, and a trip fee may apply as described in our policy.'],
       link: { url: NOTIFY_POLICY_URL, text: '\uD83D\uDC3E View Our Pet Waste Policy' } };
@@ -47,6 +53,23 @@ function cnTemplate_(kind, d) {
     case 'wx': return { subject: '\uD83C\uDF27 It is raining: we will be out as soon as we can', title: 'Weather Watch', paras: [
       'Because of the weather, we may have to reschedule your visit today. We will make every effort to service your property today, but this may mean waiting until your next scheduled appointment, weather permitting.',
       'Please make any adjustments you need as you would for your usual visit day. Thank you in advance for your patience.'] };
+    case 'notHome': return { subject: 'We could not reach your yard today', title: 'We Could Not Get to Your Yard', photoCaption: true, paras: [
+      'Our crew arrived at your property' + a + ' today but could not service it because the gate was locked or the work area was blocked.',
+      'We will notify you when we can reschedule your visit. If you would like us back sooner, reply to this email or call or text 321.209.0668 and let us know how to get in, such as a gate code or a note on where the key is.'] };
+    case 'dogs': return { subject: 'We could not mow today: a pet was in the yard', title: 'Pet in the Work Area', paras: [
+      'For safety, our crew cannot mow while a dog or other animal is loose in the work area, and we did not want to risk your pet getting hurt or scared.',
+      'Please keep pets inside or secured on our next visit day. We will notify you when we can reschedule, or we will see you at your next scheduled visit.'] };
+    case 'ready': return { subject: 'Items in your yard kept us from mowing today', title: 'Please Clear the Yard', photoCaption: true, paras: [
+      'Our crew could not safely mow your property' + a + ' today because toys, hoses, furniture or other items were in the work area. Mowing over them can damage your belongings and our equipment and can throw objects.',
+      'Please clear the yard before our next visit. We will notify you when we can reschedule, or we will see you at your next scheduled visit.'] };
+    case 'storm': return { subject: 'Severe weather: we are holding service today', title: 'Severe Weather Delay', paras: [
+      'Because of severe weather in our area, we are not working today for the safety of our crew. Your visit' + a + ' will be made up as soon as conditions are safe.',
+      'We will notify you when your new date is set. Thank you for your understanding.'] };
+    case 'tall': return { subject: 'Heads up: your grass is taller than normal', title: 'Taller Than Normal Grass', photoCaption: true, paras: [
+      'When we mowed your property' + a + ' today the grass was much taller than usual, which takes extra time and can leave clumps. To keep your lawn looking its best we recommend a weekly schedule during the growing season. Call or text 321.209.0668 if you would like to switch.'] };
+    case 'resDate': return { subject: 'Your new service date: ' + (d.dateText || 'see inside'), title: 'Your New Service Date', paras: [
+      'Thank you for your patience. We have rescheduled your visit' + a + ' for ' + (d.dateText || 'the date we will confirm') + '. No need to do anything.',
+      'If that day does not work, reply to this email or call or text 321.209.0668 and we will find a better one.'] };
     case 'today': return { subject: 'Schedule change: we are heading your way today!', title: 'We Are Coming Today!', paras: [
       'Good news! We have added your property' + a + ' to today\'s lineup, so our crew will be servicing it today.',
       'No need to do anything. See you soon!'] };
@@ -62,6 +85,8 @@ function cnHtml_(t, d) {
     '<h2 style="color:' + G + ';text-align:center;margin:12px 0">' + esc(t.title) + '</h2>' +
     '<p style="font-size:14px">Hi ' + esc(d.firstName) + ',</p>' +
     t.paras.map(function (p) { return '<p style="font-size:14px;line-height:1.45">' + esc(p) + '</p>'; }).join('') +
+    (t.stockPhoto ? '<img src="' + NOTIFY_SHORT + '/email/' + t.stockPhoto + '" alt="" style="width:100%;max-width:560px;height:auto;display:block;margin:10px auto 4px;border-radius:6px"><p style="font-size:12px;color:#555;margin:0 0 10px">' + esc(t.stockCaption) + '</p>' : '') +
+    (d.photo ? '<img src="' + esc(cnPhotoSrc_(d.photo)) + '" alt="Photo from today\'s visit" style="width:100%;max-width:560px;height:auto;display:block;margin:10px auto 4px;border-radius:6px"><p style="font-size:12px;color:#555;margin:0 0 10px">Photo from today\'s visit' + (d.street ? ' at ' + esc(d.street) : '') + '. <a href="' + esc(d.photo) + '" style="color:#555">Open full size</a></p>' : '') +
     (t.link ? '<p style="text-align:center"><a href="' + t.link.url + '" style="background:#1e6b2e;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">' + esc(t.link.text) + '</a></p>' : '') +
     '<p style="font-size:14px">Questions? Reply to this email or call or text 321.209.0668.</p>' +
     '<p style="font-size:14px">Thank you,<br>WS Lawn Care Services, LLC<br><i style="color:#555">"You Grow It, We Mow It!\u00AE"</i></p>' +
@@ -69,6 +94,15 @@ function cnHtml_(t, d) {
     '<p style="font-size:12px;color:#555">WS Lawn Care Services, LLC &middot; 321.209.0668 &middot; support@wslawncareservicesllc.com</p></div>';
 }
 
+// Photos from the crew are Drive files; the thumbnail address works in an email without signing in (same one the visit photo page uses).
+function cnPhotoSrc_(u) {
+  var m = String(u || '').match(/[?&]id=([\w-]+)|\/d\/([\w-]+)/), id = m && (m[1] || m[2]);
+  return id ? 'https://lh3.googleusercontent.com/d/' + id + '=w900' : String(u || '');
+}
+function cnDateText_(iso) {
+  var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return '';
+  return Utilities.formatDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12), 'America/New_York', 'EEEE, MMMM d');
+}
 function cnPatch_(id, kind, fields, pending) {
   var f = {}, mask = [];
   Object.keys(fields).forEach(function (k) { f[k] = { stringValue: String(fields[k]) }; });
@@ -108,9 +142,9 @@ function cnTick_() {
         if (st.indexOf('sent') === 0) { cnPatch_(id, kind, { status: mode === 'test' ? 'tested' : 'sent' }, last ? false : undefined); return; }
         var to = mode === 'test' ? testEmail : (hit && hit.email) || '';
         if (!to) { nLog_(logId, 'no contact', { client: client }); cnPatch_(id, kind, { status: 'nocontact' }, last ? false : undefined); return; }
-        var t = cnTemplate_(kind, { street: String(v.address || '').split(',')[0].trim() });
-        var attach = [];
-        MailApp.sendEmail({ to: to, subject: (mode === 'test' ? '[TEST] ' : '') + t.subject, htmlBody: cnHtml_(t, { firstName: first }),
+        var street = String(v.address || '').split(',')[0].trim(), c = cn[kind] || {};
+        var t = cnTemplate_(kind, { street: street, dateText: cnDateText_(c.date) });
+        MailApp.sendEmail({ to: to, subject: (mode === 'test' ? '[TEST] ' : '') + t.subject, htmlBody: cnHtml_(t, { firstName: first, street: street, photo: String(c.photo || '') }),
           body: t.title + '. Questions? Call or text 321.209.0668.', name: 'WS Lawn Care Services', replyTo: 'support@wslawncareservicesllc.com' });
         nLog_(logId, mode === 'test' ? 'sent (test)' : 'sent', { client: client, kind: kind });
         cnPatch_(id, kind, { status: mode === 'test' ? 'tested' : 'sent', sentAt: new Date().toISOString(), emailTo: to }, last ? false : undefined);
@@ -121,13 +155,13 @@ function cnTick_() {
   } finally { lock.releaseLock(); }
 }
 
-// One-click preview: emails all eight notices to NOTIFY_TEST_EMAIL only (never a customer). Run from the editor.
+// One-click preview: emails every notice to NOTIFY_TEST_EMAIL only (never a customer). Run from the editor.
 function cnPreviewAll() {
   var testEmail = String(PropertiesService.getScriptProperties().getProperty('NOTIFY_TEST_EMAIL') || '').trim();
   if (!testEmail) throw new Error('Set NOTIFY_TEST_EMAIL first.');
   Object.keys(CN_KINDS).forEach(function (k) {
-    var t = cnTemplate_(k, { street: '301 Mockingbird Ln' });
-    MailApp.sendEmail({ to: testEmail, subject: '[PREVIEW] ' + t.subject, htmlBody: cnHtml_(t, { firstName: 'Willie' }), body: t.title, name: 'WS Lawn Care Services', replyTo: 'support@wslawncareservicesllc.com' });
+    var t = cnTemplate_(k, { street: '301 Mockingbird Ln', dateText: 'Monday, December 28' });
+    MailApp.sendEmail({ to: testEmail, subject: '[PREVIEW] ' + t.subject, htmlBody: cnHtml_(t, { firstName: 'Willie', street: '301 Mockingbird Ln', photo: t.photoCaption ? NOTIFY_SHORT + '/email/rain-ruts.jpg' : '' }), body: t.title, name: 'WS Lawn Care Services', replyTo: 'support@wslawncareservicesllc.com' });
   });
-  Logger.log('Sent 8 previews to the test email.');
+  Logger.log('Sent previews to the test email.');
 }
