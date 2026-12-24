@@ -629,12 +629,16 @@ document.addEventListener("click", async e => {
       if (!sk && N && noticeSent(prev, N.k)) { alert("That notice was already sent for this visit."); return; }
       if (cnp.busy) { alert("The photo is still uploading. Wait a moment."); return; }
       if (mailed && N.date && !cnDate) { alert("Pick the new service date first."); return; }
+      const isDone = !!(prev.startAt && prev.endAt) || prev.status === "done", isRun = !!prev.startAt && !prev.endAt && prev.status !== "done";
+      if (isDone) { alert("This visit is already finished. No skip or heads-up email can go out for it."); return; }
+      if (sk && isRun && !confirm("This job is already in progress. Skipping keeps the time already on site. Continue?")) return;
+      if (sk && N && N.k === "pet" && prev.rep && prev.rep.pet) { alert("A pet waste notice is already in this visit's report. Use that one."); return; }
       const photo = cnp.id === j.id ? cnp.url : "";
       if (mailed && N.photo === "req" && !photo) { alert("Add a photo first. This email needs one."); return; }
       const msg = sk ? "Skip this visit for " + j.client + " (" + R.label + ")" + (mailed ? ' and email "' + N.label + '"' : " with no email") + "?" : 'Send the "' + N.label + '" email to ' + j.client + "?";
       if (!confirm(msg)) return;
       const patch = mailed ? { ...noticePatch(prev, N.k, myName, { photo, date: N.date ? cnDate : "" }) } : {};
-      if (sk) Object.assign(patch, { status: "skipped", skipReason: R.label, startAt: null, endAt: null });
+      if (sk) Object.assign(patch, isRun ? { status: "skipped", skipReason: R.label } : { status: "skipped", skipReason: R.label, startAt: null, endAt: null });
       try { await setDoc(doc(db, "visits", j.id), { date, key: String(j.key), client: j.client || "", address: j.address || "", service: j.service || "", ...patch, by: me.uid, byName: myName, updatedAt: new Date().toISOString() }, { merge: true }); cnp = { url: "", busy: false, id: "" }; cnDate = ""; render(); }
       catch (e) { console.warn(e); alert("Couldn't save. Check your signal and try again."); }
     }
