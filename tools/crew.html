@@ -116,6 +116,7 @@ document.addEventListener("DOMContentLoaded", () => { const x = document.getElem
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { todaysTip } from "../tip.js";
+import { NOTICES, noticePatch, noticeSent, noticeLines } from "../cnotice.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, addDoc, runTransaction, serverTimestamp, onSnapshot, collection, query, where }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -133,7 +134,9 @@ const REP_HEIGHTS = ["2.00", "2.25", "2.50", "2.75", "3.00", "3.25", "3.50", "3.
 const REP_DIRS = ["12 to 6", "3 to 9", "2 to 8", "10 to 4", "1 to 7", "Varies"];
 const hist = {};   // "client|address" -> { last, pet, petDate, grass, height }, or {} if it could not be loaded
 const REP_YNN = ["Yes", "Next Visit", "N/A"], REP_PERIM = ["Clear", "Issue Found"], REP_PET = ["Clear", "1st Notice", "2nd Notice", "Final Notice"];
-const SKIP_REASONS = ["Customer not home / gate locked", "Weather", "Equipment problem", "Customer asked to skip", "Ran out of time", "Other"];
+const NOTICE_SKIPS = NOTICES.filter(n => n.skip), NOTICE_HEADS = NOTICES.filter(n => !n.skip);
+const SKIP_OTHER = ["Customer not home / gate locked", "Equipment problem", "Customer asked to skip", "Ran out of time", "Other"];   // no customer email
+let noticing = null;      // job id whose "Tell the customer" box is open
 
 let sheet = null, manual = [], visits = {}, disp = {}, mineChoice = null, me = null, myName = "Staff", db = null, offline = false;
 let doneTab = false, rnotes = [], photoJob = null, skipping = null, uploading = {}, acking = null;      // acking: {id, notes, prefill}
@@ -283,17 +286,23 @@ function jobHtml(j) {
   if (st === "done") clock = '<div class="clock">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (budOf(j) > 0 ? '<small> (budget ' + budOf(j) + ' h)</small>' : "") + '</div>';
   if (st === "skipped") clock = '<div class="clock" style="color:var(--amber)">Skipped: ' + esc(v.skipReason || "no reason") + '</div>';
   let acts = "";
-  if (st === "todo") acts = '<button class="btn big" data-start="' + esc(j.id) + '">▶ Start</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button>';
+  if (st === "todo") acts = '<button class="btn big" data-start="' + esc(j.id) + '">▶ Start</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button><button class="btn alt" data-notice="' + esc(j.id) + '">📣 Tell customer</button>';
   else if (st === "running") {
-    acts = '<button class="btn big stop" data-stop="' + esc(j.id) + '">■ Finish and send report</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button>';
+    acts = '<button class="btn big stop" data-stop="' + esc(j.id) + '">■ Finish and send report</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button><button class="btn alt" data-notice="' + esc(j.id) + '">📣 Tell customer</button>';
   }
   else acts = '<button class="lnk" data-undo="' + esc(j.id) + '">Undo</button>';
   const need = st === "running" ? (((v.rep || {}).photos || []).length >= MIN_PICS ? '<div class="need ok">✔ Photos done. Tap Finish when the job is complete.</div>' : '<div class="need">Reminder: take ' + MIN_PICS + " after photos at the end of the job as proof (" + (((v.rep || {}).photos || []).length) + " of " + MIN_PICS + " so far).</div>") : "";
   let skip = "";
   if (skipping === j.id) {
-    skip = '<select id="skipWhy">' + SKIP_REASONS.map(r => "<option>" + esc(r) + "</option>").join("") + '</select>' +
+    skip = '<select id="skipWhy"><optgroup label="Customer gets an email">' + NOTICE_SKIPS.map(n => '<option value="n:' + n.k + '">' + esc(n.label) + "</option>").join("") + '</optgroup><optgroup label="No email to the customer">' + SKIP_OTHER.map(r => "<option>" + esc(r) + "</option>").join("") + "</optgroup></select>" +
       '<div class="acts"><button class="btn big warn" data-skipok="' + esc(j.id) + '">Confirm skip</button><button class="btn alt" data-skipno="1">Cancel</button></div>';
   }
+  if (noticing === j.id) {
+    skip += '<div class="n"><small>Tell the customer (email)</small><select id="noticeKind">' + NOTICE_HEADS.map(n => '<option value="' + n.k + '"' + (noticeSent(v, n.k) ? " disabled" : "") + ">" + esc(n.label) + (noticeSent(v, n.k) ? " (already sent)" : "") + "</option>").join("") + "</select></div>" +
+      '<div class="acts"><button class="btn big" data-noticeok="' + esc(j.id) + '">Send notice</button><button class="btn alt" data-noticeno="1">Cancel</button></div>';
+  }
+  const nl = noticeLines(v, timeET).map(t => '<div class="sync">📣 ' + esc(t) + "</div>").join("");
+  skip += nl;
   const pend = v && v._pending ? '<div class="sync wait">⏳ Waiting for signal. It will save by itself.</div>' : (v ? '<div class="sync">Saved' + (v.byName ? " by " + esc(v.byName) : "") + "</div>" : "");
   return '<article class="job ' + st + '" id="j_' + esc(j.id) + '"><div class="top"><h3>' + esc(j.client) + '</h3><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + sa + tag + "</span></div>" +
     (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
@@ -572,7 +581,10 @@ document.addEventListener("click", async e => {
   else if (d.stop) { const j = find(d.stop); if (j) await finishJob(j, b); }
   else if (d.skip) { skipping = d.skip; render(); }
   else if (d.skipno) { skipping = null; render(); }
-  else if (d.skipok) { const j = find(d.skipok); const why = $("skipWhy") ? $("skipWhy").value : "Other"; skipping = null; if (j) await act(j, { status: "skipped", skipReason: why, startAt: null, endAt: null }, b); }
+  else if (d.skipok) { const j = find(d.skipok); let why = $("skipWhy") ? $("skipWhy").value : "Other"; skipping = null; if (j) { const patch = { status: "skipped", startAt: null, endAt: null }; if (why.startsWith("n:")) { const n = NOTICES.find(x => x.k === why.slice(2)); patch.skipReason = n ? n.label : why; if (n) Object.assign(patch, noticePatch(visits[j.id], n.k, myName)); } else patch.skipReason = why; await act(j, patch, b); } }
+  else if (d.notice) { noticing = d.notice; skipping = null; render(); }
+  else if (d.noticeno) { noticing = null; render(); }
+  else if (d.noticeok) { const j = find(d.noticeok); const k = $("noticeKind") ? $("noticeKind").value : ""; noticing = null; if (j && k) { if (noticeSent(visits[j.id], k)) { alert("That notice was already sent for this visit."); render(); } else await act(j, noticePatch(visits[j.id], k, myName), b); } }
   else if (d.undo) { const j = find(d.undo); if (j && confirm("Clear this visit and start over?")) { try { await deleteDoc(doc(db, "visits", j.id)); } catch { alert("Couldn't undo. Check your signal."); } } }
 });
 document.addEventListener("input", e => { const t = e.target.dataset || {}; if (t.repx) drafts["x:" + t.repx] = e.target.value; else if (t.note) drafts[t.note] = e.target.value; else if (t.repnote) drafts["r:" + t.repnote] = e.target.value; });

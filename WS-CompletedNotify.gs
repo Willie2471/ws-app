@@ -202,6 +202,7 @@ function nPetTicket_(visitId, v, r, isTest) {
 // Every 5 minutes: visits the crew marked "Send report to customer" (rep.status = ready) go out once.
 function reportTick() {
   try { msgBounceCheck_(); } catch (e) { Logger.log('Bounce check: ' + e); }
+  try { cnTick_(); } catch (e) { Logger.log('Customer notices: ' + e); }   // crew/office notices (WS-CustomerNotices.gs), rides this trigger
   var props = PropertiesService.getScriptProperties(), mode = String(props.getProperty('NOTIFY_MODE') || 'off').toLowerCase();
   if (mode !== 'test' && mode !== 'live') return 'Notify is off.';
   var hook = props.getProperty('EVERYCHAT_WEBHOOK'); if (!hook) return 'No EVERYCHAT_WEBHOOK property.';

@@ -150,6 +150,7 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { NOTICES, noticePatch, noticeSent, noticeLines } from "../cnotice.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, writeBatch, onSnapshot, collection, query, where, addDoc, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -538,6 +539,9 @@ function renderSide() {
         "</div>";
     })() +
     '<div class="sec"><b>Customer notice</b><div class="kv">' + nt + "</div>" + (reportFlow(j) ? '<div class="kv" style="margin-top:6px"><b>Visit report</b>' + reportFlow(j) + "</div>" : "") + (changed ? '<div class="box warn" style="margin-top:8px">The customer was told ' + esc(n.window) + ". The time is now " + esc(winText(j)) + ".</div>" : "") + "</div>" +
+    '<div class="sec"><b>Tell the customer</b><div class="kv">Sends an email within about 5 minutes (test mode: to Willie only). Skip reasons also mark this visit Skipped.</div>' +
+      noticeLines(visitsAll[j.id], iso => new Date(iso).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" })).map(t => '<div class="kv" style="margin-top:4px">📣 ' + esc(t) + "</div>").join("") +
+      '<div class="two" style="margin-top:8px"><select id="cnKind" aria-label="Notice" style="border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit"><optgroup label="Skip (customer is told why)">' + NOTICES.filter(n => n.skip).map(n => '<option value="' + n.k + '">' + esc(n.label) + "</option>").join("") + '</optgroup><optgroup label="Heads-up (visit stays on)">' + NOTICES.filter(n => !n.skip).map(n => '<option value="' + n.k + '">' + esc(n.label) + "</option>").join("") + '</optgroup></select><button class="btn sm" data-act="cnsend">Send notice</button></div></div>' +
     '<div class="sec"><b>Schedule changes</b><div class="kv">To move, skip or cancel this job, change it in SA. It shows here after SA\'s next report. The app only holds the time window, crew and dispatch status.</div></div>' +
     '<div class="sec"><b>Order for the crew</b><div class="chips"><button class="btn alt sm" data-up="' + esc(j.id) + '"' + (i === 0 ? " disabled" : "") + '>↑ Earlier</button><button class="btn alt sm" data-dn="' + esc(j.id) + '"' + (i === list.length - 1 ? " disabled" : "") + ">↓ Later</button></div></div></aside>";
 }
@@ -600,6 +604,17 @@ document.addEventListener("click", async e => {
     else if (b && d.blk) { const [bs, be] = d.blk.split("-"); if (pop === "time") { popMode = "same"; window._tS = bs; window._tE = be; render(); } else if ($("sS")) { $("sS").value = bs; $("sE").value = be; document.querySelectorAll("[data-blk]").forEach(x => x.classList.toggle("on", x.dataset.blk === d.blk)); } }
     else if (b && d.pm) { popMode = d.pm; keepTime(); render(); }
     else if (b && d.pc) { window._pc = window._pc || new Set(); window._pc.has(d.pc) ? window._pc.delete(d.pc) : window._pc.add(d.pc); renderPop(); }
+    else if (b && d.act === "cnsend") {
+      const j = openId && jobsFor(date).find(x => x.id === openId), k = $("cnKind") ? $("cnKind").value : "", n = NOTICES.find(x => x.k === k);
+      if (!j || !n) return;
+      if (noticeSent(visitsAll[j.id], k)) { alert("That notice was already sent for this visit."); return; }
+      if (n.skip && !confirm('Send the "' + n.label + '" email to ' + j.client + " and mark this visit Skipped?")) return;
+      if (!n.skip && !confirm('Send the "' + n.label + '" email to ' + j.client + "?")) return;
+      const prev = visitsAll[j.id] || {}, patch = { ...noticePatch(prev, k, myName) };
+      if (n.skip) Object.assign(patch, { status: "skipped", skipReason: n.label, startAt: null, endAt: null });
+      try { await setDoc(doc(db, "visits", j.id), { date, key: String(j.key), client: j.client || "", address: j.address || "", service: j.service || "", ...patch, by: me.uid, byName: myName, updatedAt: new Date().toISOString() }, { merge: true }); }
+      catch (e) { console.warn(e); alert("Couldn't save. Check your signal and try again."); }
+    }
     else if (b && d.act) {
       const a = d.act, S = selJobs();
       if (a === "clear") { sel.clear(); pop = null; render(); }
