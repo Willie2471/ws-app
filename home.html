@@ -1786,6 +1786,49 @@ window.wsNotice = (function () {
   } catch (e) { /* tips and announcements are optional - never break the start page */ }
 })();
 </script>
+<!-- ===== Crew tile pulse: a job is in progress AND I am clocked in. Fails silently. ===== -->
+<style>
+  .app.is-job .bdg { display: block; background: #F2A900; }
+  .app.is-job .ico { background: #FFF1CC; box-shadow: 0 0 0 3px #F2A900; animation: wsPulseJob 1.8s ease-in-out infinite; }
+  @keyframes wsPulseJob { 0%,100% { box-shadow: 0 0 0 3px #F2A900; } 50% { box-shadow: 0 0 0 8px rgba(242,169,0,.28); } }
+  @media (prefers-reduced-motion: reduce) { .app.is-job .ico { animation: none; } }
+</style>
+<script type="module">
+(async function () {
+  try {
+    var cfg = window.FIREBASE_CONFIG;
+    if (!cfg || !cfg.apiKey || String(cfg.apiKey).indexOf('PASTE') === 0) return;
+    var tile = document.querySelector('.app[data-app="Crew"]');
+    if (!tile) return;
+    var V = 'https://www.gstatic.com/firebasejs/10.14.1/';
+    var A = await import(V + 'firebase-app.js'), AU = await import(V + 'firebase-auth.js'), F = await import(V + 'firebase-firestore.js');
+    var app = A.getApps && A.getApps().length ? A.getApp() : A.initializeApp(cfg);
+    var auth = AU.getAuth(app), db = F.getFirestore(app);
+    var today = function () { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); };
+    var base = tile.getAttribute('aria-label') || 'Crew';
+    var punches = null, running = false, unsubs = [], day = '';
+    function paint() {
+      var m = (punches || []).filter(function (p) { return !p.voided; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
+      var clocked = m.length && m[m.length - 1].type === 'in';
+      var on = !!(clocked && running);
+      tile.classList.toggle('is-job', on);
+      if (on) { tile.setAttribute('aria-label', base + ' - a job is in progress'); tile.title = 'A job is in progress'; }
+      else { tile.setAttribute('aria-label', base); tile.removeAttribute('title'); }
+    }
+    function stop() { unsubs.forEach(function (u) { try { u(); } catch (e) {} }); unsubs = []; punches = null; running = false; paint(); }
+    function start(u) {
+      stop(); day = today();
+      unsubs.push(F.onSnapshot(F.query(F.collection(db, 'punches'), F.where('date', '==', day), F.where('uid', '==', u.uid)),
+        function (s) { punches = s.docs.map(function (d) { return d.data(); }); paint(); }, function () {}));
+      unsubs.push(F.onSnapshot(F.query(F.collection(db, 'visits'), F.where('date', '==', day)),
+        function (s) { running = s.docs.some(function (d) { return d.data().status === 'started'; }); paint(); }, function () {}));
+    }
+    AU.onAuthStateChanged(auth, function (u) { if (u) start(u); else stop(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && day && day !== today()) { var u = auth.currentUser; if (u) start(u); } });   // a new day while the page stayed open
+  } catch (e) { /* optional - never break the start page */ }
+})();
+</script>
+<!-- ===== end Crew tile pulse ===== -->
 <!-- Yesterday's efficiency (green/red %) + the one-time daily pop-up. See efficiency.js. Fails silently. -->
 <script type="module" src="efficiency.js?v=1.15.1"></script>
 <script src="holiday.js"></script>
