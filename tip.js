@@ -70,7 +70,7 @@ const TIPS = [
   ['Pressure Washer: The spray can cut skin. Never point it at a person, never hold a hose with your hand over the nozzle, and wear closed-toe boots.'],
   ['Gas Cans: Use an approved can, fill it on the ground and not in the truck bed, and keep it upright and strapped down when you drive.'],
   ['Battery Equipment: Take the battery out before you clear a jam or change a blade or line. Quiet equipment is still running equipment.'],
-  ['Pets & Gates: Close gates behind you and look for dogs before you open one. Check where the dog is before you enter, and never leave a gate open.'],
+  ['Pets & Gates: Look for dogs before you open a gate, close it behind you, and never leave one open. Ask the office if a dog is loose.'],
   ['Customer Property: Walk the area for toys, hoses, pet bowls, and decorations before you mow or blow. Move them or mow around them.'],
   ['Windows & Cars: Mow and trim so debris is thrown away from windows, cars, and people. Blow toward open ground and not toward the house.'],
   ['Spring Growth: Fast-growing grass is wet and heavy. Slow down, empty bags and decks often, and don’t let clippings pile up near the engine.'],
