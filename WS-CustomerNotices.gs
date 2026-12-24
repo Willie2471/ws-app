@@ -87,6 +87,7 @@ function cnHtml_(t, d) {
     t.paras.map(function (p) { return '<p style="font-size:14px;line-height:1.45">' + esc(p) + '</p>'; }).join('') +
     (t.stockPhoto ? '<img src="' + NOTIFY_SHORT + '/email/' + t.stockPhoto + '" alt="" style="width:100%;max-width:560px;height:auto;display:block;margin:10px auto 4px;border-radius:6px"><p style="font-size:12px;color:#555;margin:0 0 10px">' + esc(t.stockCaption) + '</p>' : '') +
     (d.photo ? '<img src="' + esc(cnPhotoSrc_(d.photo)) + '" alt="Photo from today\'s visit" style="width:100%;max-width:560px;height:auto;display:block;margin:10px auto 4px;border-radius:6px"><p style="font-size:12px;color:#555;margin:0 0 10px">Photo from today\'s visit' + (d.street ? ' at ' + esc(d.street) : '') + '. <a href="' + esc(d.photo) + '" style="color:#555">Open full size</a></p>' : '') +
+    (d.seeUrl ? '<p style="text-align:center"><a href="' + esc(d.seeUrl) + '" style="background:#21A348;color:#fff;padding:12px 26px;border-radius:4px;text-decoration:none;display:inline-block;font-size:14px;font-weight:bold">What We Saw</a></p>' : '') +
     (t.link ? '<p style="text-align:center"><a href="' + t.link.url + '" style="background:#1e6b2e;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">' + esc(t.link.text) + '</a></p>' : '') +
     '<p style="font-size:14px">Questions? Reply to this email or call or text 321.209.0668.</p>' +
     '<p style="font-size:14px">Thank you,<br>WS Lawn Care Services, LLC<br><i style="color:#555">"You Grow It, We Mow It!\u00AE"</i></p>' +
@@ -103,13 +104,54 @@ function cnDateText_(iso) {
   var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return '';
   return Utilities.formatDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12), 'America/New_York', 'EEEE, MMMM d');
 }
-function cnPatch_(id, kind, fields, pending) {
+function cnPatch_(id, kind, fields, pending, watch) {
   var f = {}, mask = [];
   Object.keys(fields).forEach(function (k) { f[k] = { stringValue: String(fields[k]) }; });
   Object.keys(fields).forEach(function (k) { mask.push('updateMask.fieldPaths=cn.' + kind + '.' + k); });
   var body = { fields: { cn: { mapValue: { fields: {} } } } }; body.fields.cn.mapValue.fields[kind] = { mapValue: { fields: f } };
   if (pending === false) { mask.push('updateMask.fieldPaths=cnPending'); body.fields.cnPending = { booleanValue: false }; }
+  if (watch === true) { mask.push('updateMask.fieldPaths=cnWatch'); body.fields.cnWatch = { booleanValue: true }; }   // bounce check looks at visits flagged cnWatch
   api_(FS + '/visits/' + encodeURIComponent(id) + '?' + mask.join('&'), { method: 'patch', payload: body });
+}
+
+// "What We Saw": the photo page the customer opens from the email. Same page and view tracking as the visit report photos (v/index.html, galleries/{key}).
+function cnGallery_(id, kind, first, street, c) {
+  var key = nGalKey_(id + '-' + kind); if (!key) return '';
+  var f = function (x) { return { stringValue: String(x == null ? '' : x) }; };
+  var when = c.photoAt || c.requestedAt || new Date().toISOString();
+  api_(FS + '/galleries/' + key, { method: 'patch', payload: { fields: { first: f(first), date: f(Utilities.formatDate(new Date(when), 'America/New_York', 'MM/dd/yyyy')), address: f(street),
+    photos: { arrayValue: { values: [f(c.photo)] } }, at: f(new Date().toISOString()), head: f('What We Saw'), takenAt: f(when) } } });
+  return key;
+}
+// Every 10 minutes: notice emails sent 30+ minutes ago become "delivered", or "bounced" when a mail-delivery failure names the address.
+function cnBounceCheck_() {
+  var props = PropertiesService.getScriptProperties();
+  if (Date.now() - (+props.getProperty('CN_CHECK_AT') || 0) < 10 * 60000) return;
+  props.setProperty('CN_CHECK_AT', String(Date.now()));
+  var qr = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: { from: [{ collectionId: 'visits' }],
+    where: { fieldFilter: { field: { fieldPath: 'cnWatch' }, op: 'EQUAL', value: { booleanValue: true } } }, limit: 50 } } });
+  if (qr.code !== 200) return;
+  var rows = qr.body; if (typeof rows === 'string') { try { rows = JSON.parse(rows); } catch (e) { rows = []; } }
+  var docs = (Array.isArray(rows) ? rows : []).filter(function (x) { return x.document; }).map(function (x) { return x.document; });
+  if (!docs.length) return;
+  var bounced = '';
+  GmailApp.search('from:(mailer-daemon OR postmaster) newer_than:4d', 0, 30).forEach(function (t) {
+    t.getMessages().slice(0, 2).forEach(function (m) { bounced += ' ' + String(m.getPlainBody() || '').slice(0, 4000).toLowerCase(); });
+  });
+  docs.forEach(function (doc) {
+    var id = doc.name.split('/').pop(), v = {};
+    Object.keys(doc.fields || {}).forEach(function (k) { v[k] = nVal_(doc.fields[k]); });
+    var cn = v.cn || {}, open = 0;
+    Object.keys(cn).forEach(function (k) {
+      var c = cn[k] || {};
+      if (c.emailStatus !== 'sent') return;
+      var to = String(c.emailTo || '').toLowerCase(), at = Date.parse(c.sentAt || '');
+      if (!to || !at) return;
+      if (Date.now() - at < 30 * 60000) { open++; return; }
+      cnPatch_(id, k, { emailStatus: bounced.indexOf(to) > -1 ? 'bounced' : 'delivered' });
+    });
+    if (!open) api_(FS + '/visits/' + encodeURIComponent(id) + '?updateMask.fieldPaths=cnWatch', { method: 'patch', payload: { fields: { cnWatch: { booleanValue: false } } } });
+  });
 }
 
 // Called from reportTick every 5 minutes. Returns a short status string (also logged).
@@ -118,6 +160,7 @@ function cnTick_() {
   if (mode !== 'test' && mode !== 'live') return 'Notify is off.';
   var testEmail = String(props.getProperty('NOTIFY_TEST_EMAIL') || '').trim();
   if (mode === 'test' && !testEmail) return 'Test mode needs NOTIFY_TEST_EMAIL.';
+  try { cnBounceCheck_(); } catch (e) { Logger.log('Notice bounce check: ' + e); }
   var lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) return 'Busy.';
   try {
     var qr = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: { from: [{ collectionId: 'visits' }],
@@ -144,10 +187,12 @@ function cnTick_() {
         if (!to) { nLog_(logId, 'no contact', { client: client }); cnPatch_(id, kind, { status: 'nocontact' }, last ? false : undefined); return; }
         var street = String(v.address || '').split(',')[0].trim(), c = cn[kind] || {};
         var t = cnTemplate_(kind, { street: street, dateText: cnDateText_(c.date) });
-        MailApp.sendEmail({ to: to, subject: (mode === 'test' ? '[TEST] ' : '') + t.subject, htmlBody: cnHtml_(t, { firstName: first, street: street, photo: String(c.photo || '') }),
+        var gkey = '', seeUrl = '';
+        if (c.photo) { try { gkey = cnGallery_(id, kind, first, street, c); if (gkey) seeUrl = NOTIFY_SHORT + '/v/?k=' + gkey + '&c=e'; } catch (e) { Logger.log('Notice photo page: ' + e); } }
+        MailApp.sendEmail({ to: to, subject: (mode === 'test' ? '[TEST] ' : '') + t.subject, htmlBody: cnHtml_(t, { firstName: first, street: street, photo: String(c.photo || ''), seeUrl: seeUrl }),
           body: t.title + '. Questions? Call or text 321.209.0668.', name: 'WS Lawn Care Services', replyTo: 'support@wslawncareservicesllc.com' });
         nLog_(logId, mode === 'test' ? 'sent (test)' : 'sent', { client: client, kind: kind });
-        cnPatch_(id, kind, { status: mode === 'test' ? 'tested' : 'sent', sentAt: new Date().toISOString(), emailTo: to }, last ? false : undefined);
+        cnPatch_(id, kind, { status: mode === 'test' ? 'tested' : 'sent', sentAt: new Date().toISOString(), emailTo: to, emailStatus: 'sent', galleryKey: gkey }, last ? false : undefined, true);
         sent++;
       });
     });

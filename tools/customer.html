@@ -62,6 +62,7 @@ tr.dup td{background:var(--red-bg)}
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { NOTICES } from "../cnotice.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -87,12 +88,29 @@ function render() {
   data.sa.filter(x => inMon(x.completedDate || x.jobDate)).forEach(x => ev.push({ ts: x.receivedAt || (x.completedDate + "T12:00:00"), kind: "s", html: "<b>" + esc(x.service) + " completed in SA</b><small>" + esc(x.address) + " · job date " + esc(dayL(x.jobDate)) + " · completed " + esc(dayL(x.completedDate)) + (x.assigned ? " · " + esc(x.assigned) : "") + " · " + money(x.amount) + (dupIds.has(x.jobId) ? ' · <span class="tag x">same job twice in SA</span>' : "") + "<br>Job ID " + esc(x.jobId) + "</small>" }));
   data.visits.filter(v => inMon(v.date)).forEach(v => {
     const photos = ((v.rep || {}).photos || []);
-    const body = v.status === "skipped" ? "<b>Skipped: " + esc(v.service) + "</b><small>" + esc(v.skipReason || "no reason given") + (v.byName ? " · " + esc(v.byName) : "") + "</small>"
+    const body = v.status === "skipped" ? "<b>Skipped: " + esc(v.service) + "</b><small>" + esc(v.skipReason || "no reason given") + (v.byName ? " · " + esc(v.byName) : "") + "</small>" + Object.values(v.cn || {}).filter(c => c && c.photo).map(c => '<div class="ph"><a href="' + esc(c.photo) + '" target="_blank" rel="noopener" style="font-size:.82rem;color:var(--blue)"><img src="' + esc(c.photo.replace(/^.*[?&]id=([\w-]+).*$/, "https://lh3.googleusercontent.com/d/$1=w700")) + '" alt="" loading="lazy" onerror="this.remove()"><span style="display:block">What we saw</span></a></div>').join("")
       : "<b>Crew on site: " + esc(v.service) + "</b><small>" + esc(v.address) + (v.startAt ? " · " + esc(tm(v.startAt)) + (v.endAt ? " – " + esc(tm(v.endAt)) + " (" + hm(mins(v.startAt, v.endAt)) + ")" : " – not finished") : "") + (v.byName ? " · " + esc(v.byName) : "") + (v.note ? "<br>Note: " + esc(v.note) : "") + "</small>" +
         (photos.length ? '<div class="ph">' + photos.map((u, i) => '<a href="' + esc(u) + '" target="_blank" rel="noopener" style="font-size:.82rem;color:var(--blue)"><img src="' + esc(u) + '" alt="" loading="lazy" onerror="this.remove()"><span style="display:block">Photo ' + (i + 1) + "</span></a>").join("") + "</div>" : "");
     ev.push({ ts: v.startAt || (v.date + "T12:00:00"), kind: "v", html: body });
   });
   data.disp.filter(d => d.notice && d.notice.at && inMon(d.date)).forEach(d => ev.push({ ts: d.notice.at, kind: "n", html: "<b>Day-before notice " + (d.notice.status === "test" ? "(test) " : "") + "sent for " + esc(dayL(d.date)) + "</b><small>Arrival window " + esc(d.notice.window || "") + (d.notice.to ? " · to " + esc(d.notice.to) : "") + "</small>" }));
+  const thumb = u => { const m = String(u || "").match(/[?&]id=([\w-]+)|\/d\/([\w-]+)/), id = m && (m[1] || m[2]); return id ? "https://lh3.googleusercontent.com/d/" + id + "=w700" : u; };
+  const rel = (a, b) => { const m = Math.round((new Date(b) - new Date(a)) / 60000); return m < 1 ? "under a minute" : m < 90 ? m + " min" : m < 2880 ? (Math.round(m / 6) / 10) + " h" : Math.round(m / 1440) + " days"; };
+  const mk0 = x => /@/.test(x) ? String(x).replace(/^(.).*(@.*)$/, "$1***$2") : "";
+  data.visits.filter(v => v.cn && inMon(v.date)).forEach(v => Object.keys(v.cn).forEach(k => {   // every customer notice: asked, sent, delivered / bounced, photo taken, photo viewed
+    const c = v.cn[k], N = NOTICES.find(x => x.k === k); if (!c || !N) return;
+    const test = c.status === "tested" ? " (test)" : "", lines = [];
+    lines.push("Requested " + esc(dt(c.requestedAt)) + (c.requestedBy ? " by " + esc(c.requestedBy) : ""));
+    if (c.status === "ready") lines.push("Waiting to send (goes out within about 5 minutes)");
+    else if (c.status === "nocontact") lines.push('<span class="tag x">No email on file</span> nothing was sent');
+    else {
+      lines.push("Email sent " + esc(dt(c.sentAt)) + (c.emailTo ? " to " + esc(mk0(c.emailTo)) : "") + " · " + (c.emailStatus === "bounced" ? '<span class="tag x">Bounced</span>' : c.emailStatus === "delivered" ? "delivered (no bounce reported)" : "delivery not confirmed yet"));
+      if (c.galleryKey) { const g = data.gal[c.galleryKey] || {}; lines.push(g.firstViewedAt ? "<b style='display:inline;color:#166534'>What We Saw viewed</b> " + esc(dt(g.firstViewedAt)) + (c.photoAt ? " (" + esc(rel(c.photoAt, g.firstViewedAt)) + " after the photo was taken)" : "") + (g.viewedVia === "e" ? " from the email" : "") + (g.lastViewedAt && g.lastViewedAt !== g.firstViewedAt ? " · last " + esc(dt(g.lastViewedAt)) : "") : "What We Saw: not opened yet"); }
+    }
+    if (c.photo) lines.push("Photo taken " + esc(dt(c.photoAt || c.requestedAt)));
+    if (c.date) lines.push("New service date " + esc(dayL(c.date)));
+    ev.push({ ts: c.sentAt || c.requestedAt, kind: "m", html: "<b>" + esc(N.label) + " email" + test + "</b><small>" + lines.join("<br>") + "</small>" + (c.photo ? '<div class="ph"><a href="' + esc(c.photo) + '" target="_blank" rel="noopener" style="font-size:.82rem;color:var(--blue)"><img src="' + esc(thumb(c.photo)) + '" alt="" loading="lazy" onerror="this.remove()"><span style="display:block">What we saw</span></a></div>' : "") });
+  }));
   const mk = x => /@/.test(x) ? String(x).replace(/^(.).*(@.*)$/, "$1***$2") : "***" + String(x).slice(-4);
   data.visits.filter(v => v.rep && (v.rep.emailAt || v.rep.textAt) && inMon(v.date)).forEach(v => {   // visit report: sent / delivered / bounced, photos viewed
     const r = v.rep, g = data.gal[r.galleryKey] || {}, test = r.status === "tested" ? " (test)" : "", lines = [];
@@ -124,7 +142,8 @@ async function load(name) {
   const q = c => getDocs(query(collection(db, c), where("client", "==", name))).then(s => s.docs.map(d => ({ id: d.id, ...d.data() }))).catch(() => []);
   const [sa, visits, disp] = await Promise.all([q("saDone"), q("visits"), q("dispatch")]);
   const gal = {};   // customer photo pages: when the customer opened them
-  await Promise.all(visits.filter(v => v.rep && v.rep.galleryKey).map(v => getDoc(doc(db, "galleries", v.rep.galleryKey)).then(s => { if (s.exists()) gal[v.rep.galleryKey] = s.data(); }).catch(() => {})));
+  const gks = []; visits.forEach(v => { if (v.rep && v.rep.galleryKey) gks.push(v.rep.galleryKey); Object.values(v.cn || {}).forEach(c => { if (c && c.galleryKey) gks.push(c.galleryKey); }); });
+  await Promise.all(gks.map(k => getDoc(doc(db, "galleries", k)).then(s => { if (s.exists()) gal[k] = s.data(); }).catch(() => {})));
   data = { sa, visits, disp, gal }; months(); render();
 }
 function suggest() {
@@ -141,7 +160,10 @@ try {
   const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app); db = getFirestore(app);
   onAuthStateChanged(auth, async u => {
     if (!u) return;
-    try { const s = await getDoc(doc(db, "config", "calendar")); names = [...new Set(JSON.parse(s.data().json || "[]").map(j => j.client).filter(Boolean))].sort(); } catch {}
+    let nm = [];
+    try { const s = await getDoc(doc(db, "config", "calendar")); nm = JSON.parse(s.data().json || "[]").map(j => j.client); } catch {}
+    try { const s = await getDocs(collection(db, "calendarJobs")); nm = nm.concat(s.docs.map(d => d.data().client)); } catch {}   // jobs added in the app (and the Mock test customers)
+    names = [...new Set(nm.filter(Boolean))].sort();
     const c = new URLSearchParams(location.search).get("c"); if (c) load(c);
   });
 } catch (e) { console.warn(e); }
