@@ -289,7 +289,7 @@ function jobHtml(j) {
   let acts = "";
   if (st === "todo") acts = '<button class="btn big" data-start="' + esc(j.id) + '">▶ Start</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button><button class="btn alt" data-notice="' + esc(j.id) + '">📣 Tell customer</button>';
   else if (st === "running") {
-    acts = '<button class="btn big stop" data-stop="' + esc(j.id) + '">■ Finish and send report</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button><button class="btn alt" data-notice="' + esc(j.id) + '">📣 Tell customer</button>';
+    acts = '<button class="btn big stop" data-stop="' + esc(j.id) + '">■ Finish and send report</button>';   // started job: no Skip / Tell customer. Use the pet waste notice and the notes in the report; the office handles exceptions in Dispatch
   }
   else acts = '<button class="lnk" data-undo="' + esc(j.id) + '">Undo</button>';
   const need = st === "running" ? (((v.rep || {}).photos || []).length >= MIN_PICS ? '<div class="need ok">✔ Photos done. Tap Finish when the job is complete.</div>' : '<div class="need">Reminder: take ' + MIN_PICS + " after photos at the end of the job as proof (" + (((v.rep || {}).photos || []).length) + " of " + MIN_PICS + " so far).</div>") : "";
