@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.56.1";
+const VERSION = "1.57.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -740,7 +740,7 @@ async function applyUpdate() {
   try { if ("caches" in window) await Promise.all((await caches.keys()).map(k => caches.delete(k))); } catch {}
   // Re-download the core files straight from the server (bypassing the phone's own saved copies) so the reload below can't reuse old ones.
   try {
-    const core = ["./", "index.html", "app.js", "config.js", "firebase-config.js", "ws-auth.js", "home.html", "efficiency.js", "ticket-notice.js", "tip.js", "holiday.js", "sw.js", "manifest.webmanifest"];
+    const core = ["./", "index.html", "app.js", "config.js", "firebase-config.js", "ws-auth.js", "home.html", "efficiency.js", "ticket-notice.js", "tip.js", "cnotice.js", "holiday.js", "sw.js", "manifest.webmanifest"];
     await Promise.race([Promise.all(core.map(u => fetch(u, { cache: "reload" }).catch(() => {}))), new Promise(r => setTimeout(r, 6000))]);
   } catch {}
   try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch {}
