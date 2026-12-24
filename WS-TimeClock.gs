@@ -46,8 +46,13 @@ function clockTick() {
     if (!clkHasJobs_(day)) return;
     props.setProperty('CLOCK_' + s[0], day);   // mark first, so a failure can't repeat the alert every 5 minutes
     var users = users_();
+    var st = clkPunchState_(day);                    // who has already clocked today (voided punches ignored)
     (c.uids || []).forEach(function (id) {
-      if (users[id]) send_(users[id], { title: s[2], body: 'Tap to open the time clock', tag: 'clock-' + s[0].toLowerCase(), url: CLK_PAGE }, id);
+      if (!users[id]) return;
+      var last = st[id];                             // 'in', 'out' or undefined (no punch today)
+      if (s[0] === 'IN' && last) return;             // already clocked in (or in and out): no clock-in reminder
+      if (s[0] === 'OUT' && last !== 'in') return;   // not clocked in right now: nothing to clock out of
+      send_(users[id], { title: s[2], body: 'Tap to open the time clock', tag: 'clock-' + s[0].toLowerCase(), url: CLK_PAGE }, id);
     });
   });
 }
@@ -76,4 +81,24 @@ function clkHasJobs_(day) {
     where: { fieldFilter: { field: { fieldPath: 'date' }, op: 'EQUAL', value: { stringValue: day } } } } } });
   if (q.code !== 200) { console.error('calendarJobs read ' + q.code + ' ' + q.body.slice(0, 200)); return false; }
   return JSON.parse(q.body).some(function (x) { return x.document && !doc_(x.document).cancelled; });
+}
+
+// uid -> type of the person's latest non-voided punch today ('in' or 'out'). Missing = no punch yet. Fails open (empty) so a read problem still sends the reminder.
+function clkPunchState_(day) {
+  var out = {};
+  try {
+    var q = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: { from: [{ collectionId: 'punches' }],
+      where: { fieldFilter: { field: { fieldPath: 'date' }, op: 'EQUAL', value: { stringValue: day } } } } } });
+    if (q.code !== 200) { console.error('punches read ' + q.code); return out; }
+    var at = {};
+    JSON.parse(q.body).forEach(function (x) {
+      if (!x.document) return;
+      var f = x.document.fields || {}, sv = function (k) { return f[k] && f[k].stringValue; };
+      if (f.voided && f.voided.booleanValue) return;
+      var uid = sv('uid'), t = sv('type'), a = sv('at') || '';
+      if (!uid || (t !== 'in' && t !== 'out')) return;
+      if (!(uid in at) || a > at[uid]) { at[uid] = a; out[uid] = t; }
+    });
+  } catch (e) { console.error('punch state ' + e); }
+  return out;
 }
