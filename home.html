@@ -1788,24 +1788,25 @@ window.wsNotice = (function () {
 </script>
 <!-- ===== Crew tile pulse: a job is in progress AND I am clocked in. Fails silently. ===== -->
 <style>
-  .app.is-job .bdg { display: block; background: #F2A900; }
-  .app.is-job .ico { background: #FFF1CC; box-shadow: 0 0 0 3px #F2A900; animation: wsPulseJob 1.8s ease-in-out infinite; }
-  @keyframes wsPulseJob { 0%,100% { box-shadow: 0 0 0 3px #F2A900; } 50% { box-shadow: 0 0 0 8px rgba(242,169,0,.28); } }
-  @media (prefers-reduced-motion: reduce) { .app.is-job .ico { animation: none; } }
+  .dock a.is-job { border-color: #F2A900; background: #FFF1CC; animation: wsPulseJob 1.8s ease-in-out infinite; }
+  .dock a.is-job .dbdg { display: block; background: #F2A900; }
+  @keyframes wsPulseJob { 0%,100% { box-shadow: 0 0 0 3px #F2A900; } 50% { box-shadow: 0 0 0 9px rgba(242,169,0,.28); } }
+  @media (prefers-reduced-motion: reduce) { .dock a.is-job { animation: none; } }
 </style>
 <script type="module">
 (async function () {
   try {
     var cfg = window.FIREBASE_CONFIG;
     if (!cfg || !cfg.apiKey || String(cfg.apiKey).indexOf('PASTE') === 0) return;
-    var tile = document.querySelector('.app[data-app="Crew"]');
+    var tile = document.querySelector('#dock a[aria-label="Crew"]');   // Crew lives in the bottom dock, not the app grid
     if (!tile) return;
+    var dot = document.createElement('b'); dot.className = 'dbdg'; dot.setAttribute('aria-hidden', 'true'); tile.appendChild(dot);
     var V = 'https://www.gstatic.com/firebasejs/10.14.1/';
     var A = await import(V + 'firebase-app.js'), AU = await import(V + 'firebase-auth.js'), F = await import(V + 'firebase-firestore.js');
     var app = A.getApps && A.getApps().length ? A.getApp() : A.initializeApp(cfg);
     var auth = AU.getAuth(app), db = F.getFirestore(app);
     var today = function () { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); };
-    var base = tile.getAttribute('aria-label') || 'Crew';
+    var base = 'Crew';
     var punches = null, running = false, unsubs = [], day = '';
     function paint() {
       var m = (punches || []).filter(function (p) { return !p.voided; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
@@ -1821,7 +1822,7 @@ window.wsNotice = (function () {
       unsubs.push(F.onSnapshot(F.query(F.collection(db, 'punches'), F.where('date', '==', day), F.where('uid', '==', u.uid)),
         function (s) { punches = s.docs.map(function (d) { return d.data(); }); paint(); }, function () {}));
       unsubs.push(F.onSnapshot(F.query(F.collection(db, 'visits'), F.where('date', '==', day)),
-        function (s) { running = s.docs.some(function (d) { return d.data().status === 'started'; }); paint(); }, function () {}));
+        function (s) { /* same rule as the Crew page's On site state */ running = s.docs.some(function (d) { var v = d.data(); return v.status !== 'skipped' && !!v.startAt && !v.endAt; }); paint(); }, function () {}));
     }
     AU.onAuthStateChanged(auth, function (u) { if (u) start(u); else stop(); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden && day && day !== today()) { var u = auth.currentUser; if (u) start(u); } });   // a new day while the page stayed open
