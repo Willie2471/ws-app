@@ -500,10 +500,10 @@ function saNote() {
   const at = new Date(s), nowNY = new Date(new Date().toLocaleString("en-US", { timeZone: TZ }));
   if (isNaN(at)) return "";
   const when = at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  const RUNS = [2, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17];   // SA Pending report schedule (New York hours); keep in step with WS-DispatchNotice.gs
+  const RUNS = [2, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17];   // SA Pending report schedule (New York hours); keep in step with WS-DispatchNotice.gs (RUNS and the 75 minute grace)
   let last = 0;
   for (let back = 0; back <= 1; back++) { const d0 = new Date(nowNY); d0.setDate(d0.getDate() - back); RUNS.forEach(h => { const t = new Date(d0); t.setHours(h, 0, 0, 0); if (t <= nowNY && +t > last) last = +t; }); }
-  const stale = last && +at < last && nowNY - last > 45 * 6e4;
+  const stale = last && +at < last && nowNY - last > 75 * 6e4;
   return stale
     ? '<div class="box warn">SA\'s Pending report did not arrive at its scheduled time (last one ' + esc(when) + '). Customer notices are paused until it does.</div>'
     : '<div class="kv" style="margin:0 0 8px">SA schedule updated ' + esc(when) + '. Moves, skips and cancels are made in SA and show here after its next report.</div>';
