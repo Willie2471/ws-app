@@ -30,9 +30,10 @@ export const SKIP_REASONS = [
 export const noticeOf = k => NOTICES.find(n => n.k === k);
 // Fields to merge into the visit record to request a notice. prev = the visit's current record (or {}).
 // extra = {photo: url, date: "YYYY-MM-DD"} (both optional).
+const PHOTO_AT = {};   // photo address -> the moment it was taken (set at upload), so history can show "viewed 20 min after the photo"
 export function noticePatch(prev, kind, by, extra) {
   const cn = { ...((prev && prev.cn) || {}) }, x = extra || {};
-  cn[kind] = { status: "ready", requestedAt: new Date().toISOString(), requestedBy: by || "", ...(x.photo ? { photo: x.photo } : {}), ...(x.date ? { date: x.date } : {}) };
+  cn[kind] = { status: "ready", requestedAt: new Date().toISOString(), requestedBy: by || "", ...(x.photo ? { photo: x.photo, photoAt: PHOTO_AT[x.photo] || new Date().toISOString() } : {}), ...(x.date ? { date: x.date } : {}) };
   return { cn, cnPending: true };
 }
 export const noticeSent = (v, kind) => { const c = v && v.cn && v.cn[kind]; return !!c && ["ready", "sent", "tested"].includes(c.status); };
@@ -67,7 +68,7 @@ export function uploadNoticePhoto(file, client) {
             const data = c.toDataURL("image/jpeg", .78).replace(/^data:image\/jpeg;base64,/, "");
             const name = (client || "Customer") + " - " + d.toLocaleString("en-US", { timeZone: "America/New_York", month: "2-digit", day: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" }).replace(/\//g, "-").replace(",", " -") + " - Notice photo.jpg";
             const r = await fetch(PHOTO_WORKER, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ photo: data, filename: name }) });
-            const out = await r.json(); if (!out.url) throw new Error("no url"); res(out.url);
+            const out = await r.json(); if (!out.url) throw new Error("no url"); PHOTO_AT[out.url] = d.toISOString(); res(out.url);
           } catch (e) { rej(e); }
         };
         const wm = new Image(); wm.onload = () => { const sz = Math.round(Math.min(w, h) * .16), mg = Math.round(Math.min(w, h) * .025); g.drawImage(wm, w - sz - mg, h - sz - mg, sz, sz); send(); };

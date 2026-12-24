@@ -231,7 +231,11 @@ const hhmmNow = () => new Date().toLocaleTimeString("en-GB", { timeZone: TZ, hou
 function noticeCell(j) {
   const v = visitsAll[j.id] || {};
   const cn = noticeLines(v, iso => new Date(iso).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" })).map(t => '<div style="font-size:.78rem;margin-top:2px">📣 ' + esc(t) + "</div>").join("");
-  return noticeLine(j) + cn + reportFlow(j);
+  const seen = Object.keys(v.cn || {}).map(k => { const c = v.cn[k], gk = c && c.galleryKey; if (!gk) return ""; const g = galViews[gk];
+    if (g === undefined) { galViews[gk] = null; onSnapshot(doc(db, "galleries", gk), x => { galViews[gk] = x.exists() ? x.data() : {}; render(); }, () => { galViews[gk] = {}; }); }
+    return '<div style="font-size:.78rem;margin-top:2px">' + (g && g.firstViewedAt ? '<b style="color:#166534">What We Saw viewed</b> ' + new Date(g.firstViewedAt).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }) : "What We Saw: not opened yet") + (c.emailStatus === "bounced" ? ' · <b style="color:#b3261e">email bounced</b>' : "") + "</div>"; }).join("");
+  const bnc = Object.keys(v.cn || {}).filter(k => v.cn[k] && v.cn[k].emailStatus === "bounced" && !v.cn[k].galleryKey).length ? '<div style="font-size:.78rem;margin-top:2px"><b style="color:#b3261e">notice email bounced</b></div>' : "";
+  return noticeLine(j) + cn + seen + bnc + reportFlow(j);
 }
 function noticeLine(j) {
   const n = recOf(j).notice;
