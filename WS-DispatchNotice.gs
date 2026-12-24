@@ -18,7 +18,7 @@
  */
 var DN_TZ = 'America/New_York';
 var DN_RUNS = [2, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17];   // hours (New York) SA's Pending report is scheduled to run
-var DN_GRACE_MIN = 45;   // a run counts as missed if its report has not arrived this long after the scheduled time
+var DN_GRACE_MIN = 75;   // a run counts as missed if its report has not arrived this long after the scheduled time (SA is not exact: Dec 24 its 9 AM report came at 9:55)
 var DN_QUIET_TO = 8, DN_QUIET_FROM = 20, DN_HOLD_MIN = 10;   // no notices from 8 PM to 8 AM; a 10-minute hold after dispatch so a slip can be undone
 var DN_FROM_NAME = 'WS Lawn Care Services';
 var DN_GONE = { 'Moved': 1, 'Dropped': 1, 'Cancelled': 1, 'Left Pending': 1 };
