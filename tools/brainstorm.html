@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Brainstorm Room</title>
+<script src="../firebase-config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Kalam:wght@400;700&display=swap">
@@ -261,6 +262,53 @@ button, input, textarea { font: inherit; color: inherit; }
   .wbdot { width: 30px; height: 30px; }
   .wbsz { width: 38px; height: 38px; }
 }
+
+
+/* Note extras: subtasks, screenshots, copy */
+.nbar { display: flex; gap: 6px; flex: none; margin: 2px 12px 4px; }
+.kcard > .nbar { margin: 0 8px 8px; }
+.nbtn {
+  min-height: 26px; padding: 2px 9px; border: 1px solid rgba(0,0,0,.25); border-radius: 6px; background: rgba(255,255,255,.55);
+  color: #1c5f30; font: 700 12px/1.2 var(--font-ui); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+}
+.nbtn.has { background: #fff; border-color: rgba(0,0,0,.4); }
+.nbtn:hover { background: rgba(255,255,255,.95); }
+.nbtn:disabled { opacity: .6; cursor: default; }
+.nbtn.danger { color: #B3261E; }
+.nx { margin: 6px 0 0; font: 500 13px/1.35 var(--font-ui); color: #2A2616; }
+.nchead { font: 700 11.5px var(--font-ui); margin: 2px 0 4px; }
+.ncbar { height: 5px; border-radius: 3px; background: rgba(0,0,0,.12); margin-top: 3px; overflow: hidden; }
+.ncbar i { display: block; height: 100%; background: #21A348; }
+.ncrow { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; }
+.ncrow input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: #21A348; cursor: pointer; }
+.nctx { flex: 1; min-width: 0; overflow-wrap: anywhere; cursor: text; padding-top: 1px; }
+.ncrow.on .nctx { text-decoration: line-through; opacity: .6; }
+.ncedit { flex: 1; min-width: 0; height: 28px; padding: 0 6px; border: 1px solid rgba(0,0,0,.35); border-radius: 6px; font: 500 13px var(--font-ui); }
+.ncdel { flex: none; width: 24px; height: 24px; border: 0; border-radius: 12px; background: transparent; font-size: 16px; color: #6b6450; cursor: pointer; }
+.ncdel:hover { background: rgba(0,0,0,.1); color: #B3261E; }
+.ncadd { display: flex; gap: 6px; margin: 4px 0; }
+.ncadd input { flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid rgba(0,0,0,.3); border-radius: 6px; background: #fff; font: 500 13px var(--font-ui); }
+.nimgs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.nimg { width: 72px; height: 72px; padding: 0; border: 2px solid rgba(255,255,255,.8); border-radius: 6px; overflow: hidden; background: #fff; cursor: zoom-in; }
+.nimg img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.nacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.nlb { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; }
+.nlb img { max-width: 100%; max-height: calc(100% - 60px); object-fit: contain; border-radius: 6px; background: #fff; }
+.nlbbar { display: flex; gap: 8px; }
+.nlb .nbtn { min-height: 38px; padding: 4px 16px; background: #fff; }
+.nsback { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.nsheet { width: 100%; max-width: 460px; max-height: 100%; overflow: auto; background: #FFF8D6; color: #2A2616; border-radius: 10px; padding: 12px 14px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.4); }
+.nstop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font: 700 13px var(--font-ui); text-transform: uppercase; letter-spacing: .06em; }
+.nstext { padding: 8px 10px; margin-bottom: 8px; border-radius: 6px; background: rgba(255,255,255,.6); font: 400 16px/1.35 var(--font-note); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 140px; overflow: auto; }
+.nsheet .nbtn { min-height: 34px; }
+/* project cards: attached notes get a green check, plus the pencil and x */
+.katt .adone { position: absolute; top: 2px; right: 46px; width: 22px; height: 22px; padding: 0; border: 1.5px solid #9a9378; border-radius: 11px; background: transparent; color: transparent; cursor: pointer; font-size: 12px; line-height: 1; }
+.katt .adone:hover { border-color: #1c7f39; color: #1c7f39; }
+.katt .adone.on { background: #21A348; border-color: #21A348; color: #fff; }
+.katt .arow { padding-right: 72px; }
+.katt .arow.done { background: rgba(200,240,210,.75); }
+.katt .arow.done .atx { text-decoration: line-through; opacity: .65; }
+.katt .arow .nx { margin-top: 6px; }
 
 /* Mind map layer */
 .maplayer { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
@@ -679,7 +727,7 @@ button.kcolbtn:focus-visible { outline: 3px solid rgba(33,163,72,.45); outline-o
 .katt .aedit { position: absolute; top: 2px; right: 24px; width: 22px; height: 22px; border: 0; border-radius: 11px; background: transparent; cursor: pointer; font-size: 13px; color: #6b6450; }
 .katt .aedit:hover { background: rgba(0,0,0,.1); color: #2A2616; }
 .katt .atx { cursor: text; }
-.katt .arow { padding-right: 48px; }
+.katt .arow { padding-right: 72px; }
 .katt .arow .urow, .katt > details > .urow { display: flex; gap: 6px; margin-top: 6px; }
 .katt .usave, .katt .ucancel { min-height: 30px; padding: 4px 12px; border: 1px solid rgba(0,0,0,.3); border-radius: 8px; background: rgba(255,255,255,.7); cursor: pointer; font: 600 12px var(--font-ui); color: #2A2616; }
 .katt .usave { background: #1c7f39; color: #fff; border-color: transparent; }
@@ -2123,6 +2171,7 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     return (Math.abs(h) % 31) / 10 - 1.5;
   }
 
+  var MAX_CHK = 30, MAX_IMG = 4, IMG_OK = /^https:\/\/firebasestorage\.googleapis\.com\//;
   function cleanNote(n) {
     if (!n || typeof n !== 'object') return null;
     var o = {
@@ -2141,6 +2190,16 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     }
     if (o.lane && typeof n.arc === 'number' && isFinite(n.arc) && n.arc > 0) o.arc = n.arc;   // archived project (hidden from the board)
     if (priById(n.pr)) o.pr = n.pr;                                          // priority
+    if (Array.isArray(n.chk)) {                                              // subtasks (a checklist)
+      var ck = [];
+      n.chk.forEach(function (e) { if (e && String(e.t || '').trim()) ck.push({ t: String(e.t).trim().slice(0, 160), d: e.d ? 1 : 0 }); });
+      if (ck.length) o.chk = ck.slice(0, MAX_CHK);
+    }
+    if (Array.isArray(n.img)) {                                              // screenshots (links to the uploaded pictures)
+      var im = n.img.filter(function (u) { return typeof u === 'string' && u.length < 900 && IMG_OK.test(u); }).slice(0, MAX_IMG);
+      if (im.length) o.img = im;
+    }
+    if (n.dn && n.att && !n.lane) o.dn = 1;                                  // an attached note marked done
     if (n.pulse && o.cat === 'team') o.pulse = 1;                            // team note chosen for the staff meeting (WS Pulse)
     if (typeof n.att === 'string' && n.att && !o.lane) o.att = n.att.slice(0, 60);   // the Kanban card this note is attached to
     if (typeof n.ts === 'number' && isFinite(n.ts) && n.ts > 0) o.ts = n.ts;   // created
@@ -2158,7 +2217,7 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
   }
   function copyNoteFields(n, o) {
     n.text = o.text; n.cat = o.cat; n.x = o.x; n.y = o.y; n.z = o.z;
-    ['lane', 'stat', 'kord', 'pr', 'att', 'arc', 'ts', 'st', 'lw', 'tt', 'log', 'pulse'].forEach(function (k) {
+    ['lane', 'stat', 'kord', 'pr', 'att', 'arc', 'ts', 'st', 'lw', 'tt', 'log', 'pulse', 'chk', 'img', 'dn'].forEach(function (k) {
       if (o[k] !== undefined) n[k] = o[k]; else delete n[k];
     });
   }
@@ -3166,9 +3225,10 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     var prevCard = n.att ? noteBy(n.att) : null;
     if (cardId) {
       n.att = cardId;
+      delete n.dn;
       var pc = noteBy(cardId);
       if (pc) { if (pc.pr) n.pr = pc.pr; else delete n.pr; }   // it carries the card's priority
-    } else delete n.att;
+    } else { delete n.att; delete n.dn; }
     var el = els.get(n.id);
     if (el) paint(n, el);
     counts();
@@ -3238,6 +3298,319 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     });
     return b;
   }
+  /* ---------- note extras: subtasks (checklist), screenshots, copy to clipboard ---------- */
+  var nxAdding = {};   // attached notes whose "add a subtask" box is open
+  var nxSheetId = null;
+  function nxTxt(n, withHead) {
+    var out = [];
+    var t = String(n.text || '').trim();
+    out.push((n.dn ? '\u2714 ' : '') + (t || '(empty note)'));
+    (n.chk || []).forEach(function (it) { out.push('  ' + (it.d ? '\u2611 ' : '\u2610 ') + it.t); });
+    (n.img || []).forEach(function (u, i) { out.push('  Screenshot ' + (i + 1) + ': ' + u); });
+    return out.join('\n');
+  }
+  function nxCardTxt(c) {
+    var l = laneById(c.lane), s = statById(c.stat), p = priById(c.pr), out = [];
+    out.push(String(c.text || '').trim() || '(empty task)');
+    var meta = [];
+    if (l) meta.push(l.label + ' \u00B7 ' + l.name);
+    if (s) meta.push(s.label);
+    if (p) meta.push(p.label);
+    if (c.tt) meta.push('Tracked ' + fmtDur(c.tt));
+    if (meta.length) out.push(meta.join(' \u00B7 '));
+    (c.chk || []).forEach(function (it) { out.push('  ' + (it.d ? '\u2611 ' : '\u2610 ') + it.t); });
+    (c.img || []).forEach(function (u, i) { out.push('  Screenshot ' + (i + 1) + ': ' + u); });
+    var att = attachedTo(c);
+    if (att.length) {
+      out.push('');
+      out.push('Notes (' + att.length + '):');
+      att.slice().reverse().forEach(function (x) { out.push(nxTxt(x).split('\n').map(function (ln, i) { return (i ? '  ' : '- ') + ln; }).join('\n')); });
+    }
+    return out.join('\n');
+  }
+  function nxCopy(n) {
+    var text = n.lane ? nxCardTxt(n) : nxTxt(n);
+    function ok() { toast(n.lane ? 'Project copied. Paste it anywhere to share.' : 'Note copied. Paste it anywhere to share.'); }
+    function old() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      var done = false;
+      try { done = document.execCommand('copy'); } catch (e) { done = false; }
+      ta.remove();
+      if (done) ok(); else toast('Could not copy. Press and hold the text to copy it.');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, old);
+    else old();
+  }
+
+  // Pictures go to Firebase Storage (the app's login is shared with this page); the note keeps only the link.
+  var nxFB = null;
+  function nxFirebase() {
+    if (nxFB) return nxFB;
+    var V = 'https://www.gstatic.com/firebasejs/10.14.1/';
+    nxFB = Promise.all([import(V + 'firebase-app.js'), import(V + 'firebase-auth.js'), import(V + 'firebase-storage.js')]).then(function (m) {
+      if (!window.FIREBASE_CONFIG) throw new Error('config');
+      var app = m[0].initializeApp(window.FIREBASE_CONFIG, 'brainstorm-notes'), auth = m[1].getAuth(app);
+      return auth.authStateReady().then(function () {
+        if (!auth.currentUser) throw new Error('signin');
+        return { S: m[2], st: m[2].getStorage(app) };
+      });
+    }).catch(function (e) { nxFB = null; throw e; });
+    return nxFB;
+  }
+  function nxShrink(file) {
+    return new Promise(function (resolve, reject) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        URL.revokeObjectURL(u);
+        var r = Math.min(1, 1800 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * r)); c.height = Math.max(1, Math.round(im.height * r));
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        c.toBlob(function (b) { b ? resolve(b) : reject(new Error('resize')); }, 'image/jpeg', 0.86);
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); reject(new Error('notphoto')); };
+      im.src = u;
+    });
+  }
+  var nxBusy = {};
+  function nxAddImages(id, files) {
+    var n = noteBy(id);
+    if (!n) return;
+    files = [].slice.call(files || []).filter(function (f) { return /^image\//.test(f.type) || !f.type; });
+    if (!files.length) return;
+    if (nxBusy[id]) { toast('Still uploading. One moment.'); return; }
+    var room = MAX_IMG - (n.img ? n.img.length : 0);
+    if (room <= 0) { toast('Up to ' + MAX_IMG + ' screenshots per note. Remove one first.'); return; }
+    if (files.length > room) { toast('Only the first ' + room + ' fit (up to ' + MAX_IMG + ' per note).'); files = files.slice(0, room); }
+    if (!navigator.onLine) { toast('You are offline. Add the screenshot when you have signal.'); return; }
+    nxBusy[id] = 1; nxRedraw(id);
+    toast('Uploading ' + (files.length > 1 ? files.length + ' screenshots' : 'screenshot') + '\u2026');
+    nxFirebase().then(function (fb) {
+      var urls = [];
+      return files.reduce(function (p, f) {
+        return p.then(function () {
+          return nxShrink(f).then(function (blob) {
+            var r = fb.S.ref(fb.st, 'attachments/brainstorm/' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + '.jpg');
+            return fb.S.uploadBytes(r, blob, { contentType: 'image/jpeg' }).then(function () { return fb.S.getDownloadURL(r); });
+          }).then(function (u) { urls.push(u); });
+        });
+      }, Promise.resolve()).then(function () { return urls; });
+    }).then(function (urls) {
+      var n2 = noteBy(id);
+      if (!n2) return;
+      pushUndo();
+      n2.img = (n2.img || []).concat(urls).slice(0, MAX_IMG);
+      save();
+      toast(urls.length > 1 ? 'Screenshots added' : 'Screenshot added');
+    }).catch(function (e) {
+      var m = String((e && (e.code || e.message)) || '');
+      toast(/signin/.test(m) ? 'Sign in to the app first, then add the screenshot.'
+        : /unauthorized|permission|storage\//i.test(m) ? 'Screenshot upload is not set up yet (Storage rules).'
+        : /notphoto/.test(m) ? 'That file is not a picture.'
+        : 'Could not upload the screenshot. Check your signal and try again.');
+    }).then(function () { delete nxBusy[id]; nxRedraw(id); nxBars(id); });
+  }
+  function nxPick(id) {
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.display = 'none';
+    inp.addEventListener('change', function () { nxAddImages(id, inp.files); inp.remove(); });
+    document.body.appendChild(inp);
+    inp.click();
+  }
+  // A Chromebook or phone screenshot on the clipboard can be pasted straight into a note.
+  document.addEventListener('paste', function (e) {
+    var fl = e.clipboardData && e.clipboardData.files;
+    if (!fl || !fl.length) return;
+    var pics = [].filter.call(fl, function (f) { return /^image\//.test(f.type); });
+    if (!pics.length) return;
+    var t = e.target && e.target.closest ? e.target : null;
+    var host = nxSheetId ? { dataset: { nid: nxSheetId } } : t && (t.closest('[data-nid]') || t.closest('.note, .kcard'));
+    var id = host && host.dataset && (host.dataset.nid || host.dataset.id);
+    if (!id || !noteBy(id)) return;
+    e.preventDefault();
+    nxAddImages(id, pics);
+  });
+
+  function nxLightbox(id, idx) {
+    var n = noteBy(id), url = n && n.img && n.img[idx];
+    if (!url) return;
+    var back = h('div', 'nlb'), im = document.createElement('img');
+    im.src = url; im.alt = 'Screenshot';
+    var bar = h('div', 'nlbbar');
+    var a = h('a', 'nbtn', 'Open'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    var rm = h('button', 'nbtn danger', 'Delete'); rm.type = 'button';
+    var cl = h('button', 'nbtn', 'Close'); cl.type = 'button';
+    bar.appendChild(a); bar.appendChild(rm); bar.appendChild(cl);
+    back.appendChild(im); back.appendChild(bar);
+    function close() { back.remove(); document.removeEventListener('keydown', onKey, true); }
+    function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+    document.addEventListener('keydown', onKey, true);
+    back.addEventListener('click', function (e) { if (e.target === back) close(); });
+    cl.addEventListener('click', close);
+    rm.addEventListener('click', function () {
+      var n2 = noteBy(id);
+      if (!n2 || !n2.img) { close(); return; }
+      pushUndo();
+      var gone = n2.img.splice(idx, 1)[0];
+      if (!n2.img.length) delete n2.img;
+      save();
+      close();
+      nxRedraw(id); nxBars(id);
+      toast('Screenshot removed', 'Undo', undo);
+      nxFirebase().then(function (fb) { return fb.S.deleteObject(fb.S.ref(fb.st, gone)); }).catch(function () { /* the picture file may stay in storage; the note no longer links to it */ });
+    });
+    document.body.appendChild(back);
+  }
+
+  // The editor for one note's subtasks, screenshots and copy button. Drawn again from the note each time something changes.
+  function extrasEl(id, inSheet) {
+    var root = h('div', 'nx');
+    root.dataset.nid = id;
+    function draw() {
+      var n = noteBy(id);
+      root.textContent = '';
+      if (!n) return;
+      function mut(fn, refocus) {
+        pushUndo(); fn(n);
+        if (n.chk && !n.chk.length) delete n.chk;
+        save(); draw(); nxBars(id);
+        if (refocus) { var i = root.querySelector('.ncadd input'); if (i) i.focus(); }
+      }
+      var list = n.chk || [], doneN = list.filter(function (x) { return x.d; }).length;
+      if (list.length) {
+        var head = h('div', 'nchead', 'Subtasks \u00B7 ' + doneN + ' of ' + list.length + ' done');
+        var bar = h('div', 'ncbar'), fill = h('i'); fill.style.width = Math.round(doneN / list.length * 100) + '%';
+        bar.appendChild(fill); head.appendChild(bar);
+        root.appendChild(head);
+        list.forEach(function (it, i) {
+          var row = h('div', 'ncrow' + (it.d ? ' on' : ''));
+          var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!it.d;
+          cb.setAttribute('aria-label', 'Subtask done: ' + it.t);
+          cb.addEventListener('change', function () { mut(function () { list[i].d = cb.checked ? 1 : 0; }); });
+          var tx = h('span', 'nctx', it.t); tx.title = 'Tap to edit';
+          tx.addEventListener('click', function () {
+            var inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 160; inp.value = it.t; inp.className = 'ncedit';
+            inp.setAttribute('aria-label', 'Edit subtask');
+            tx.replaceWith(inp); inp.focus(); inp.select();
+            var fin = false;
+            function end(ok) {
+              if (fin) return; fin = true;
+              var v = inp.value.trim();
+              if (ok && v === it.t) { draw(); return; }
+              if (ok && !v) { mut(function () { list.splice(i, 1); }); return; }
+              if (ok) mut(function () { list[i].t = v.slice(0, 160); }); else draw();
+            }
+            inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); end(false); } });
+            inp.addEventListener('blur', function () { end(true); });
+          });
+          var rm = h('button', 'ncdel', '\u00D7'); rm.type = 'button'; rm.title = 'Remove this subtask'; rm.setAttribute('aria-label', 'Remove subtask');
+          rm.addEventListener('click', function () { mut(function () { list.splice(i, 1); }); });
+          row.appendChild(cb); row.appendChild(tx); row.appendChild(rm);
+          root.appendChild(row);
+        });
+      }
+      if (inSheet || list.length || nxAdding[id]) {
+        var add = h('div', 'ncadd'), inp2 = document.createElement('input');
+        inp2.type = 'text'; inp2.maxLength = 160; inp2.placeholder = '\uFF0B Add a subtask'; inp2.setAttribute('aria-label', 'Add a subtask');
+        var ab = h('button', 'nbtn', 'Add'); ab.type = 'button';
+        function go() {
+          var v = inp2.value.trim();
+          if (!v) return;
+          if ((n.chk || []).length >= MAX_CHK) { toast('Up to ' + MAX_CHK + ' subtasks per note.'); return; }
+          mut(function () { (n.chk = n.chk || []).push({ t: v.slice(0, 160), d: 0 }); }, true);
+        }
+        ab.addEventListener('click', go);
+        [ab].forEach(function (b) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); }); });
+        inp2.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+        add.appendChild(inp2); add.appendChild(ab);
+        root.appendChild(add);
+      }
+      var imgs = n.img || [];
+      if (imgs.length) {
+        var strip = h('div', 'nimgs');
+        imgs.forEach(function (u, i) {
+          var b = h('button', 'nimg'); b.type = 'button'; b.title = 'View screenshot'; b.setAttribute('aria-label', 'View screenshot ' + (i + 1));
+          var im = document.createElement('img'); im.src = u; im.alt = ''; im.loading = 'lazy';
+          b.appendChild(im);
+          b.addEventListener('click', function () { nxLightbox(id, i); });
+          strip.appendChild(b);
+        });
+        root.appendChild(strip);
+      }
+      var acts = h('div', 'nacts');
+      if (!inSheet && !list.length && !nxAdding[id]) {
+        var sb = h('button', 'nbtn', '\u2611 Subtask'); sb.type = 'button';
+        sb.addEventListener('click', function () { nxAdding[id] = 1; draw(); var i = root.querySelector('.ncadd input'); if (i) i.focus(); });
+        acts.appendChild(sb);
+      }
+      var pb = h('button', 'nbtn', nxBusy[id] ? 'Uploading\u2026' : '\uD83D\uDCF7 Screenshot'); pb.type = 'button'; pb.disabled = !!nxBusy[id];
+      pb.title = 'Add a screenshot or photo (you can also paste one)';
+      pb.addEventListener('click', function () { nxPick(id); });
+      var cb2 = h('button', 'nbtn', '\uD83D\uDCCB Copy'); cb2.type = 'button'; cb2.title = 'Copy this note to the clipboard to share it';
+      cb2.addEventListener('click', function () { nxCopy(n); });
+      acts.appendChild(pb); acts.appendChild(cb2);
+      root.appendChild(acts);
+    }
+    root._draw = draw;
+    draw();
+    return root;
+  }
+  function nxRedraw(id) {
+    [].forEach.call(document.querySelectorAll('.nx[data-nid="' + id + '"]'), function (r) { if (r._draw) r._draw(); });
+  }
+  // The small ☑ 📷 📋 row on sticky notes and project cards
+  function nBar(n) {
+    var bar = h('div', 'nbar');
+    bar.dataset.nid = n.id;
+    var c = h('button', 'nbtn'), p = h('button', 'nbtn'), k = h('button', 'nbtn', '\uD83D\uDCCB');
+    [c, p, k].forEach(function (b) { b.type = 'button'; b.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); });
+    c.title = 'Subtasks (checklist)'; p.title = 'Screenshots'; k.title = 'Copy to the clipboard to share';
+    k.setAttribute('aria-label', 'Copy to clipboard');
+    c.addEventListener('click', function () { nxSheet(n.id); });
+    p.addEventListener('click', function () { nxSheet(n.id); });
+    k.addEventListener('click', function () { var m = noteBy(n.id); if (m) nxCopy(m); });
+    bar.appendChild(c); bar.appendChild(p); bar.appendChild(k);
+    nBarUpdate(bar, n);
+    return bar;
+  }
+  function nBarUpdate(bar, n) {
+    var b = bar.children, ck = n.chk || [], dn = ck.filter(function (x) { return x.d; }).length, im = (n.img || []).length;
+    b[0].textContent = '\u2611' + (ck.length ? ' ' + dn + '/' + ck.length : '');
+    b[0].classList.toggle('has', !!ck.length);
+    b[0].setAttribute('aria-label', ck.length ? 'Subtasks, ' + dn + ' of ' + ck.length + ' done' : 'Add subtasks');
+    b[1].textContent = '\uD83D\uDCF7' + (im ? ' ' + im : '');
+    b[1].classList.toggle('has', !!im);
+    b[1].setAttribute('aria-label', im ? im + ' screenshots' : 'Add a screenshot');
+  }
+  function nxBars(id) {
+    var n = noteBy(id);
+    if (!n) return;
+    [].forEach.call(document.querySelectorAll('.nbar[data-nid="' + id + '"]'), function (b) { nBarUpdate(b, n); });
+  }
+  // A sheet with the full editor, opened from a sticky note or a project card.
+  function nxSheet(id) {
+    var n = noteBy(id);
+    if (!n || nxSheetId) return;
+    nxSheetId = id;
+    var back = h('div', 'nsback'), sh = h('div', 'nsheet');
+    sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-label', 'Note details');
+    var top = h('div', 'nstop');
+    top.appendChild(h('b', '', n.lane ? 'Project' : catById(n.cat).label + ' note'));
+    var x = h('button', 'nbtn', 'Close'); x.type = 'button';
+    top.appendChild(x);
+    sh.appendChild(top);
+    sh.appendChild(h('div', 'nstext', String(n.text || '').trim() || '(empty note)'));
+    sh.appendChild(extrasEl(id, true));
+    back.appendChild(sh);
+    function close() { nxSheetId = null; back.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape' && !document.querySelector('.nlb')) close(); }
+    document.addEventListener('keydown', onKey);
+    back.addEventListener('click', function (e) { if (e.target === back) close(); });
+    x.addEventListener('click', close);
+    document.body.appendChild(back);
+  }
+
   var attOpen = {};
   function makeAttached(card) {
     var box = h('div', 'katt');
@@ -3245,7 +3618,8 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     var d = document.createElement('details');
     d.open = !!attOpen[card.id];
     d.addEventListener('toggle', function () { attOpen[card.id] = d.open; });
-    d.appendChild(h('summary', '', '\uD83D\uDCCE Attached notes (' + list.length + ')'));
+    var nDone = list.filter(function (x) { return x.dn; }).length;
+    d.appendChild(h('summary', '', '\uD83D\uDCCE Attached notes (' + list.length + ')' + (nDone ? ' \u00B7 ' + nDone + ' done' : '')));
     list.forEach(function (x) {
       var row = h('div', 'arow');
       row.style.setProperty('--note', catById(x.cat).color);
@@ -3314,6 +3688,24 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
         autoCard(card, 'removed');
       });
       row.appendChild(rm);
+      var dn = h('button', 'adone' + (x.dn ? ' on' : ''), '\u2714');
+      dn.type = 'button';
+      dn.title = x.dn ? 'Done. Tap to mark not done' : 'Mark this note done';
+      dn.setAttribute('aria-label', x.dn ? 'Done. Mark not done' : 'Mark this note done');
+      dn.setAttribute('aria-pressed', x.dn ? 'true' : 'false');
+      dn.addEventListener('click', function () {
+        if (state.notes.indexOf(x) < 0) return;
+        pushUndo();
+        if (x.dn) delete x.dn; else x.dn = 1;
+        attOpen[card.id] = true;
+        save();
+        renderKanban();
+        toast(x.dn ? 'Note marked done' : 'Note marked not done', 'Undo', undo);
+      });
+      row.appendChild(dn);
+      if (x.dn) row.classList.add('done');
+      row.dataset.nid = x.id;
+      row.appendChild(extrasEl(x.id, false));
       d.appendChild(row);
     });
     var acts = h('div', 'arow2');
@@ -3387,6 +3779,8 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     if (pc) { pc.classList.toggle('on', n.cat === 'team'); pc.querySelector('input').checked = !!n.pulse; }
     var ab = el.querySelector('.att');
     if (ab) attUi(n, ab);
+    var nb = el.querySelector('.nbar');
+    if (nb) nBarUpdate(nb, n);
     el.hidden = !!n.lane || !!attCard(n);   // a task lives on the Kanban board, an attached note inside its card
     refreshStamp(n, el);
   }
@@ -3524,6 +3918,7 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     el.appendChild(grip);
     el.appendChild(ta);
     el.appendChild(stampEl);
+    el.appendChild(nBar(n));
     var trk = document.createElement('button');
     trk.type = 'button';
     trk.className = 'ntrack';
@@ -4125,6 +4520,9 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     if (n.arc && n.lane) o.arc = n.arc;
     if (n.pr) o.pr = n.pr;
     if (n.att && !n.lane) o.att = n.att;
+    if (n.dn && n.att && !n.lane) o.dn = 1;
+    if (n.chk && n.chk.length) o.chk = n.chk;
+    if (n.img && n.img.length) o.img = n.img;
     if (n.ts) o.ts = n.ts;
     if (n.st) o.st = n.st;
     if (n.lw) o.lw = n.lw;
@@ -4666,7 +5064,7 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     var cell = notesIn(laneId, statId).filter(function (x) { return x !== n; });
     var at = index === undefined ? cell.length : clamp(index, 0, cell.length);
     n.lane = laneId; n.stat = statId;
-    delete n.att;   // a task is a card itself, not an attachment
+    delete n.att; delete n.dn;   // a task is a card itself, not an attachment
     if (moved || !n.st) { n.st = Date.now(); n.lw = n.st; }
     cell.splice(at, 0, n);
     cell.forEach(function (x, i) { x.kord = i; });
@@ -4846,6 +5244,7 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     card.appendChild(mv);
     card.appendChild(ta);
     card.appendChild(meta);
+    card.appendChild(nBar(n));
     var trk = h('button', 'ktrack');
     trk.type = 'button';
     trk.title = 'Start or stop the Time Tracker for this task';

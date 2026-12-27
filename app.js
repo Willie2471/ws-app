@@ -389,6 +389,34 @@ async function ttDo(kind) {
   } catch { toast("Couldn't reach the time tracker. Open Brainstorm, Time Tracker."); if (ttHost) { ttHost.remove(); ttHost = null; } }
   ttBusy = false; ttPaint();
 }
+// Keep this phone's side-menu timer in step with the other devices. The shared board holds the one running timer
+// ("ttrun:active"). If another device started, switched or stopped it, open the tracker in the background so it
+// pulls the change in, which also updates the saved timer this menu reads. (The open Brainstorm page does this itself.)
+const TT_SYNC_URL = "https://script.google.com/macros/s/AKfycbwuYLQdo2fXqCcoVCAg5eMkpBsWbmrE6sls7Uo1ajXQ4rBxF6TQo997wLG8W49XqELi/exec";
+let ttRemoteBusy = false, ttRemoteAt = 0;
+async function ttCheckRemote() {
+  const key = getKey();
+  if (!key || !me || ttBusy || ttRemoteBusy || document.hidden) return;
+  try { if ($("toolFrame").contentWindow.location.pathname.endsWith("/brainstorm.html")) return; } catch { /* ignore */ }
+  ttRemoteBusy = true;
+  try {
+    const r = await fetch(TT_SYNC_URL + "?key=" + encodeURIComponent(key) + "&t=" + Date.now() + "&action=load");
+    const j = await r.json();
+    const it = (j.items || []).find(x => x.id === "ttrun:active");
+    const remote = it && !it.del && it.data && +it.data.start > 0 ? it.data : null;
+    const st = ttState(), local = st.activeProjectId && st.activeStart ? st : null;
+    const fresh = local && Date.now() - local.activeStart < 45000;   // just started here: its push may still be on the way
+    let differs = false;
+    if (remote) differs = !local ? !ttPaused() : (!fresh && (local.activeProjectId !== remote.pid || local.activeStart !== +remote.start));
+    else differs = !!local && !fresh;                                   // stopped on another device
+    if (differs && Date.now() - ttRemoteAt > 60000) { ttRemoteAt = Date.now(); await ttApi(); ttHostLater(); }
+  } catch { /* offline, or the tracker was slow: try again next time */ }
+  ttRemoteBusy = false;
+  ttPaint();
+}
+setInterval(ttCheckRemote, 20000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) ttCheckRemote(); });
+setTimeout(ttCheckRemote, 4000);
 $("ntPause").addEventListener("click", () => ttDo(ttState().activeProjectId ? "pause" : "resume"));
 $("ntStop").addEventListener("click", () => { if (ttState().activeProjectId || ttPaused()) ttDo(ttState().activeProjectId ? "stop" : "discard"); });
 setInterval(ttPaint, 1000);
