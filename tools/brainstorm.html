@@ -3351,7 +3351,7 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
     var V = 'https://www.gstatic.com/firebasejs/10.14.1/';
     nxFB = Promise.all([import(V + 'firebase-app.js'), import(V + 'firebase-auth.js'), import(V + 'firebase-storage.js')]).then(function (m) {
       if (!window.FIREBASE_CONFIG) throw new Error('config');
-      var app = m[0].initializeApp(window.FIREBASE_CONFIG, 'brainstorm-notes'), auth = m[1].getAuth(app);
+      var app = m[0].getApps().length ? m[0].getApp() : m[0].initializeApp(window.FIREBASE_CONFIG), auth = m[1].getAuth(app);
       return auth.authStateReady().then(function () {
         if (!auth.currentUser) throw new Error('signin');
         return { S: m[2], st: m[2].getStorage(app) };

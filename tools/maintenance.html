@@ -1681,7 +1681,12 @@ function bootstrapSheets() {
       renderDash();
       renderWO();
     } else {
-      setApiStatus('error', data && data.signIn ? 'Sign-in not accepted — open the WS app and sign in' : 'Cannot reach Google Sheets — using local data');
+      if (data && data.signIn) {
+        /* say which side failed: no login on this device, or the server refused a valid login */
+        window.wsToken().then(function(tok) {
+          setApiStatus('error', tok ? 'Signed in, but the server refused it (script setup)' : 'Not signed in — open the WS app and sign in');
+        });
+      } else setApiStatus('error', 'Cannot reach Google Sheets — using local data');
     }
   });
 }

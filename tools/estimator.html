@@ -419,8 +419,12 @@ function checkDriveConnection() {
   setBadge('Connecting...', 'loading');
   fetchFromDrive('list').then(r => {
     if (r && r.success) setBadge('✓ Drive Connected', 'ok');
-    else setBadge('Connection Error', 'err');
-  }).catch(() => setBadge('Connection Error', 'err'));
+    else {
+      /* show what the script said (wrong shared key, not authorized, needs a new version...) */
+      var why = r && r.error ? String(r.error).slice(0, 60) : 'no reply from the script';
+      setBadge('Connection Error: ' + why, 'err');
+    }
+  }).catch(e => setBadge('Connection Error: could not reach the script (check the URL, deployment access, or signal)', 'err'));
 }
 
 function setBadge(text, type) {
