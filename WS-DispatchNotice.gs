@@ -204,12 +204,25 @@ function dnTick(dry) {
     rows.forEach(function (x) { if (!x.document) return; var d = {}, f = x.document.fields || {}; Object.keys(f).forEach(function (k) { d[k] = nVal_(f[k]); }); d.id = x.document.name.split('/').pop(); if (String(d.date) >= today) docs.push(d); });
     if (!docs.length) return 'Nothing dispatched from today on.';
     var book = dnBook_(), active = [];
+    // A job missing from SA's list is only trusted as gone after proof: absent for 3+ hours AND a newer SA report still lacks it.
+    // If half or more of a day's dispatched jobs vanish at once, that is a half-written sync, never a real cancellation. (Dec 29: 15 jobs were wrongly marked gone at 2:47 AM.)
+    var missN = {}, totN = {}, seenAtMs = 0;
+    try { if (seen) seenAtMs = Utilities.parseDate(seen, DN_TZ, "yyyy-MM-dd'T'HH:mm").getTime(); } catch (e) {}
+    docs.forEach(function (d) { if (String(d.key).indexOf('m:') === 0) return; totN[d.date] = (totN[d.date] || 0) + 1; if (!byId[d.id]) missN[d.date] = (missN[d.date] || 0) + 1; });
 
     docs.forEach(function (d) {
       var manual = String(d.key).indexOf('m:') === 0, job = byId[d.id], gone = false;
       if (manual) { var mj = api_(FS + '/calendarJobs/' + encodeURIComponent(String(d.key).slice(2))), mf = (dnBody_(mj) || {}).fields || {}; gone = mj.code !== 200 || (mf.cancelled && mf.cancelled.booleanValue === true); }
       else gone = !job || !!DN_GONE[job.flag];
-      if (!gone) { active.push(d); return; }
+      if (gone && !manual && !job && !(byKey[ident(d)] || []).some(function (j) { return j.date >= today && j.date !== d.date && !DN_GONE[j.flag]; })) {
+        var bulk = (missN[d.date] || 0) >= 3 && missN[d.date] >= totN[d.date] * 0.5, firstMs = d.missAt ? new Date(String(d.missAt)).getTime() : 0;
+        if (bulk || !firstMs || Date.now() - firstMs < 3 * 36e5 || !(seenAtMs > firstMs)) {
+          report.push('MISSING, holding (not marked gone): ' + d.client + ' ' + d.date + (bulk ? ' (bulk loss, looks like a bad sync)' : !firstMs ? ' (first sighting)' : ' (waiting for proof)'));
+          if (!dry && !bulk && !firstMs) dnPatchFields_(d.id, { missAt: new Date().toISOString() });
+          return;
+        }
+      }
+      if (!gone) { if (d.missAt && !dry) dnPatchFields_(d.id, { missAt: '' }); active.push(d); return; }
       // SA moved or dropped it: carry crew/time to the new date as Pending, tell Sandra only if the customer was already told
       var told = d.notice && d.notice.status && d.notice.status !== 'no contact', to = null;
       (byKey[ident(d)] || []).forEach(function (j) { if (j.date >= today && j.date !== d.date && !DN_GONE[j.flag] && !to) to = j; });
