@@ -181,6 +181,7 @@ h4.sec{margin:20px 12px 8px;font-size:.95rem;letter-spacing:.03em;color:#555}
 .rb i{width:58px;height:58px;border-radius:50%;background:var(--g);display:flex;align-items:center;justify-content:center}
 .notebox{margin:0 12px;background:#F8EFC9;border-radius:10px;padding:12px 14px;line-height:1.35}
 .notebox .nt+.nt{margin-top:12px}
+.notebox .nt.pw{color:#8A4B00}.notebox .nt.pw b{color:#8A4B00}
 .notebox .nt b{display:block}
 .notebox .cut{font-size:1rem}
 .dbox2{margin:0 12px;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -338,7 +339,6 @@ function histHtml_(j) {
   const md = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const ago = d => { const n = Math.round((Date.parse(todayET() + "T12:00:00Z") - Date.parse(d + "T12:00:00Z")) / 864e5); return n <= 0 ? "today" : n === 1 ? "1 day ago" : n + " days ago"; };
   const bits = [h.last ? "<span>Last service <b>" + md(h.last) + "</b> (" + ago(h.last) + ")</span>" : "<span>First visit here</span>"];
-  bits.push(h.pet ? '<span class="pw">Pet waste: ' + esc(h.pet) + " on file" + (h.petDate ? " (" + md(h.petDate) + ")" : "") + "</span>" : "<span>Pet waste: no notices</span>");
   if (h.height || h.grass) bits.push("<span>Last cut " + esc([h.height ? h.height + " in" : "", h.grass || ""].filter(Boolean).join(", ")) + "</span>");
   return '<div class="hist">' + bits.join("") + "</div>";
 }
@@ -367,7 +367,7 @@ function repHtml(j, v, st) {
   if (r.status === "sent") foot = '<div class="repst">✔ Report sent to the customer</div>';
   else if (r.status === "tested") foot = '<div class="repst">✔ Test mode: the report went to the office, not the customer</div>';
   else if (r.status === "nocontact") foot = '<div class="repst" style="color:var(--amber)">⚠ No email or phone on file for this customer, so nothing was sent. Tell the office.</div><button class="lnk" data-repedit="' + id + '">Edit and try again</button>';
-  else if (r.status === "ready") foot = '<div class="repst q">⏳ Report queued. It goes to the customer within 5 minutes.</div>' + (st === "done" ? '<button class="lnk" data-repedit="' + id + '">Edit before it sends</button>' : "");
+  else if (r.status === "ready") foot = '<div class="repst q">⏳ Report queued. It goes to the customer about 10 minutes after you finish. Tap Edit to change it before then.</div>' + (st === "done" ? '<button class="lnk" data-repedit="' + id + '">Edit before it sends</button>' : "");
   else if (st === "done") foot = '<div class="acts"><button class="btn big" data-repsend="' + id + '"' + (busy ? " disabled" : "") + '>Send report to customer</button></div>';
   else foot = '<div class="acts"><button class="btn big stop" data-dofinish="' + id + '"' + (busy ? " disabled" : "") + '>✔ Finish job and send report</button><button class="lnk" data-finback="1">Back to the job</button></div>';
   return '<details class="rep"' + (st === "running" || (st === "done" && !locked) ? " open" : "") + "><summary>Visit report for the customer" + (r.status === "sent" || r.status === "tested" ? " · sent" : r.status === "ready" ? " · queued" : "") + '</summary><div class="rb">' +
@@ -438,6 +438,7 @@ function notesBox(j) {
   if (j.note) L.push('<div class="nt"><b>Job note</b>' + esc(j.note) + "</div>");
   const h = hist[hkey(j)];
   if (h && h.note) L.push('<div class="nt"><b>Office note from the last visit</b>' + esc(h.note) + "</div>");
+  if (h && h.pet) L.unshift('<div class="nt pw"><b>⚠ Pet waste on file</b>' + esc(h.pet) + " already sent to this customer" + (h.petDate ? " (" + esc(mdy(h.petDate)) + ")" : "") + ". Check the yard before you mow.</div>");
   const cut = []; if (h && h.dir) cut.push("Mowing Direction: <b>" + esc(h.dir) + "</b>"); if (h && h.height) cut.push("Grass Height: <b>" + esc(h.height) + "</b>");
   if (cut.length) L.push('<div class="nt cut">' + cut.join("<br>") + "</div>");
   return L.length ? '<h4 class="sec">NOTES</h4><div class="notebox">' + L.join("") + "</div>" : "";
@@ -674,6 +675,7 @@ async function startInfo(j) {
     const r = (prev.find(x => x.rep && (x.rep.grass || x.rep.height)) || {}).rep;
     if (r) ["grass", "height", "dir"].forEach(k => { if (r[k]) prefill[k] = r[k]; });
   } catch (e) { /* offline or slow: start without it */ }
+  if (petPrior) notes.unshift({ from: "Pet waste history", text: REP_PET[petPrior] + " already sent to this customer. Check the yard before you mow." });
   return { id: j.id, notes, prefill, petPrior };
 }
 /* Drive time = time since this person's last finished job today, or since their latest clock-in if that is later (so breaks are not counted as driving). */
@@ -697,8 +699,8 @@ async function finishJob(j, btn) {
   const v = visits[j.id] || {}, r = v.rep || {}, np = (r.photos || []).length;
   if (np < MIN_PICS) { alert("Add at least 1 after photo before you finish. The customer's report and status depend on it."); return; }
   if (btn) btn.disabled = true;
-  const soil = await soilTemp(j), now = new Date().toISOString();
-  const okf = await act(j, { status: "done", endAt: now, crewNames: ((disp[j.id] || {}).crew || []).slice(), photoWaived: false, rep: { ...r, status: "ready", readyAt: now, readyBy: myName, soil } }, btn);
+  const { soil, weather } = await fieldWx(j), now = new Date().toISOString();
+  const okf = await act(j, { status: "done", endAt: now, crewNames: ((disp[j.id] || {}).crew || []).slice(), photoWaived: false, rep: { ...r, status: "ready", readyAt: now, readyBy: myName, soil, weather } }, btn);
   if (okf) { finishing = null; closeDetail(); }   // back to the list, where the next job waits
   toTop();
 }
@@ -723,21 +725,24 @@ async function repSend(j, btn) {
   if (!(r.photos || []).length) { alert("Add at least 1 after photo before sending the report."); return; }
   if (!filled && !confirm("The report is empty. Send the customer a short message with no summary?")) return;
   if (btn) btn.disabled = true;
-  const soil = await soilTemp(j);
-  await repSave(j, { status: "ready", readyAt: new Date().toISOString(), readyBy: myName, soil });
+  const { soil, weather } = await fieldWx(j);
+  await repSave(j, { status: "ready", readyAt: new Date().toISOString(), readyBy: myName, soil, weather });
 }
 // Shrinks the photo (long side 1200 px, JPEG) so it uploads fast on a cell signal.
 let WM = null;
 function loadWm() { if (!WM) WM = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = "watermark.png"; }); return WM; }
 // Soil temperature (Open-Meteo, 2.4 in deep, same source as the Home screen) for the job's town, taken when the report is sent.
-async function soilTemp(j) {
+const WX_CODES = { 0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain", 80: "Showers", 81: "Showers", 82: "Heavy showers", 95: "Thunderstorms", 96: "Thunderstorms", 99: "Thunderstorms" };   // same wording as the Home screen
+async function fieldWx(j) {   // soil temp and current conditions for the job's town (Open-Meteo, same source as Home)
   try {
     const mims = /mims/i.test(j.address || "");
-    const u = "https://api.open-meteo.com/v1/forecast?latitude=" + (mims ? "28.6633" : "28.6122") + "&longitude=" + (mims ? "-80.8445" : "-80.8076") + "&current=soil_temperature_6cm&temperature_unit=fahrenheit&timezone=America%2FNew_York";
+    const u = "https://api.open-meteo.com/v1/forecast?latitude=" + (mims ? "28.6633" : "28.6122") + "&longitude=" + (mims ? "-80.8445" : "-80.8076") + "&current=soil_temperature_6cm,temperature_2m,weather_code&temperature_unit=fahrenheit&timezone=America%2FNew_York";
     const x = await Promise.race([fetch(u).then(r => r.json()), new Promise((_, rej) => setTimeout(rej, 5000))]);
-    const t = Math.round(x.current.soil_temperature_6cm); return isNaN(t) ? "" : t;
-  } catch (e) { return ""; }
+    const t = Math.round(x.current.soil_temperature_6cm), a = Math.round(x.current.temperature_2m), c = WX_CODES[x.current.weather_code];
+    return { soil: isNaN(t) ? "" : t, weather: c && !isNaN(a) ? c + ", " + a + "°F" : "" };
+  } catch (e) { return { soil: "", weather: "" }; }
 }
+async function soilTemp(j) { return (await fieldWx(j)).soil; }
 function shrink(file) {
   return new Promise((res, rej) => {
     const rd = new FileReader();
