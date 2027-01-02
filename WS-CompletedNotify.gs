@@ -127,7 +127,6 @@ function nEmailHtml_(d) {
     (NOTIFY_LOGO_URL ? '<div style="text-align:center"><img src="' + NOTIFY_LOGO_URL + '" width="90" height="90" alt="WS Lawn Care Services" style="border-radius:12px"></div>' : '<h2 style="color:' + G + ';text-align:center">WS Lawn Care Services</h2>') +
     '<p style="font-size:14px">Hello ' + esc(d.firstName) + ',</p>' +
     '<p style="font-size:14px">We just completed work on your property' + (d.address ? ' at <b>' + esc(d.address) + '</b>' : '') + (d.date ? ' on ' + esc(d.date) : '') + '. Feel free to contact us with any questions or concerns.</p>' +
-    '<p style="text-align:center"><a href="' + NOTIFY_REVIEW_URL + '" style="background:#1e6b2e;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">How Did We Do?</a></p>' +
     (sum ? hr + '<div style="text-align:center;color:' + G + ';font-weight:bold;font-size:20px;margin-bottom:6px">Visit Summary</div>' + sum : '') +
     ((d.photoUrls || []).length && d.galleryKey ? '<p style="font-size:13px;margin-top:16px;text-align:center">&#128247; Photos from today\'s visit are ready to view.</p><p style="text-align:center;margin:10px 0"><a href="' + NOTIFY_SHORT + '/v/?k=' + d.galleryKey + '&c=e" style="background:#1e6b2e;color:#fff;padding:10px 20px;border-radius:4px;text-decoration:none;display:inline-block;font-size:13px;font-weight:bold">View Your Visit Photos</a></p>' : '') +
     hr + '<div style="color:' + G + ';font-weight:bold;font-size:14px">Anything You Need To Tell Us?</div>' +

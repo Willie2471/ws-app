@@ -101,7 +101,7 @@ textarea{min-height:64px;resize:vertical}
 /* ----- SA-style layout (list rows, job screen, day picker) in the WS green ----- */
 body{padding:0 0 calc(24px + env(safe-area-inset-bottom))}
 .wrap{padding:0}
-.cbar{margin:0;border-radius:0;border-left:0;border-right:0}
+.cbar{margin:0;border-radius:0;border-left:0;border-right:0;padding-right:72px}   /* keeps Clock in clear of the profile photo that floats at the top right */
 .seg{display:flex;justify-content:center;gap:0;padding:12px 0 10px;background:#fff}
 .seg button{border:0;background:#fff;color:#8A9A90;font-weight:800;font-size:.95rem;letter-spacing:.03em;padding:8px 24px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line)}
 .seg button.on{background:var(--g);color:#fff;box-shadow:none}
@@ -784,8 +784,13 @@ function annotate(file) {
           g.strokeStyle = g.fillStyle = "#ff1f1f"; g.lineWidth = lw; g.lineCap = g.lineJoin = "round";
           if (m.t === "pen") { g.beginPath(); m.pts.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); if (m.pts.length === 1) g.lineTo(m.pts[0].x + .1, m.pts[0].y); g.stroke(); }
           else if (m.t === "text") {
-            const fs = lw * 6; g.font = "bold " + fs + "px Arial, sans-serif"; g.textBaseline = "middle"; g.lineJoin = "round";
-            g.lineWidth = Math.max(3, fs / 5); g.strokeStyle = "#fff"; g.strokeText(m.s, m.a.x, m.a.y); g.fillStyle = "#ff1f1f"; g.fillText(m.s, m.a.x, m.a.y);
+            const fs = lw * 6, mg = Math.round(fs * .5); g.font = "bold " + fs + "px Arial, sans-serif"; g.textBaseline = "middle"; g.lineJoin = "round"; g.textAlign = "left";
+            // wrap to the photo's width and keep the whole block inside the picture
+            const lines = []; let ln = ""; m.s.split(/\s+/).forEach(wd => { const t = ln ? ln + " " + wd : wd; if (ln && g.measureText(t).width > w - mg * 2) { lines.push(ln); ln = wd; } else ln = t; }); if (ln) lines.push(ln);
+            const bw = Math.min(w - mg * 2, Math.max(...lines.map(l => g.measureText(l).width))), lh = fs * 1.2, bh = lines.length * lh;
+            const x0 = Math.max(mg, Math.min(m.a.x, w - bw - mg)), y0 = Math.max(mg + lh / 2, Math.min(m.a.y, h - bh + lh / 2 - mg));
+            g.lineWidth = Math.max(3, fs / 5);
+            lines.forEach((l, i) => { g.strokeStyle = "#fff"; g.strokeText(l, x0, y0 + i * lh); g.fillStyle = "#ff1f1f"; g.fillText(l, x0, y0 + i * lh); });
           }
         }
         function redraw() { g.drawImage(base, 0, 0); marks.forEach(draw); if (cur) draw(cur); }
@@ -794,7 +799,7 @@ function annotate(file) {
           e.preventDefault(); const q = pt(e);
           if (tool === "text") {                                  // tap where the words go, type, press Enter or tap away
             const old = ov.querySelector(".antxt"); if (old) old.blur();
-            const inp = document.createElement("input"); inp.className = "antxt"; inp.type = "text"; inp.maxLength = 60; inp.placeholder = "Type here";
+            const inp = document.createElement("input"); inp.className = "antxt"; inp.type = "text"; inp.maxLength = 120; inp.placeholder = "Type here";
             inp.style.cssText = "position:fixed;left:" + Math.max(8, Math.min(e.clientX, window.innerWidth - 220)) + "px;top:" + Math.max(60, e.clientY - 20) + "px;width:210px;font-size:18px;padding:8px 10px;border:2px solid #21A348;border-radius:8px;z-index:10000";
             let fin = false; const done = () => { if (fin) return; fin = true; const v = inp.value.trim(); inp.remove(); if (v) { marks.push({ t: "text", a: q, s: v }); redraw(); } };
             inp.addEventListener("keydown", k => { if (k.key === "Enter") done(); }); inp.addEventListener("blur", done);
