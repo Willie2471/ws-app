@@ -73,7 +73,7 @@ textarea{min-height:64px;resize:vertical}
 .cbar.in{background:#E8F6EC;border-color:#BFE3C9;color:var(--gd)}
 .cbar.out{background:#FEF3C7;border-color:#F6D58B;color:#7C2D12}
 .cbar small{font-weight:500;opacity:.85}
-.cbar .go{font-size:.8rem;text-decoration:underline;white-space:nowrap}
+.cbar .cgo{font-size:.8rem;text-decoration:underline;white-space:nowrap}
 #clockov{position:fixed;inset:0;z-index:60;background:var(--bg,#F4F7F4);display:none;flex-direction:column}
 #clockov.on{display:flex}
 #clockov .ctop{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line);font-weight:800}
@@ -105,7 +105,7 @@ body{padding:0 0 calc(92px + env(safe-area-inset-bottom))}
 .seg{display:flex;justify-content:center;gap:0;padding:12px 0 10px;background:#fff}
 .seg button{border:0;background:#fff;color:#8A9A90;font-weight:800;font-size:.95rem;letter-spacing:.03em;padding:8px 24px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line)}
 .seg button.on{background:var(--g);color:#fff;box-shadow:none}
-.seg button:first-child{margin-right:-6px;position:relative;z-index:1}
+.seg{gap:8px}
 .datebar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#EDEFEE;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .datebar .dsel{flex:1;background:none;border:0;text-align:center;padding:2px 0;color:var(--tx)}
 .datebar .dsel small{display:block;font-size:.7rem;color:#6B7A70;letter-spacing:.05em}
@@ -457,7 +457,7 @@ function detailHtml(j, n, ro) {
   const card = '<section class="dcard"><div class="dtop">' + pinSvg(n, st) + '<div class="dcli">' + esc(j.client) + (sa ? '<div class="dpills">' + sa + "</div>" : "") + "</div></div>" +
     (j.address ? '<a class="daddr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + esc(ap.street + (ap.city ? ", " + ap.city : "")) + "</a>" : "") +
     '<div class="rbs">' + (tel ? '<a class="rb" href="tel:' + esc(tel) + '"><i>' + IC.call + '</i>Call</a><a class="rb" href="sms:' + esc(tel) + '"><i>' + IC.text + "</i>Text</a>" : "") +
-    (j.address ? '<a class="rb" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener"><i>' + IC.nav + "</i>Directions</a>" : "") + "</div></section>";
+    "</div></section>";
   let clock = "";
   if (st === "running") clock = '<div class="clock" data-run="' + esc(v.startAt) + '">Started ' + esc(timeET(v.startAt)) + ' · <span class="el">' + hm(mins(v.startAt, new Date().toISOString())) + '</span><small> on site</small></div>';
   if (st === "done") clock = '<div class="clock">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (bud > 0 ? "<small> (budget " + bud + " h)</small>" : "") + "</div>";
@@ -567,8 +567,8 @@ function clockBar() {
   if (myPunches === null) { b.hidden = true; return; }
   const m = myPunches.filter(p => !p.voided).sort((a, b) => a.at < b.at ? -1 : 1), last = m[m.length - 1];
   b.hidden = false;
-  if (last && last.type === "in") { b.className = "cbar in"; b.innerHTML = '<span>● Clocked in <small>since ' + esc(timeET(last.at)) + '</small></span><span class="go">Clock out</span>'; }
-  else { b.className = "cbar out"; b.innerHTML = '<span>Not clocked in <small>' + (last ? "(clocked out " + esc(timeET(last.at)) + ")" : "") + '</small></span><span class="go">Clock in</span>'; }
+  if (last && last.type === "in") { b.className = "cbar in"; b.innerHTML = '<span>● Clocked in <small>since ' + esc(timeET(last.at)) + '</small></span><span class="cgo">Clock out</span>'; }
+  else { b.className = "cbar out"; b.innerHTML = '<span>Not clocked in <small>' + (last ? "(clocked out " + esc(timeET(last.at)) + ")" : "") + '</small></span><span class="cgo">Clock in</span>'; }
 }
 function openClock() { const f = $("clockfr"); if (!f.getAttribute("src")) f.src = "pinclock.html?embed=1"; $("clockov").classList.add("on"); }
 function closeClock() { $("clockov").classList.remove("on"); }
