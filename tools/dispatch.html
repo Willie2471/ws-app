@@ -122,7 +122,8 @@ h1{margin:0;font-size:1.5rem;letter-spacing:-.01em}
 <body>
 <input type="file" id="cnpicker" accept="image/*" capture="environment" hidden>
 <div class="wrap">
-  <div class="vtabs" id="vtabs"><button class="btn" data-vt="d">Dispatch</button><button class="btn alt" data-vt="e">End of day</button></div>
+  <div class="vtabs" id="vtabs"><button class="btn" data-vt="d">Dispatch</button><button class="btn alt" data-vt="e">End of day</button><button class="btn alt" data-vt="c">Calendar</button></div>
+  <div id="calwrap" style="display:none"><iframe id="calfr" title="Work Calendar" style="width:100%;height:calc(100vh - 64px);border:0"></iframe></div>
   <div id="eodwrap" style="display:none"><iframe id="eodfr" title="End of day" style="width:100%;height:calc(100vh - 64px);border:0"></iframe></div>
   <div class="top">
     <div><h1>Dispatch</h1><div class="sub">Set times, assign crews and dispatch jobs. Customers get their notice the day before.</div></div>
@@ -761,14 +762,16 @@ try {
 (function () {
   var wrap = document.querySelector(".wrap"), fr = document.getElementById("eodfr");
   function show(v) {
-    var eod = v === "e";
-    Array.prototype.forEach.call(wrap.children, function (c) { if (c.id === "vtabs") return; c.style.display = c.id === "eodwrap" ? (eod ? "block" : "none") : (eod ? "none" : ""); });
+    var eod = v === "e", cal = v === "c", calfr = document.getElementById("calfr");
+    Array.prototype.forEach.call(wrap.children, function (c) { if (c.id === "vtabs") return; c.style.display = c.id === "eodwrap" ? (eod ? "block" : "none") : c.id === "calwrap" ? (cal ? "block" : "none") : (eod || cal ? "none" : ""); });
     Array.prototype.forEach.call(document.querySelectorAll("#vtabs .btn"), function (b) { b.classList.toggle("alt", b.dataset.vt !== v); });
     if (eod && !fr.getAttribute("src")) fr.src = "dayclose.html?embed=1";
+    if (cal && !calfr.getAttribute("src")) calfr.src = "calendar.html?embed=1";
     window.scrollTo(0, 0);
   }
   document.getElementById("vtabs").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) show(b.dataset.vt); });
   if (location.hash === "#eod") show("e");
+  if (location.hash === "#cal") show("c");
 })();
 </script>
 </body>

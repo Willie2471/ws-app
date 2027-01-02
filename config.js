@@ -23,7 +23,7 @@ export const TOOLS = [
   { id: "maintenance", name: "Maintenance",         icon: "🔧", url: "https://willie2471.github.io/Maintenance-Dashboard/", native: "tools/maintenance.html", adminOnly: false },
   { id: "quick-add",   name: "Quick Add",           icon: "⚡", url: "https://willie2471.github.io/Quick-Add/", native: "tools/quick-add.html", adminOnly: false, navHide: true },
   { id: "survey",      name: "Field Survey",        icon: "📋", url: "https://willie2471.github.io/Survey/", native: "tools/survey.html", adminOnly: false },
-  { id: "calendar",    name: "Work Calendar",     icon: "🗓️", url: "", native: "tools/calendar.html", adminOnly: false },
+  { id: "calendar",    name: "Work Calendar",     icon: "🗓️", url: "", native: "tools/calendar.html", adminOnly: false, navHide: true },
   { id: "crew",        name: "Crew",                icon: "🚚", url: "", native: "tools/crew.html", adminOnly: false, alwaysOn: true },
   { id: "pinclock",    name: "Time Clock",          icon: "⏰", url: "", native: "tools/pinclock.html", adminOnly: false, alwaysOn: true, navHide: true },
   { id: "dispatch",    name: "Dispatch",            icon: "🧭", url: "", native: "tools/dispatch.html", adminOnly: false, officeOnly: true },
