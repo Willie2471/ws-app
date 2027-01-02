@@ -104,6 +104,7 @@ summary{font-weight:800;color:var(--gd);font-size:14px;padding:8px 0;cursor:poin
 </style>
 <script src="../firebase-config.js"></script>
 <script src="../ws-auth.js"></script>
+<script src="../supply-photos.js"></script>
 </head>
 <body>
 <header class="top">
@@ -184,6 +185,11 @@ summary{font-weight:800;color:var(--gd);font-size:14px;padding:8px 0;cursor:poin
       <div class="row2">
         <div class="f"><label for="s-store">Store</label><input id="s-store" list="store-list" placeholder="Home Depot" autocomplete="off"></div>
         <div class="f"><label for="s-method">How</label><select id="s-method"><option value="pickup">Pick up</option><option value="order">Order online</option></select></div>
+      </div>
+      <div class="f"><label>Photos (optional)</label>
+        <button type="button" class="btn sec ph-add" style="width:auto;padding:0 16px" onclick="document.getElementById('s-photo').click()">&#128247; Add photos</button>
+        <input type="file" id="s-photo" accept="image/*" multiple style="display:none">
+        <div class="supics" id="s-pics"></div>
       </div>
       <div class="f"><button type="button" class="toggle" id="s-urgent" data-act="toggle-urgent"><span id="s-urgent-ic">&#9898;</span> Mark urgent</button></div>
       <details>
@@ -480,7 +486,20 @@ function setUrgent(v) {
   $('s-urgent').classList.toggle('on', v);
   $('s-urgent-ic').innerHTML = v ? '&#128293;' : '&#9898;';
 }
+var SPICS = [];
+function showSupplyPics() { var b = $('s-pics'); b.innerHTML = WSSupply.thumbs(SPICS, true); WSSupply.hydrate(b); }
+$('s-photo').addEventListener('change', function () {
+  var list = Array.prototype.slice.call(this.files || []), room = WSSupply.MAX - SPICS.length;
+  this.value = '';
+  if (list.length > room) toast('Up to ' + WSSupply.MAX + ' photos per item');
+  list.slice(0, Math.max(0, room)).forEach(function (f) {
+    var into = SPICS;
+    WSSupply.add(f).then(function (n) { if (into === SPICS && SPICS.length < WSSupply.MAX) { SPICS.push(n); showSupplyPics(); } }, function () { toast('That photo could not be read'); });
+  });
+});
+$('s-pics').addEventListener('click', function (ev) { var n = ev.target.getAttribute('data-suprm'); if (!n) return; SPICS = SPICS.filter(function (x) { return x !== n; }); showSupplyPics(); });
 function clearSupply() {
+  SPICS = []; showSupplyPics();
   ['s-name', 's-unit', 's-store', 's-due', 's-notes'].forEach(function (i) { $(i).value = ''; });
   $('s-qty').value = '1'; $('s-method').value = 'pickup'; setUrgent(false);
 }
@@ -495,15 +514,16 @@ function submitSupply() {
   var rec = {
     id: 'sp' + Date.now().toString(36) + Math.random().toString(36).substr(2, 5), kind: 'item', name: name,
     qty: $('s-qty').value.trim(), unit: $('s-unit').value.trim(), store: $('s-store').value.trim(), location: '',
-    due: $('s-due').value, priority: sUrgent ? 'urgent' : 'normal', orderNo: '', notes: notes,
+    due: $('s-due').value, priority: sUrgent ? 'urgent' : 'normal', orderNo: '', notes: WSSupply.join(notes, SPICS),
     method: $('s-method').value, url: '', status: 'needed', created: now, updatedAt: now
   };
+  rec.orderNo = WSSupply.orderNo(rec.id);
   var st = rec.store;
   if (st && D.stores.map(function (s) { return s.toLowerCase(); }).indexOf(st.toLowerCase()) < 0) D.stores.push(st);
   enqueue('supply', rec, '🛒', name + (rec.qty ? ' - ' + rec.qty + (rec.unit ? ' ' + rec.unit : '') : ''), (rec.store || 'No store') + (sUrgent ? ' - URGENT' : ''));
   clearSupply();
   lastKind = 'supply';
-  finish('Added to list', name, 'Add another');
+  finish('Added to list', name + ' - ' + rec.orderNo, 'Add another');
 }
 
 /* ---------- queue + sync ---------- */

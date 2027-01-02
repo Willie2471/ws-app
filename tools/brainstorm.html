@@ -308,6 +308,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .katt .arow { padding-right: 72px; }
 .katt .arow.done { background: rgba(200,240,210,.75); }
 .katt .arow.done .atx { text-decoration: line-through; opacity: .65; }
+.katt .atype { display: block; margin-top: 5px; max-width: 100%; min-height: 30px; font: inherit; font-size: 12px; border: 1px solid rgba(0,0,0,.25); border-radius: 6px; background: #fff; color: #2A2616; }
 .katt .arow .nx { margin-top: 6px; }
 
 /* Mind map layer */
@@ -3612,6 +3613,39 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
   }
 
   var attOpen = {};
+  // Type picker on a note inside a project card: change its category, or turn it into a to-do (subtask) on the card.
+  function typeSel(card, x) {
+    var s = document.createElement('select');
+    s.className = 'atype';
+    s.setAttribute('aria-label', 'Note type');
+    CATS.forEach(function (c) { var o = h('option', '', c.label); o.value = c.id; s.appendChild(o); });
+    var td = h('option', '', '\u2611 To-do on this project'); td.value = '_todo'; s.appendChild(td);
+    s.value = x.cat;
+    s.addEventListener('change', function () {
+      if (state.notes.indexOf(x) < 0) return;
+      attOpen[card.id] = true;
+      if (s.value !== '_todo') {
+        pushUndo();
+        x.cat = s.value;
+        var el = els.get(x.id); if (el) paint(x, el);
+        counts(); save(); renderKanban();
+        toast('Changed to ' + catById(x.cat).label, 'Undo', undo);
+        return;
+      }
+      var text = String(x.text || '').replace(/\s*[\r\n]+\s*/g, ' ').trim(), why = '';
+      if (!text) why = 'Write something in the note first.';
+      else if (text.length > 160) why = 'A to-do holds 160 characters. Shorten the note first.';
+      else if ((x.chk || []).length || (x.img || []).length) why = 'This note has subtasks or screenshots, so it stays a note.';
+      else if ((card.chk || []).length >= MAX_CHK) why = 'Up to ' + MAX_CHK + ' to-dos per project.';
+      if (why) { s.value = x.cat; toast(why); return; }
+      pushUndo();
+      card.chk = (card.chk || []).concat([{ t: text, d: x.dn ? 1 : 0 }]);
+      removeNoteLocal(x);
+      counts(); save(); renderKanban();
+      toast('Moved to this project\u2019s to-dos', 'Undo', undo);
+    });
+    return s;
+  }
   function makeAttached(card) {
     var box = h('div', 'katt');
     var list = attachedTo(card);
@@ -3627,6 +3661,7 @@ bmRlckFsbCgpOwogIH0pOwp9KTsKCjwvc2NyaXB0Pgo8L2JvZHk+CjwvaHRtbD4K
       atx.title = 'Click to edit this note';
       row.appendChild(atx);
       if (x.ts) row.appendChild(h('div', 'awhen', stamp(x.ts)));
+      row.appendChild(typeSel(card, x));
       var ed = h('button', 'aedit', '\u270E');
       ed.type = 'button';
       ed.title = 'Edit this attached note';

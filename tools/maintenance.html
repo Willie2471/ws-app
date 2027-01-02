@@ -402,6 +402,7 @@ input,select,textarea{font-size:16px!important}
 <body>
 <script src="../firebase-config.js"></script>
 <script src="../ws-auth.js"></script>
+<script src="../supply-photos.js"></script>
 <div class="app">
 <div class="main">
   <div class="hdr no-print">
@@ -566,11 +567,15 @@ input,select,textarea{font-size:16px!important}
               <div class="fg full"><label>Repeat every <span class="sup-opt">(optional)</span></label>
                 <div class="sup-inline"><input id="sp-rep" type="number" min="0" step="1" placeholder="0"><select id="sp-repu"><option value="days">days</option><option value="weeks">weeks</option><option value="months" selected>months</option></select></div></div>
             </div>
+            <div style="margin-top:10px">
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer">&#128247; Add photos<input type="file" id="sp-photo" accept="image/*" multiple style="display:none"></label>
+              <div class="supics" id="sp-pics"></div>
+            </div>
             <details class="sup-det"><summary>More details</summary>
               <div class="fgrid" style="margin-top:10px">
                 <div class="fg full"><label>Pickup spot / branch</label><input id="sp-loc" placeholder="e.g. Pro Desk" autocomplete="off"></div>
                 <div class="fg full"><label>Order link</label><input id="sp-url" placeholder="https://amazon.com/..." autocomplete="off"></div>
-                <div class="fg full"><label>Order #</label><input id="sp-order" autocomplete="off"></div>
+                <div class="fg full"><label>Order #</label><input id="sp-order" autocomplete="off" placeholder="Filled in automatically"></div>
                 <div class="fg full"><label>Notes</label><textarea id="sp-notes" rows="2"></textarea></div>
                 <div class="fg full"><label class="sup-chkl"><input type="checkbox" id="sp-urgent"> &#128293; Mark urgent</label></div>
               </div>
@@ -2108,6 +2113,7 @@ function supAutoRepeat(){
     var id='rep_'+s.id+'_'+s.nextDue;
     if(supFind(id)||SUP_DQ.indexOf(id)>=0)return;
     var rec={id:id,kind:'item',name:s.name,qty:s.qty||'1',unit:s.unit||'',store:s.store||'',location:'',due:s.nextDue,priority:'normal',orderNo:'',notes:'',method:s.method||'pickup',url:s.url||'',status:'needed',stapleId:s.id,rep:1,created:new Date().toISOString()};
+    rec.orderNo=WSSupply.orderNo(id,s.nextDue);
     SUP.push(rec);supTouch(rec);made++;
   });
   if(made)toast(made+' repeat order'+(made===1?'':'s')+' added to Supplies');
@@ -2131,24 +2137,36 @@ function supBuildLists(){
   var sl=supEl('sp-store-list');
   if(sl)sl.innerHTML=supKind('store').filter(function(s){return s.name;}).map(function(s){return '<option value="'+supEsc(s.name)+'">';}).join('');
 }
+var SUP_PICS=[];
+function supShowPics(){var b=supEl('sp-pics');b.innerHTML=WSSupply.thumbs(SUP_PICS,true);WSSupply.hydrate(b);}
+function supAddPics(files){
+  var list=Array.prototype.slice.call(files||[]),room=WSSupply.MAX-SUP_PICS.length;
+  if(list.length>room)toast('Up to '+WSSupply.MAX+' photos per item');
+  list.slice(0,Math.max(0,room)).forEach(function(f){
+    var into=SUP_PICS;
+    WSSupply.add(f).then(function(n){if(into===SUP_PICS&&SUP_PICS.length<WSSupply.MAX){SUP_PICS.push(n);supShowPics();}},function(){toast('That photo could not be read');});
+  });
+}
 function supClearForm(){
+  SUP_PICS=[];supShowPics();
   ['sp-name','sp-unit','sp-store','sp-loc','sp-due','sp-order','sp-notes','sp-url','sp-rep'].forEach(function(id){supEl(id).value='';});
   supEl('sp-qty').value='1';supEl('sp-method').value='pickup';supEl('sp-repu').value='months';supEl('sp-urgent').checked=false;
 }
 function supSubmit(){
   var name=supEl('sp-name').value.trim();
   if(!name){alert('Enter an item name.');supEl('sp-name').focus();return;}
-  var obj={name:name,qty:supEl('sp-qty').value.trim(),unit:supEl('sp-unit').value.trim(),store:supEl('sp-store').value.trim(),location:supEl('sp-loc').value.trim(),due:supEl('sp-due').value,priority:supEl('sp-urgent').checked?'urgent':'normal',orderNo:supEl('sp-order').value.trim(),method:supEl('sp-method').value,url:supCleanUrl(supEl('sp-url').value),notes:supEl('sp-notes').value.trim()};
+  var obj={name:name,qty:supEl('sp-qty').value.trim(),unit:supEl('sp-unit').value.trim(),store:supEl('sp-store').value.trim(),location:supEl('sp-loc').value.trim(),due:supEl('sp-due').value,priority:supEl('sp-urgent').checked?'urgent':'normal',orderNo:supEl('sp-order').value.trim(),method:supEl('sp-method').value,url:supCleanUrl(supEl('sp-url').value),notes:WSSupply.join(supEl('sp-notes').value,SUP_PICS)};
   var rec=SUP_EDIT?supFind(SUP_EDIT):null;
   if(rec){for(var k in obj)rec[k]=obj[k];toast('Item updated');}
   else{obj.id=supUid();obj.kind='item';obj.status='needed';obj.created=new Date().toISOString();rec=obj;SUP.push(rec);toast('Added to list');}
+  if(!rec.orderNo)rec.orderNo=WSSupply.orderNo(rec.id);
   supApplyRepeat(rec);supEnsureStore(obj.store);supTouch(rec);supCancelEdit();supAutoRepeat();renderSupplies();
 }
 function supEdit(id){
   var it=supFind(id);if(!it)return;SUP_EDIT=id;
   supEl('sp-name').value=it.name||'';supEl('sp-qty').value=it.qty||'';supEl('sp-unit').value=it.unit||'';
   supEl('sp-store').value=it.store||'';supEl('sp-loc').value=it.location||'';supEl('sp-due').value=it.due||'';supEl('sp-urgent').checked=it.priority==='urgent';
-  supEl('sp-order').value=it.orderNo||'';supEl('sp-method').value=it.method||'pickup';supEl('sp-url').value=it.url||'';supEl('sp-notes').value=it.notes||'';
+  supEl('sp-order').value=it.orderNo||'';supEl('sp-method').value=it.method||'pickup';supEl('sp-url').value=it.url||'';var sp=WSSupply.split(it.notes);supEl('sp-notes').value=sp.text;SUP_PICS=sp.pics;supShowPics();
   var ls=it.stapleId?supFind(it.stapleId):null;
   supEl('sp-rep').value=(it.rep&&supIsRepeat(ls))?ls.repeatEvery:'';supEl('sp-repu').value=(ls&&ls.repeatUnit)||'months';
   supEl('sp-form-title').textContent='Edit item';
@@ -2182,7 +2200,7 @@ function supMarkBought(it){
 }
 function supReorder(id){
   var it=supFind(id);if(!it)return;
-  var c=supNorm(it);c.id=supUid();c.status='needed';c.due='';c.orderNo='';c.pickedAt='';c.rep=0;c.advanced=0;c.created=new Date().toISOString();
+  var c=supNorm(it);c.id=supUid();c.status='needed';c.due='';c.orderNo='';c.pickedAt='';c.rep=0;c.advanced=0;c.created=new Date().toISOString();c.orderNo=WSSupply.orderNo(c.id);
   SUP.push(c);supTouch(c);renderSupplies();toast(it.name+' added again');
 }
 function supPickGroup(idx){
@@ -2231,6 +2249,7 @@ function supAddStaple(id){
   var s=supFind(id);if(!s)return;
   if(supOpen().some(function(i){return String(i.name).toLowerCase()===String(s.name).toLowerCase();})&&!confirm('"'+s.name+'" is already on the list. Add another?'))return;
   var rec={id:supUid(),kind:'item',name:s.name,qty:s.qty||'1',unit:s.unit||'',store:s.store||'',location:'',due:'',priority:'normal',orderNo:'',notes:'',method:s.method||'pickup',url:s.url||'',rep:supIsRepeat(s)?1:0,status:'needed',stapleId:s.id,created:new Date().toISOString()};
+  rec.orderNo=WSSupply.orderNo(rec.id);
   SUP.push(rec);supTouch(rec);renderSupplies();toast(s.name+' added to list');
 }
 
@@ -2290,7 +2309,7 @@ function supItemHtml(it){
   return '<div class="sup-item st-'+it.status+(it.priority==='urgent'&&it.status!=='picked'?' urgent':'')+'">'
     +'<div class="sup-info"><div class="sup-title">'+(it.priority==='urgent'?'&#128293; ':'')+supEsc(it.name)+(it.qty?'<span class="sup-qty">'+supEsc(it.qty)+' '+supEsc(it.unit||'')+'</span>':'')+'</div>'
     +(meta.length?'<div class="sup-meta">'+meta.join('<span>&middot;</span>')+'</div>':'')
-    +(it.notes?'<div class="sup-note">'+supEsc(it.notes)+'</div>':'')+'</div>'
+    +(WSSupply.split(it.notes).text?'<div class="sup-note">'+supEsc(WSSupply.split(it.notes).text)+'</div>':'')+(WSSupply.split(it.notes).pics.length?'<div class="supics">'+WSSupply.thumbs(WSSupply.split(it.notes).pics)+'</div>':'')+'</div>'
     +'<div class="sup-act"><select data-sact="status" data-id="'+id+'">'+opt('needed','To get')+opt('ordered','Ordered')+opt('picked','Done')+'</select>'
     +(it.status==='picked'?'<button class="btn btn-secondary btn-xs" data-sact="reorder" data-id="'+id+'" title="Add to the list again">&#10227;</button>':'')
     +'<button class="btn btn-secondary btn-xs" data-sact="edit" data-id="'+id+'" title="Edit">&#9998;</button>'
@@ -2311,6 +2330,7 @@ function supRenderList(){
       +(SUP_GROUP_IDS[idx].length>1?'<button class="btn btn-secondary btn-xs no-print" data-sact="pickgroup" data-id="'+idx+'">All done</button>':'')+'</div>'
       +g.map(supItemHtml).join('');
   }).join('');
+  WSSupply.hydrate(supEl('sp-list'));
 }
 
 /* ---------- print / copy / email: open items by store, no prices ---------- */
@@ -2328,7 +2348,9 @@ function supItemLine(it){
   if(it.location)b.push('at '+it.location);
   if(it.orderNo)b.push('order # '+it.orderNo);
   var s=b.join(' | ');
-  if(it.notes)s+=' ('+String(it.notes).replace(/\s*\n\s*/g,'; ')+')';
+  var np=WSSupply.split(it.notes);
+  if(np.text)s+=' ('+np.text.replace(/\s*\n\s*/g,'; ')+')';
+  if(np.pics.length)s+=' [photo in app]';
   return s;
 }
 function supListText(){
@@ -2444,6 +2466,8 @@ function initSupplies(){
     else if(t.getAttribute('data-sfield'))supStoreEdit(t.getAttribute('data-id'),t.getAttribute('data-sfield'),t.value);
     else if(t.id==='sp-import')supImport(t.files&&t.files[0]);
   });
+  supEl('sp-photo').addEventListener('change',function(){supAddPics(this.files);this.value='';});
+  supEl('sp-pics').addEventListener('click',function(ev){var n=ev.target.getAttribute('data-suprm');if(!n)return;SUP_PICS=SUP_PICS.filter(function(x){return x!==n;});supShowPics();});
   supSeed();
   supAutoRepeat();
   supBadge();
