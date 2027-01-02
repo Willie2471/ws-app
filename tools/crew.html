@@ -471,6 +471,10 @@ function detailHtml(j, n, ro) {
   const hb = '<div class="dbox"><b>Job History</b><span>' + (h === undefined || h === null ? "Loading…" : h.last ? "Last Visit: " + mdy(h.last) : "First visit here") + '</span></div><div class="dbox"><b>Upcoming Jobs</b><span>' + (nx ? "Next Job: " + mdy(nx) : "None scheduled") + "</span></div>";
   const nl = noticeLines(v, timeET).map(t => '<div class="sync">📣 ' + esc(t) + "</div>").join("");
   if (ro) return '<article class="jobd ' + st + '" id="j_' + jid + '">' + head + card + notesBox(j) + jd + svc + clock + driveHtml(v) + nl + (nn ? '<h4 class="sec">NOTE FOR THE OFFICE</h4><div class="notebox">' + esc(nn) + "</div>" : "") + hb + histHtml(j) + '<div class="note off">View only. A job can be worked on the day it is scheduled.</div></article>';
+  if (st === "running" && finishing === j.id) {   // next step after Finish: the visit report is the only thing on screen
+    const nd = ((v.rep || {}).photos || []).length >= MIN_PICS ? '<div class="need ok">✔ Photos done. Tap Finish job below.</div>' : '<div class="need">Add at least ' + MIN_PICS + " after photo to finish (" + (((v.rep || {}).photos || []).length) + " of " + MIN_PICS + " so far).</div>";
+    return '<article class="jobd running" id="j_' + jid + '"><div class="dhead"><button class="back" data-finback="1" aria-label="Back to the job">←</button><h2>Visit report</h2></div><div class="sync" style="margin:12px 14px 0">' + esc(j.client) + " · " + esc(ap.street) + "</div>" + repHtml(j, v, "running") + nd + (v._pending ? '<div class="sync wait">⏳ Waiting for signal. It will save by itself.</div>' : "") + "</article>";
+  }
   let acts = "";
   if (st === "todo") acts = '<button class="btn warn" data-skip="' + jid + '">Skip</button><button class="btn alt" data-notice="' + jid + '">📣 Tell customer</button>';
   else if (st === "running") acts = finishing === j.id ? "" : '<button class="btn big stop" data-stop="' + jid + '">■ Finish job</button>';   // started job: no Skip / Tell customer. Use the pet waste notice and the notes in the report; the office handles exceptions in Dispatch
