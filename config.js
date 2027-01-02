@@ -25,7 +25,7 @@ export const TOOLS = [
   { id: "survey",      name: "Field Survey",        icon: "📋", url: "https://willie2471.github.io/Survey/", native: "tools/survey.html", adminOnly: false },
   { id: "calendar",    name: "Work Calendar",     icon: "🗓️", url: "", native: "tools/calendar.html", adminOnly: false },
   { id: "crew",        name: "Crew",                icon: "🚚", url: "", native: "tools/crew.html", adminOnly: false, alwaysOn: true },
-  { id: "pinclock",    name: "Time Clock",          icon: "⏰", url: "", native: "tools/pinclock.html", adminOnly: false, alwaysOn: true },
+  { id: "pinclock",    name: "Time Clock",          icon: "⏰", url: "", native: "tools/pinclock.html", adminOnly: false, alwaysOn: true, navHide: true },
   { id: "dispatch",    name: "Dispatch",            icon: "🧭", url: "", native: "tools/dispatch.html", adminOnly: false, officeOnly: true },
   { id: "leads",       name: "Leads",               icon: "📥", url: "", native: "tools/leads.html", adminOnly: false, officeOnly: true },
   { id: "dayclose",    name: "Day Close",           icon: "✅", url: "", native: "tools/dayclose.html", adminOnly: false, officeOnly: true, navHide: true },
