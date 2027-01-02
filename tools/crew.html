@@ -99,7 +99,7 @@ textarea{min-height:64px;resize:vertical}
 .an .hint{color:#bbb;font-size:12px;text-align:center;padding:6px}
 
 /* ----- SA-style layout (list rows, job screen, day picker) in the WS green ----- */
-body{padding:0 0 calc(92px + env(safe-area-inset-bottom))}
+body{padding:0 0 calc(24px + env(safe-area-inset-bottom))}
 .wrap{padding:0}
 .cbar{margin:0;border-radius:0;border-left:0;border-right:0}
 .seg{display:flex;justify-content:center;gap:0;padding:12px 0 10px;background:#fff}
@@ -205,8 +205,6 @@ h4.sec{margin:20px 12px 8px;font-size:.95rem;letter-spacing:.03em;color:#555}
 .jobd>textarea{width:calc(100% - 24px)}
 .jobd .n{margin:10px 12px}
 .jobd>select{width:calc(100% - 24px);margin:8px 12px}
-#dock{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
-#dock button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:760px;margin:0 auto;border:0;border-radius:10px;background:var(--g);color:#fff;font-weight:800;font-size:1.05rem;letter-spacing:.06em;min-height:52px}
 </style>
 </head>
 <body>
@@ -218,7 +216,6 @@ h4.sec{margin:20px 12px 8px;font-size:.95rem;letter-spacing:.03em;color:#555}
   <div class="sum" id="sum"></div>
   <div id="list"></div>
 </div>
-<div id="dock" hidden><button data-resume="1">↻ RESUME DAY</button></div>
 <div id="clockov"><div class="ctop"><span>⏱ Time Clock</span><button class="btn alt" id="clockx" style="width:auto;min-height:38px;padding:6px 14px">Done</button></div><iframe id="clockfr" title="Crew Clock"></iframe></div>
 <input type="file" id="picker" accept="image/*" capture="environment" hidden>
 <input type="file" id="cnpicker" accept="image/*" capture="environment" hidden>
@@ -228,7 +225,6 @@ h4.sec{margin:20px 12px 8px;font-size:.95rem;letter-spacing:.03em;color:#555}
 document.addEventListener("DOMContentLoaded", () => { const x = document.getElementById("clockx"); if (x) x.addEventListener("click", () => { document.getElementById("clockov").classList.remove("on"); }); });
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { todaysTip } from "../tip.js";
 import { NOTICES, SKIP_REASONS, noticePatch, noticeSent, noticeLines, uploadNoticePhoto } from "../cnotice.js";
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, addDoc, runTransaction, serverTimestamp, onSnapshot, collection, query, where }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -257,7 +253,7 @@ const MIN_PICS = 1;                        // job id whose skip form is open
 const drafts = {};                          // typed-but-unsaved notes per job id (survive a re-render)
 try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { sheet = c.sheet; manual = c.manual || []; offline = true; } } catch {}
 const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify({ sheet, manual })); } catch {} };
-let selDate = null, openId = null, calOpen = false, calMonth = "", mapOn = false, events = [], cfgGeo = {}, listY = 0, forceY = null, resumeId = null;   // selDate: the day being viewed (null = today); openId: the job screen that is open
+let finishing = null, selDate = null, openId = null, calOpen = false, calMonth = "", mapOn = false, events = [], cfgGeo = {}, listY = 0, forceY = null;   // selDate: the day being viewed (null = today); openId: the job screen that is open
 const viewDate = () => selDate || todayET();
 
 /* ----- jobs for today: the Work Calendar's list (SA emailed reports) plus jobs added in the app ----- */
@@ -373,7 +369,7 @@ function repHtml(j, v, st) {
   else if (r.status === "nocontact") foot = '<div class="repst" style="color:var(--amber)">⚠ No email or phone on file for this customer, so nothing was sent. Tell the office.</div><button class="lnk" data-repedit="' + id + '">Edit and try again</button>';
   else if (r.status === "ready") foot = '<div class="repst q">⏳ Report queued. It goes to the customer within 5 minutes.</div>' + (st === "done" ? '<button class="lnk" data-repedit="' + id + '">Edit before it sends</button>' : "");
   else if (st === "done") foot = '<div class="acts"><button class="btn big" data-repsend="' + id + '"' + (busy ? " disabled" : "") + '>Send report to customer</button></div>';
-  else foot = '<div class="sync">Fill this in while you work. After you Finish, tap Send report.</div>';
+  else foot = '<div class="acts"><button class="btn big stop" data-dofinish="' + id + '"' + (busy ? " disabled" : "") + '>✔ Finish job and send report</button><button class="lnk" data-finback="1">Back to the job</button></div>';
   return '<details class="rep"' + (st === "running" || (st === "done" && !locked) ? " open" : "") + "><summary>Visit report for the customer" + (r.status === "sent" || r.status === "tested" ? " · sent" : r.status === "ready" ? " · queued" : "") + '</summary><div class="rb">' +
     "<label>Grass type</label>" + chips("grass", REP_GRASS) +
     "<label>Cut height (inches)</label>" + chips("height", REP_HEIGHTS) +
@@ -477,9 +473,9 @@ function detailHtml(j, n, ro) {
   if (ro) return '<article class="jobd ' + st + '" id="j_' + jid + '">' + head + card + notesBox(j) + jd + svc + clock + driveHtml(v) + nl + (nn ? '<h4 class="sec">NOTE FOR THE OFFICE</h4><div class="notebox">' + esc(nn) + "</div>" : "") + hb + histHtml(j) + '<div class="note off">View only. A job can be worked on the day it is scheduled.</div></article>';
   let acts = "";
   if (st === "todo") acts = '<button class="btn warn" data-skip="' + jid + '">Skip</button><button class="btn alt" data-notice="' + jid + '">📣 Tell customer</button>';
-  else if (st === "running") acts = '<button class="btn big stop" data-stop="' + jid + '">■ Finish and send report</button>';   // started job: no Skip / Tell customer. Use the pet waste notice and the notes in the report; the office handles exceptions in Dispatch
+  else if (st === "running") acts = finishing === j.id ? "" : '<button class="btn big stop" data-stop="' + jid + '">■ Finish job</button>';   // started job: no Skip / Tell customer. Use the pet waste notice and the notes in the report; the office handles exceptions in Dispatch
   else acts = '<button class="lnk" data-undo="' + jid + '">Undo</button>';
-  const need = st === "running" ? (((v.rep || {}).photos || []).length >= MIN_PICS ? '<div class="need ok">✔ Photos done. Tap Finish when the job is complete.</div>' : '<div class="need">Reminder: take ' + MIN_PICS + " after photos at the end of the job as proof (" + (((v.rep || {}).photos || []).length) + " of " + MIN_PICS + " so far).</div>") : "";
+  const need = st === "running" && finishing === j.id ? (((v.rep || {}).photos || []).length >= MIN_PICS ? '<div class="need ok">✔ Photos done. Tap Finish job below.</div>' : '<div class="need">Add at least ' + MIN_PICS + " after photo to finish (" + (((v.rep || {}).photos || []).length) + " of " + MIN_PICS + " so far).</div>") : "";
   let skip = "";
   const photoBox = (N, on) => !(N && N.photo && on) ? "" : '<div class="n"><small>Photo for the customer (' + (N.photo === "req" ? "required" : "optional") + ')</small>' +
     (cnp.busy ? '<div class="sync wait">⏳ Uploading the photo…</div>' : cnp.url ? '<div class="sync">✔ <a href="' + esc(cnp.url) + '" target="_blank" rel="noopener">Photo added</a> <button class="lnk" data-cnphoto="1">Retake</button></div>' : '<button type="button" class="addpic" data-cnphoto="1">📷 Add photo</button>') + "</div>";
@@ -498,7 +494,7 @@ function detailHtml(j, n, ro) {
       '<div class="acts"><button class="btn big" data-noticeok="' + jid + '">Send notice</button><button class="btn alt" data-noticeno="1">Cancel</button></div>';
   }
   const pend = v && v._pending ? '<div class="sync wait">⏳ Waiting for signal. It will save by itself.</div>' : (v ? '<div class="sync">Saved' + (v.byName ? " by " + esc(v.byName) : "") + "</div>" : "");
-  return '<article class="jobd ' + st + '" id="j_' + jid + '">' + head + card + notesBox(j) + jd + svc + clock + driveHtml(v) + hb + histHtml(j) + repHtml(j, v, st) + need +
+  return '<article class="jobd ' + st + '" id="j_' + jid + '">' + head + card + notesBox(j) + jd + svc + clock + driveHtml(v) + hb + histHtml(j) + repHtml(j, v, st === "running" && finishing !== j.id ? "todo" : st) + need +
     '<h4 class="sec">NOTE FOR THE OFFICE</h4><textarea data-note="' + jid + '" placeholder="Note for the office only. The customer never sees this (saved when you leave the box)">' + esc(nn) + "</textarea>" +
     '<div class="acts">' + acts + "</div>" + skip + nl + pend + "</article>";
 }
@@ -523,7 +519,7 @@ function calHtml(vd) {
   let c = '<div class="cal"><div class="calhd"><button data-calmove="-1" aria-label="Previous month">‹</button><b>' + MONTHS[m - 1] + " " + y + '</b><button data-calmove="1" aria-label="Next month">›</button></div><div class="calgrid">' + ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(x => "<small>" + x + "</small>").join("");
   for (let i = 0; i < pad; i++) c += "<span></span>";
   for (let d = 1; d <= dim; d++) { const iso = y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"); c += '<button class="cd' + (iso === vd ? " sel" : "") + (iso === td ? " tod" : "") + (has[iso] ? " has" : "") + '" data-day="' + iso + '">' + d + "</button>"; }
-  return c + '</div><button class="lnk" data-wcal="1">Open the full Work Calendar</button></div>';
+  return c + '</div></div>';
 }
 function topHtml(vd, isToday) {
   const lbl = isToday ? "Today, " + mdy(vd) : dowShort(vd) + ", " + mdy(vd);
@@ -583,12 +579,13 @@ function paint(html) {
 }
 function openDetail(id) {
   if (openId === id) return;
-  listY = window.scrollY; openId = id; calOpen = false; forceY = 0;
+  listY = window.scrollY; finishing = null; openId = id; calOpen = false; forceY = 0;
   try { history.pushState({ o: 1 }, ""); } catch {}
   render();
 }
 function closeDetail() {
   if (!openId) return;
+  finishing = null;
   if (history.state && history.state.o) { try { history.back(); return; } catch {} }
   openId = null; forceY = listY; render();
 }
@@ -610,11 +607,6 @@ function render() {
   const fin = j => isFin(j) ? 1 : 0;
   const jobs = jobs0.map((j, i) => [j, i]).sort((a, b) => fin(a[0]) - fin(b[0]) || a[1] - b[1]).map(x => x[0]);
   const pool = !anyDisp ? allJobs : mine ? mineAll : univ;   // the whole list this person is working, finished jobs included
-  // "Resume Day" goes to the job in progress, or else the next one waiting
-  let rid = null;
-  if (isToday) { const run = pool.find(j => stateOf(visits[j.id]) === "running"), nxt = jobs.find(j => stateOf(visits[j.id]) === "todo"); rid = (run || nxt || {}).id || null; }
-  resumeId = rid;
-  $("dock").hidden = !rid || rid === openId;
   if (openId) {
     const j = allJobs.find(x => x.id === openId);
     if (j) {
@@ -652,10 +644,7 @@ function render() {
 /* ----- Start: read the office notes first, form pre-filled from the last visit ----- */
 function deniedHtml() {
   if (!denied) return "";
-  const tip = (todaysTip() || {}).text || "";
   return '<div class="shade"><div class="sheet"><h2>Clock in first</h2><div class="n" style="background:#FDF0EE;border-color:#E9B4AC;color:#7A1F14">You are not clocked in. You cannot start a job until you clock in with your PIN.</div>' +
-    (tip ? '<div class="n"><small>Safety tip for today</small>' + esc(tip) + "</div>" : "") +
-    '<div class="n"><small>Before you roll</small>Walk the property and look for hazards. Check for pets, children and people in the work area. Never mow or trim over pet waste.</div>' +
     '<div class="acts"><button class="btn big" data-goclock="1">⏱ Clock in now</button>' + (myRole === "admin" ? '<button class="btn alt" data-adminstart="1">Start anyway (admin)</button>' : "") + '<button class="btn alt" data-denyno="1">Close</button></div></div></div>';
 }
 function ackHtml() {
@@ -706,7 +695,7 @@ async function finishJob(j, btn) {
   if (btn) btn.disabled = true;
   const soil = await soilTemp(j), now = new Date().toISOString();
   const okf = await act(j, { status: "done", endAt: now, crewNames: ((disp[j.id] || {}).crew || []).slice(), photoWaived: false, rep: { ...r, status: "ready", readyAt: now, readyBy: myName, soil } }, btn);
-  if (okf) closeDetail();   // back to the list, where the next job waits
+  if (okf) { finishing = null; closeDetail(); }   // back to the list, where the next job waits
   toTop();
 }
 // After a job is finished the list re-sorts (done jobs sink), so jump to the top where the next job waits.
@@ -859,8 +848,6 @@ document.addEventListener("click", async e => {
   if (d.calmove) { const [y, m] = calMonth.split("-").map(Number), dt = new Date(Date.UTC(y, m - 1 + Number(d.calmove), 1)); calMonth = dt.getUTCFullYear() + "-" + String(dt.getUTCMonth() + 1).padStart(2, "0"); render(); return; }
   if (d.day) { pickDay(d.day); return; }
   if (d.gotoday) { pickDay(todayET()); return; }
-  if (d.wcal) { try { (window.parent !== window ? window.parent : window).location.hash = "#tool/calendar"; } catch (er) { location.href = "../#tool/calendar"; } return; }
-  if (d.resume) { if (resumeId) openDetail(resumeId); return; }
   if (d.addphoto) { photoJob = d.addphoto; const pk = $("picker"); pk.value = ""; pk.click(); return; }
   if (d.mine) { doneTab = d.mine === "done"; if (!doneTab) mineChoice = d.mine === "1"; render(); return; }
   if (d.rep) { const j = find(d.job); if (!j) return; const r = (visits[j.id] || {}).rep || {}; await repSave(j, { [d.rep]: r[d.rep] === d.val ? "" : d.val }); return; }
@@ -873,7 +860,9 @@ document.addEventListener("click", async e => {
   if (d.start) { const j = find(d.start); if (!j) return; if (myPunches !== null && !clockedIn()) { window._deniedJob = d.start; denied = true; render(); return; } b.disabled = true; const info = await startInfo(j); if (info.notes.length) { acking = info; render(); } else await beginJob(j, info, b); }
   else if (d.ackok) { const j = find(d.ackok), info = acking; acking = null; if (j) await beginJob(j, info, b); }
   else if (d.ackno) { acking = null; render(); }
-  else if (d.stop) { const j = find(d.stop); if (j) await finishJob(j, b); }
+  else if (d.stop) { finishing = d.stop; forceY = 0; render(); }   // Finish opens the visit report first
+  else if (d.dofinish) { const j = find(d.dofinish); if (j) await finishJob(j, b); }
+  else if (d.finback) { finishing = null; render(); }
   else if (d.skip) { skipping = d.skip; noticing = null; skipSel = 0; skipNoMail = false; cnp = { url: "", busy: false }; render(); }
   else if (d.skipno) { skipping = null; cnp = { url: "", busy: false }; render(); }
   else if (d.cnphoto) { const pk = $("cnpicker"); pk.value = ""; pk.click(); return; }
