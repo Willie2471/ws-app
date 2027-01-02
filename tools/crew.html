@@ -97,16 +97,128 @@ textarea{min-height:64px;resize:vertical}
 .an .stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px}
 .an canvas{max-width:100%;max-height:100%;touch-action:none;background:#000}
 .an .hint{color:#bbb;font-size:12px;text-align:center;padding:6px}
+
+/* ----- SA-style layout (list rows, job screen, day picker) in the WS green ----- */
+body{padding:0 0 calc(92px + env(safe-area-inset-bottom))}
+.wrap{padding:0}
+.cbar{margin:0;border-radius:0;border-left:0;border-right:0}
+.seg{display:flex;justify-content:center;gap:0;padding:12px 0 10px;background:#fff}
+.seg button{border:0;background:#fff;color:#8A9A90;font-weight:800;font-size:.95rem;letter-spacing:.03em;padding:8px 24px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line)}
+.seg button.on{background:var(--g);color:#fff;box-shadow:none}
+.seg button:first-child{margin-right:-6px;position:relative;z-index:1}
+.datebar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#EDEFEE;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.datebar .dsel{flex:1;background:none;border:0;text-align:center;padding:2px 0;color:var(--tx)}
+.datebar .dsel small{display:block;font-size:.7rem;color:#6B7A70;letter-spacing:.05em}
+.datebar .dsel b{font-size:1.05rem}
+.datebar .chev{background:none;border:0;font-size:1.5rem;color:#333;width:40px;min-height:40px}
+.tdchip{width:74px;flex:none;border:0;background:#fff;color:#444;font-weight:700;border-radius:999px;padding:8px 0;font-size:.9rem;min-height:36px}
+.tdchip.ph{background:none;visibility:hidden}
+.cal{background:#fff;padding:8px 12px 12px;border-bottom:1px solid var(--line)}
+.calhd{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 10px}
+.calhd b{font-size:1.05rem}
+.calhd button{border:0;background:#EEF2EF;border-radius:10px;width:42px;height:38px;font-size:1.3rem;color:var(--gd)}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.calgrid small{color:#6B7A70;font-weight:700;padding:4px 0;font-size:.78rem}
+.cd{border:0;background:none;height:42px;border-radius:999px;font-size:1rem;color:var(--tx);position:relative}
+.cd.has::after{content:"";position:absolute;left:50%;bottom:4px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--g)}
+.cd.tod{box-shadow:inset 0 0 0 1.5px var(--g)}
+.cd.sel{background:var(--g);color:#fff}.cd.sel::after{background:#fff}
+.tabs{display:flex;background:#fff;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;background:#fff;padding:14px 4px 12px;font-weight:700;font-size:.9rem;color:#6B7A70;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--gd);border-bottom-color:var(--g)}
+.wrap>.sum,#sum{padding:0 12px}
+#notes .note{margin:8px 12px}
+#list{padding:0}
+.rows{background:#fff}
+.row{display:flex;align-items:flex-start;gap:10px;padding:14px 12px 16px;border-bottom:1px solid var(--line);position:relative;cursor:pointer}
+.row:active{background:#F4F7F4}
+.row.done,.row.skipped{opacity:.72}
+.pinm{position:relative;width:34px;height:44px;flex:none;margin-top:2px}
+.pinm svg path{fill:#fff;stroke:var(--g);stroke-width:2.4}
+.pinm b{position:absolute;top:9px;left:0;right:0;text-align:center;font-size:1.05rem;color:#3A3A3A}
+.pinm.done svg path,.pinm.running svg path{fill:var(--g)}
+.pinm.done b,.pinm.running b{color:#fff}
+.pinm.skipped svg path{stroke:var(--amber);fill:var(--amb-bg)}
+.rmain{flex:1;min-width:0}
+.raddr{font-size:1.18rem;font-weight:500;line-height:1.2}
+.rcli{color:#5A5A5A;margin-top:3px;font-size:.95rem}
+.rsvc{color:#8A9A90;margin-top:6px;font-size:.88rem}
+.rside{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.rtime{color:#555;font-size:.95rem}
+.pill{display:inline-block;border:1px solid #C9D2CC;border-radius:999px;padding:3px 10px;font-size:.72rem;font-weight:700;letter-spacing:.03em;color:#444;background:#fff;white-space:nowrap}
+.pill.run{background:var(--blue-bg);border-color:#C5D3F3;color:var(--blue)}
+.pill.ok{background:var(--g);border-color:var(--g);color:#fff}
+.pill.sk{background:var(--amb-bg);border-color:#F6D58B;color:var(--amber)}
+.pill.mut{background:#EEF2EF;color:var(--mut)}
+.go{width:44px;height:44px;border-radius:50%;border:1.5px solid #333;background:#fff;color:var(--gd);font-size:1rem;display:flex;align-items:center;justify-content:center;padding:0}
+.go.ok{border-color:var(--g);background:var(--g);color:#fff}.go.sk{border-color:#F6D58B;color:var(--amber)}.go.run{border-color:var(--blue);color:var(--blue)}
+button.go{border-color:var(--g);color:var(--g)}
+.rbar{position:absolute;left:12px;right:12px;bottom:6px;height:5px;border-radius:3px;background:#E6EAE7;overflow:hidden}
+.rbar i{display:block;height:100%;background:var(--g)}
+.evt{margin:8px 12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.evt b{display:block}.evt span{color:var(--gd);font-weight:700;font-size:.9rem}.evt small,.evt a{display:block;color:var(--mut);font-size:.84rem;margin-top:2px}
+h4.sec{margin:20px 12px 8px;font-size:.95rem;letter-spacing:.03em;color:#555}
+#cmapWrap{background:#fff;border-bottom:1px solid var(--line)}
+#cmap{height:48vh;min-height:280px}
+#cmhint{padding:6px 12px;font-size:.82rem;color:var(--mut)}
+#croute{display:block;text-align:center;padding:10px;font-weight:700;color:var(--gd)}
+.mpin{min-width:30px;height:30px;border-radius:50%;background:#fff;border:2.5px solid var(--g);color:#222;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.mpin.done,.mpin.running{background:var(--g);color:#fff}
+.mpin.skipped{border-color:var(--amber)}
+.mpin.shop{border-radius:8px;min-width:34px;height:24px;font-size:.68rem;background:#333;color:#fff;border-color:#fff}
+/* job screen */
+.jobd{padding-bottom:10px}
+.dhead{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;background:#fff;padding:10px 12px;border-bottom:1px solid var(--line)}
+.dhead h2{margin:0;font-size:1.15rem;font-weight:600}
+.back{border:0;background:none;font-size:1.6rem;color:#333;width:44px;min-height:44px;padding:0}
+.dcard{background:#fff;margin:12px;border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.dtop{display:flex;gap:10px;align-items:center}
+.dcli{font-size:1.2rem;font-weight:700}
+.dpills{margin-top:4px}
+.daddr{display:block;margin:10px 0 2px;color:#1a66d6;text-decoration:underline;font-size:1rem}
+.rbs{display:flex;justify-content:space-around;margin-top:14px}
+.rb{display:flex;flex-direction:column;align-items:center;gap:6px;color:#222;text-decoration:none;font-size:1rem}
+.rb i{width:58px;height:58px;border-radius:50%;background:var(--g);display:flex;align-items:center;justify-content:center}
+.notebox{margin:0 12px;background:#F8EFC9;border-radius:10px;padding:12px 14px;line-height:1.35}
+.notebox .nt+.nt{margin-top:12px}
+.notebox .nt b{display:block}
+.notebox .cut{font-size:1rem}
+.dbox2{margin:0 12px;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.kv2{display:flex;justify-content:space-between;gap:10px;padding:15px 14px;border-bottom:1px solid #EEF2EF;color:#555}
+.kv2:last-child{border-bottom:0}.kv2 b{color:#222;font-weight:600;text-align:right}
+.svc{margin:0 12px;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:10px 12px 14px}
+.svcap{text-align:center;font-weight:700;color:#555;font-size:.9rem;padding-bottom:8px;border-bottom:1px solid #EEF2EF}
+.svcrow{display:flex;align-items:center;gap:12px;margin-top:12px}
+.ring{width:66px;height:66px;border-radius:50%;border:4px solid #D4D9D6;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8A8A8A;flex:none}
+.ring b{font-size:1.05rem;font-weight:600;line-height:1}.ring small{font-size:.68rem;margin-top:2px}
+.ring.running{border-color:var(--g);color:var(--gd)}.ring.done{border-color:var(--g);color:var(--gd)}.ring.skipped{border-color:#D9472F;color:#D9472F}
+.svcname{flex:1;min-width:0;font-size:1.1rem;color:var(--gd);font-weight:600;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.svcname small{color:var(--mut);font-weight:500;font-size:.8rem}
+.circ{width:66px;height:66px;border-radius:50%;border:3px solid var(--g);background:#fff;color:var(--gd);font-weight:800;font-size:.66rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0;flex:none}
+.circ span{font-size:1.1rem;line-height:1}
+.circ.stop{border-color:var(--red);color:var(--red)}
+.jobd .clock{margin:12px 14px 0}
+.jobd .sync{margin:6px 14px 0}
+.dbox{margin:12px 12px 0;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:14px}
+.dbox b{display:block;font-size:1.1rem;margin-bottom:6px}.dbox span{color:#444}
+.jobd .hist,.jobd .rep,.jobd .need,.jobd .acts,.jobd>textarea,.jobd>.note{margin-left:12px;margin-right:12px}
+.jobd>textarea{width:calc(100% - 24px)}
+.jobd .n{margin:10px 12px}
+.jobd>select{width:calc(100% - 24px);margin:8px 12px}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+#dock button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:760px;margin:0 auto;border:0;border-radius:10px;background:var(--g);color:#fff;font-weight:800;font-size:1.05rem;letter-spacing:.06em;min-height:52px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="hd"><h1>Crew</h1><div class="sub" id="sub"></div></div>
   <button class="cbar" id="cbar" data-goclock="1" hidden></button>
+  <div id="top"></div>
+  <div id="cmapWrap" hidden><div id="cmap"></div><div id="cmhint"></div><a id="croute" target="_blank" rel="noopener">Open this route in Google Maps</a></div>
   <div id="notes"></div>
   <div class="sum" id="sum"></div>
   <div id="list"></div>
 </div>
+<div id="dock" hidden><button data-resume="1">↻ RESUME DAY</button></div>
 <div id="clockov"><div class="ctop"><span>⏱ Time Clock</span><button class="btn alt" id="clockx" style="width:auto;min-height:38px;padding:6px 14px">Done</button></div><iframe id="clockfr" title="Crew Clock"></iframe></div>
 <input type="file" id="picker" accept="image/*" capture="environment" hidden>
 <input type="file" id="cnpicker" accept="image/*" capture="environment" hidden>
@@ -145,6 +257,8 @@ const MIN_PICS = 1;                        // job id whose skip form is open
 const drafts = {};                          // typed-but-unsaved notes per job id (survive a re-render)
 try { const c = JSON.parse(localStorage.getItem(CACHE) || "null"); if (c) { sheet = c.sheet; manual = c.manual || []; offline = true; } } catch {}
 const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify({ sheet, manual })); } catch {} };
+let selDate = null, openId = null, calOpen = false, calMonth = "", mapOn = false, events = [], cfgGeo = {}, listY = 0, forceY = null, resumeId = null;   // selDate: the day being viewed (null = today); openId: the job screen that is open
+const viewDate = () => selDate || todayET();
 
 /* ----- jobs for today: the Work Calendar's list (SA emailed reports) plus jobs added in the app ----- */
 function sheetJobs() { try { return sheet ? JSON.parse(sheet.json || "[]") : []; } catch { return []; } }
@@ -200,7 +314,7 @@ async function noteTicket(j, val) {
 }
 async function act(j, patch, btn) {
   if (btn) btn.disabled = true;
-  try { await save(j, patch); } catch (e) { console.warn(e); alert(e && e.code === "permission-denied" ? "This job is assigned to someone else. Ask the office if it should be yours." : "Couldn't save. Check your signal and try again."); if (btn) btn.disabled = false; }
+  try { await save(j, patch); return true; } catch (e) { console.warn(e); alert(e && e.code === "permission-denied" ? "This job is assigned to someone else. Ask the office if it should be yours." : "Couldn't save. Check your signal and try again."); if (btn) btn.disabled = false; return false; }
 }
 
 /* ----- customer history shown on each job card: last service, pet waste notice status, last cut ----- */
@@ -215,7 +329,8 @@ function loadHist(j) {
     const pn = prev.find(x => x.rep && ["1st Notice", "2nd Notice", "Final Notice"].includes(x.rep.pet) && ["ready", "sent", "tested"].includes(x.rep.status));
     let lvl = 0; prev.forEach(x => { const i = x.rep && ["1st Notice", "2nd Notice", "Final Notice"].indexOf(x.rep.pet) + 1; if (i > 0 && ["ready", "sent", "tested"].includes(x.rep.status)) lvl = Math.max(lvl, i); });
     if (lvl) { h.pet = REP_PET[lvl]; h.petDate = (prev.find(x => x.rep && x.rep.pet === h.pet && ["ready", "sent", "tested"].includes(x.rep.status)) || pn || {}).date; }
-    const cut = (prev.find(x => x.rep && (x.rep.grass || x.rep.height)) || {}).rep; if (cut) { h.grass = cut.grass; h.height = cut.height; }
+    const cut = (prev.find(x => x.rep && (x.rep.grass || x.rep.height)) || {}).rep; if (cut) { h.grass = cut.grass; h.height = cut.height; h.dir = cut.dir; }
+    const wn = prev.find(x => x.note); if (wn) h.note = wn.note;
     hist[k] = h; render();
   }).catch(() => { hist[k] = {}; });
 }
@@ -278,20 +393,92 @@ function repHtml(j, v, st) {
     foot + "</div></details>";
 }
 
-function jobHtml(j) {
-  const v = visits[j.id], st = stateOf(v), n = drafts[j.id] != null ? drafts[j.id] : (v && v.note) || "";
-  const tag = { todo: '<span class="tg todo">Not started</span>', running: '<span class="tg run">On site</span>', done: '<span class="tg ok">Done</span>', skipped: '<span class="tg sk">Skipped</span>' }[st];
-  const sa = /^complete/i.test(j.status || "") || j.done ? '<span class="tg sa">Completed in SA</span>' : "";
+/* ----- SA-style screens: list rows, job detail, day picker ----- */
+const nrm = x => String(x == null ? "" : x).toLowerCase().replace(/[^a-z0-9]/g, "");
+const mdy = iso => { const p = String(iso).split("-"); return +p[1] + "/" + +p[2] + "/" + p[0]; };
+const dowShort = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+const CITY_RE = /(Titusville|Mims|Cocoa|Port St\.? John|Scottsmoor|Merritt Island|Rockledge|Melbourne|Oak Hill)/i;
+// "1629 Kemberly AveTitusville, FL 32796" -> street "1629 Kemberly Ave", city "Titusville"
+function addrParts(a) {
+  a = String(a || ""); const m = a.match(CITY_RE), city = m ? m[1] : "";
+  const street = a.split(",")[0].replace(CITY_RE, "").replace(/\s+\d{5}$/, "").replace(/\s+/g, " ").trim();
+  return { street: street || a, city };
+}
+const startOf = j => (disp[j.id] || {}).start || j.start || "";
+const svcLine = j => [j.service, j.type].filter(Boolean).join(" • ");
+const pinSvg = (n, st) => '<span class="pinm ' + (st || "todo") + '"><svg viewBox="0 0 34 44" width="34" height="44" aria-hidden="true"><path d="M17 42S3 28 3 17a14 14 0 0 1 28 0c0 11-14 25-14 25z"/></svg><b>' + n + "</b></span>";
+const IC = {
+  call: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>',
+  text: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  nav: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 17-7-4-7 4z"/></svg>'
+};
+function nextJobDate(j) {
+  const vd = viewDate(), c = nrm(j.client), a = nrm(addrParts(j.address).street); let best = "";
+  sheetJobs().concat(manual.filter(x => !x.cancelled)).forEach(x => {
+    if (!x.date || x.date <= vd || gone(x) || nrm(x.client) !== c || nrm(addrParts(x.address).street) !== a) return;
+    if (!best || x.date < best) best = x.date;
+  });
+  return best;
+}
+// One row of the day's list (tap it to open the job)
+function rowHtml(j, n, ro) {
+  const v = visits[j.id], st = stateOf(v), ap = addrParts(j.address), bud = budOf(j), win = winOf(j), t = startOf(j);
+  const pill = { todo: ro && !isDisp(j) ? '<span class="pill mut">SCHEDULED</span>' : '<span class="pill">NOT STARTED</span>', running: '<span class="pill run">ON SITE</span>', done: '<span class="pill ok">DONE</span>', skipped: '<span class="pill sk">SKIPPED</span>' }[st];
+  let pct = 0; if (st === "done") pct = 100; else if (st === "running" && bud > 0) pct = Math.min(100, Math.round(mins(v.startAt, new Date().toISOString()) / (bud * 60) * 100));
+  const go = ro ? "" : st === "todo" ? '<button class="go" data-start="' + esc(j.id) + '" aria-label="Start this job">▶</button>' : st === "done" ? '<span class="go ok">✓</span>' : st === "skipped" ? '<span class="go sk">✕</span>' : '<span class="go run">●</span>';
+  const sub = [svcLine(j), bud > 0 ? "Budget " + bud + " h" : "", win ? win : ""].filter(Boolean).join(" · ");
+  const crew = ((disp[j.id] || {}).crew || []).join(", ");
+  return '<div class="row ' + st + '" data-open="' + esc(j.id) + '" role="button" tabindex="0">' + pinSvg(n, st) +
+    '<div class="rmain"><div class="raddr">' + esc(ap.street) + '</div><div class="rcli">' + esc(j.client) + (ap.city ? " • " + esc(ap.city) : "") + "</div>" +
+    (sub ? '<div class="rsvc">' + esc(sub) + "</div>" : "") + (crew ? '<div class="rsvc">Crew: ' + esc(crew) + "</div>" : "") + "</div>" +
+    '<div class="rside">' + pill + (t ? '<div class="rtime">' + esc(t12(t)) + "</div>" : "") + go + "</div>" +
+    '<div class="rbar"><i style="width:' + pct + '%"></i></div></div>';
+}
+// The yellow notes box: office note, standing notes, SA job note, last visit's office note, and what the last cut used
+function notesBox(j) {
+  const L = [], dd = disp[j.id] || {}, vd = viewDate(), nk = String(j.client || "").trim().toLowerCase() + "|" + String(j.address || "").trim().toLowerCase();
+  if (dd.crewNote) L.push('<div class="nt"><b>Note from the office' + (dd.crewNoteBy ? " (" + esc(dd.crewNoteBy) + ")" : "") + "</b>" + esc(dd.crewNote) + "</div>");
+  rnotes.filter(n => n.nkey === nk && n.from <= vd && n.to >= vd).forEach(n => L.push('<div class="nt"><b>Standing note from the office' + (n.byName ? " (" + esc(n.byName) + ")" : "") + ", until " + esc(n.to) + "</b>" + esc(n.text) + "</div>"));
+  if (j.note) L.push('<div class="nt"><b>Job note</b>' + esc(j.note) + "</div>");
+  const h = hist[hkey(j)];
+  if (h && h.note) L.push('<div class="nt"><b>Office note from the last visit</b>' + esc(h.note) + "</div>");
+  const cut = []; if (h && h.dir) cut.push("Mowing Direction: <b>" + esc(h.dir) + "</b>"); if (h && h.height) cut.push("Grass Height: <b>" + esc(h.height) + "</b>");
+  if (cut.length) L.push('<div class="nt cut">' + cut.join("<br>") + "</div>");
+  return L.length ? '<h4 class="sec">NOTES</h4><div class="notebox">' + L.join("") + "</div>" : "";
+}
+// The whole job screen (opens when a row is tapped, and by itself when a job is started)
+function detailHtml(j, n, ro) {
+  const v = visits[j.id], st = stateOf(v), ap = addrParts(j.address), bud = budOf(j), jid = esc(j.id), win = winOf(j);
+  const nn = drafts[j.id] != null ? drafts[j.id] : (v && v.note) || "";
+  const pill = { todo: '<span class="pill">NOT STARTED</span>', running: '<span class="pill run">ON SITE</span>', done: '<span class="pill ok">DONE</span>', skipped: '<span class="pill sk">SKIPPED</span>' }[st];
+  const sa = /^complete/i.test(j.status || "") || j.done ? '<span class="pill mut">COMPLETED IN SA</span>' : "";
+  const tel = String(j.phone || "").replace(/[^\d+]/g, "");
+  const head = '<div class="dhead"><button class="back" data-back="1" aria-label="Back to the list">←</button><h2>' + esc(ap.street) + "</h2></div>";
+  const card = '<section class="dcard"><div class="dtop">' + pinSvg(n, st) + '<div class="dcli">' + esc(j.client) + (sa ? '<div class="dpills">' + sa + "</div>" : "") + "</div></div>" +
+    (j.address ? '<a class="daddr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + esc(ap.street + (ap.city ? ", " + ap.city : "")) + "</a>" : "") +
+    '<div class="rbs">' + (tel ? '<a class="rb" href="tel:' + esc(tel) + '"><i>' + IC.call + '</i>Call</a><a class="rb" href="sms:' + esc(tel) + '"><i>' + IC.text + "</i>Text</a>" : "") +
+    (j.address ? '<a class="rb" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener"><i>' + IC.nav + "</i>Directions</a>" : "") + "</div></section>";
   let clock = "";
   if (st === "running") clock = '<div class="clock" data-run="' + esc(v.startAt) + '">Started ' + esc(timeET(v.startAt)) + ' · <span class="el">' + hm(mins(v.startAt, new Date().toISOString())) + '</span><small> on site</small></div>';
-  if (st === "done") clock = '<div class="clock">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (budOf(j) > 0 ? '<small> (budget ' + budOf(j) + ' h)</small>' : "") + '</div>';
-  if (st === "skipped") clock = '<div class="clock" style="color:var(--amber)">Skipped: ' + esc(v.skipReason || "no reason") + '</div>';
+  if (st === "done") clock = '<div class="clock">' + esc(timeET(v.startAt)) + " – " + esc(timeET(v.endAt)) + " · " + hm(mins(v.startAt, v.endAt)) + (bud > 0 ? "<small> (budget " + bud + " h)</small>" : "") + "</div>";
+  if (st === "skipped") clock = '<div class="clock" style="color:var(--amber)">Skipped: ' + esc(v.skipReason || "no reason") + "</div>";
+  const kv = (k, val) => '<div class="kv2"><span>' + k + "</span><b>" + val + "</b></div>";
+  const crew = ((disp[j.id] || {}).crew || []).join(", ");
+  const fin = st === "done" ? kv("Finish time", esc(timeET(v.endAt))) : kv("Est. finish time", v && v.startAt && bud > 0 ? esc(timeET(new Date(new Date(v.startAt).getTime() + bud * 36e5).toISOString())) : "–");
+  const jd = '<h4 class="sec">JOB DETAILS</h4><div class="dbox2">' + kv("Time window", win ? esc(win) : "–") + kv("Budget", bud > 0 ? bud + " h" : "–") + kv("Start time", v && v.startAt ? esc(timeET(v.startAt)) : "–") + fin + (crew ? kv("Crew", esc(crew)) : "") + "</div>";
+  const ringTxt = st === "running" ? mins(v.startAt, new Date().toISOString()) + "m" : st === "done" ? mins(v.startAt, v.endAt) + "m" : "0m";
+  const circ = ro ? "" : st === "todo" ? '<button class="circ" data-start="' + jid + '"><span>▶</span>START</button>' : st === "running" ? '<button class="circ stop" data-stop="' + jid + '"><span>■</span>FINISH</button>' : "";
+  const ap2 = win ? esc(win.replace(/ AM/g, " am").replace(/ PM/g, " pm")) : "no time set";
+  const svc = '<h4 class="sec">SERVICES</h4><div class="svc"><div class="svcap">Appointment • ' + ap2 + '</div><div class="svcrow"><div class="ring ' + st + '"' + (st === "running" ? ' data-ring="' + esc(v.startAt) + '"' : "") + "><b>" + ringTxt + "</b>" + (bud > 0 ? "<small>" + Math.round(bud * 60) + "m</small>" : "") +
+    '</div><div class="svcname">' + esc(j.service || "Service") + (j.type ? "<small>" + esc(j.type) + "</small>" : "") + pill + "</div>" + circ + "</div></div>";
+  const h = hist[hkey(j)], nx = nextJobDate(j);
+  const hb = '<div class="dbox"><b>Job History</b><span>' + (h === undefined || h === null ? "Loading…" : h.last ? "Last Visit: " + mdy(h.last) : "First visit here") + '</span></div><div class="dbox"><b>Upcoming Jobs</b><span>' + (nx ? "Next Job: " + mdy(nx) : "None scheduled") + "</span></div>";
+  const nl = noticeLines(v, timeET).map(t => '<div class="sync">📣 ' + esc(t) + "</div>").join("");
+  if (ro) return '<article class="jobd ' + st + '" id="j_' + jid + '">' + head + card + notesBox(j) + jd + svc + clock + driveHtml(v) + nl + (nn ? '<h4 class="sec">NOTE FOR THE OFFICE</h4><div class="notebox">' + esc(nn) + "</div>" : "") + hb + histHtml(j) + '<div class="note off">View only. A job can be worked on the day it is scheduled.</div></article>';
   let acts = "";
-  if (st === "todo") acts = '<button class="btn big" data-start="' + esc(j.id) + '">▶ Start</button><button class="btn warn" data-skip="' + esc(j.id) + '">Skip</button><button class="btn alt" data-notice="' + esc(j.id) + '">📣 Tell customer</button>';
-  else if (st === "running") {
-    acts = '<button class="btn big stop" data-stop="' + esc(j.id) + '">■ Finish and send report</button>';   // started job: no Skip / Tell customer. Use the pet waste notice and the notes in the report; the office handles exceptions in Dispatch
-  }
-  else acts = '<button class="lnk" data-undo="' + esc(j.id) + '">Undo</button>';
+  if (st === "todo") acts = '<button class="btn warn" data-skip="' + jid + '">Skip</button><button class="btn alt" data-notice="' + jid + '">📣 Tell customer</button>';
+  else if (st === "running") acts = '<button class="btn big stop" data-stop="' + jid + '">■ Finish and send report</button>';   // started job: no Skip / Tell customer. Use the pet waste notice and the notes in the report; the office handles exceptions in Dispatch
+  else acts = '<button class="lnk" data-undo="' + jid + '">Undo</button>';
   const need = st === "running" ? (((v.rep || {}).photos || []).length >= MIN_PICS ? '<div class="need ok">✔ Photos done. Tap Finish when the job is complete.</div>' : '<div class="need">Reminder: take ' + MIN_PICS + " after photos at the end of the job as proof (" + (((v.rep || {}).photos || []).length) + " of " + MIN_PICS + " so far).</div>") : "";
   let skip = "";
   const photoBox = (N, on) => !(N && N.photo && on) ? "" : '<div class="n"><small>Photo for the customer (' + (N.photo === "req" ? "required" : "optional") + ')</small>' +
@@ -302,24 +489,77 @@ function jobHtml(j) {
     skip = '<select id="skipWhy"><optgroup label="Customer gets an email">' + opts(true) + '</optgroup><optgroup label="No email to the customer">' + opts(false) + "</optgroup></select>" +
       (N ? '<div class="sync">✉ Customer gets: <b>' + esc(N.label) + "</b>" + (already ? " (already sent for this visit)" : "") + '</div><label style="display:block;margin:6px 0;font-size:14px"><input type="checkbox" id="skipNoMail"' + (skipNoMail ? " checked" : "") + "> Do not email the customer</label>" : '<div class="sync">No email goes to the customer.</div>') +
       photoBox(N, mailed) +
-      '<div class="acts"><button class="btn big warn" data-skipok="' + esc(j.id) + '">Confirm skip</button><button class="btn alt" data-skipno="1">Cancel</button></div>';
+      '<div class="acts"><button class="btn big warn" data-skipok="' + jid + '">Confirm skip</button><button class="btn alt" data-skipno="1">Cancel</button></div>';
   }
   if (noticing === j.id) {
     const N = NOTICES.find(x => x.k === noticeSel) || NOTICE_HEADS[0];
     skip += '<div class="n"><small>Tell the customer (email)</small><select id="noticeKind">' + NOTICE_HEADS.map(n => '<option value="' + n.k + '"' + (n.k === N.k ? " selected" : "") + (noticeSent(v, n.k) ? " disabled" : "") + ">" + esc(n.label) + (noticeSent(v, n.k) ? " (already sent)" : "") + "</option>").join("") + "</select></div>" +
       (N.date ? '<div class="n"><small>New service date</small><input type="date" id="noticeDate" value="' + esc(noticeDate) + '"></div>' : "") + photoBox(N, true) +
-      '<div class="acts"><button class="btn big" data-noticeok="' + esc(j.id) + '">Send notice</button><button class="btn alt" data-noticeno="1">Cancel</button></div>';
+      '<div class="acts"><button class="btn big" data-noticeok="' + jid + '">Send notice</button><button class="btn alt" data-noticeno="1">Cancel</button></div>';
   }
-  const nl = noticeLines(v, timeET).map(t => '<div class="sync">📣 ' + esc(t) + "</div>").join("");
-  skip += nl;
   const pend = v && v._pending ? '<div class="sync wait">⏳ Waiting for signal. It will save by itself.</div>' : (v ? '<div class="sync">Saved' + (v.byName ? " by " + esc(v.byName) : "") + "</div>" : "");
-  return '<article class="job ' + st + '" id="j_' + esc(j.id) + '"><div class="top"><h3>' + esc(j.client) + '</h3><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' + sa + tag + "</span></div>" +
-    (j.address ? '<a class="addr" href="' + esc(mapsUrl(j.address)) + '" target="_blank" rel="noopener">' + PIN + "<span>" + esc(j.address) + "</span></a>" : "") +
-    '<div class="meta">' + (j.service ? "<span>" + esc(j.service) + "</span>" : "") + (j.type ? "<span>" + esc(j.type) + "</span>" : "") + (winOf(j) ? '<span class="win">' + esc(winOf(j)) + "</span>" : "") + (budOf(j) > 0 ? '<span class="bud">Budget ' + budOf(j) + " h</span>" : "") + (disp[j.id] && (disp[j.id].crew || []).length ? "<span>Crew: " + esc(disp[j.id].crew.join(", ")) + "</span>" : "") +
-    (j.phone ? '<span><a href="tel:' + esc(j.phone) + '" style="color:inherit">' + esc(j.phone) + "</a></span>" : "") + "</div>" +
-    histHtml(j) + (j.note ? '<div class="jnote">' + esc(j.note) + "</div>" : "") + clock + driveHtml(v) + repHtml(j, v, st) + need +
-    '<textarea data-note="' + esc(j.id) + '" placeholder="Note for the office only. The customer never sees this (saved when you leave the box)">' + esc(n) + "</textarea>" +
-    '<div class="acts">' + acts + "</div>" + skip + pend + "</article>";
+  return '<article class="jobd ' + st + '" id="j_' + jid + '">' + head + card + notesBox(j) + jd + svc + clock + driveHtml(v) + hb + histHtml(j) + repHtml(j, v, st) + need +
+    '<h4 class="sec">NOTE FOR THE OFFICE</h4><textarea data-note="' + jid + '" placeholder="Note for the office only. The customer never sees this (saved when you leave the box)">' + esc(nn) + "</textarea>" +
+    '<div class="acts">' + acts + "</div>" + skip + nl + pend + "</article>";
+}
+// Appointments from the Work Calendar that are assigned to this person
+function eventsHtml(vd) {
+  const ev = events.filter(e => e.date === vd && !e.cancelled).sort((a, b) => String(a.start || "99").localeCompare(String(b.start || "99")));
+  if (!ev.length) return "";
+  return '<h4 class="sec" style="padding:0 2px">APPOINTMENTS</h4>' + ev.map(e => '<div class="evt"><b>' + esc(e.title || "Appointment") + "</b><span>" + (e.start ? esc(t12(e.start)) + (e.end ? " – " + esc(t12(e.end)) : "") : "All day") + "</span>" +
+    (e.client ? "<small>" + esc(e.client) + "</small>" : "") + (e.address ? '<a href="' + esc(mapsUrl(e.address)) + '" target="_blank" rel="noopener">' + esc(e.address) + "</a>" : "") + (e.note ? "<small>" + esc(e.note) + "</small>" : "") + "</div>").join("");
+}
+/* ----- day picker: the Work Calendar inside Crew ----- */
+function datesWithJobs() {
+  const s = {};
+  sheetJobs().forEach(j => { if (j.date && !gone(j)) s[j.date] = 1; });
+  manual.forEach(j => { if (j.date && !j.cancelled) s[j.date] = 1; });
+  events.forEach(e => { if (e.date && !e.cancelled) s[e.date] = 1; });
+  return s;
+}
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function calHtml(vd) {
+  const [y, m] = calMonth.split("-").map(Number), pad = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), dim = new Date(Date.UTC(y, m, 0)).getUTCDate(), has = datesWithJobs(), td = todayET();
+  let c = '<div class="cal"><div class="calhd"><button data-calmove="-1" aria-label="Previous month">‹</button><b>' + MONTHS[m - 1] + " " + y + '</b><button data-calmove="1" aria-label="Next month">›</button></div><div class="calgrid">' + ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(x => "<small>" + x + "</small>").join("");
+  for (let i = 0; i < pad; i++) c += "<span></span>";
+  for (let d = 1; d <= dim; d++) { const iso = y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"); c += '<button class="cd' + (iso === vd ? " sel" : "") + (iso === td ? " tod" : "") + (has[iso] ? " has" : "") + '" data-day="' + iso + '">' + d + "</button>"; }
+  return c + '</div><button class="lnk" data-wcal="1">Open the full Work Calendar</button></div>';
+}
+function topHtml(vd, isToday) {
+  const lbl = isToday ? "Today, " + mdy(vd) : dowShort(vd) + ", " + mdy(vd);
+  return '<div class="seg"><button class="' + (mapOn ? "on" : "") + '" data-view="map">MAP</button><button class="' + (mapOn ? "" : "on") + '" data-view="list">LIST</button></div>' +
+    '<div class="datebar">' + (isToday ? '<span class="tdchip ph"></span>' : '<button class="tdchip" data-gotoday="1">Today</button>') +
+    '<button class="dsel" data-cal="1"><small>VIEWING JOBS FOR</small><b>' + esc(lbl) + '</b></button><button class="chev" data-cal="1" aria-label="Pick a day">' + (calOpen ? "⌃" : "⌄") + "</button></div>" + (calOpen ? calHtml(vd) : "");
+}
+/* ----- map (same positions the Dispatch route map uses) ----- */
+const SHOP_ADDR = "5780 Palm St, Mims, FL 32754";
+function geoOf(a) { const g = cfgGeo[nrm(a)]; return g && g.lat ? g : null; }
+function loadLeaflet() {
+  return new Promise((res, rej) => {
+    if (window.L) return res();
+    const c = document.createElement("link"); c.rel = "stylesheet"; c.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(c);
+    const t = document.createElement("script"); t.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; t.onload = res; t.onerror = rej; document.head.appendChild(t);
+  });
+}
+let cMap = null, cLayer = null, cSig = "";
+async function renderMap(jobs) {
+  const w = $("cmapWrap"); w.hidden = !mapOn || !!openId; if (w.hidden) return;
+  try { await loadLeaflet(); } catch { $("cmhint").textContent = "The map could not load. Check your signal."; return; }
+  if (!cMap) {
+    cMap = L.map("cmap", { scrollWheelZoom: false }).setView([28.6, -80.8], 10);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(cMap); cLayer = L.layerGroup().addTo(cMap);
+  }
+  cMap.invalidateSize();
+  const stops = jobs.map((j, i) => ({ j, n: i + 1, g: geoOf(j.address) })), miss = stops.filter(x => !x.g).length;
+  $("cmhint").textContent = miss ? miss + " address" + (miss > 1 ? "es are" : " is") + " not on the map yet. New addresses are placed within 10 minutes." : "";
+  const addrs = stops.map(x => x.j.address).filter(Boolean);
+  $("croute").hidden = !addrs.length;
+  if (addrs.length) $("croute").href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(addrs[addrs.length - 1]) + (addrs.length > 1 ? "&waypoints=" + encodeURIComponent(addrs.slice(0, -1).slice(0, 9).join("|")) : "");
+  const sig = viewDate() + JSON.stringify(stops.map(x => [x.j.id, x.g ? 1 : 0, stateOf(visits[x.j.id])])); if (sig === cSig) return; cSig = sig;
+  cLayer.clearLayers(); const pts = [], shop = geoOf(SHOP_ADDR);
+  if (shop) { L.marker([shop.lat, shop.lng], { icon: L.divIcon({ className: "", html: '<div class="mpin shop">Shop</div>', iconSize: [34, 24], iconAnchor: [17, 12] }) }).addTo(cLayer); pts.push([shop.lat, shop.lng]); }
+  stops.forEach(x => { if (!x.g) return; pts.push([x.g.lat, x.g.lng]); L.marker([x.g.lat, x.g.lng], { icon: L.divIcon({ className: "", html: '<div class="mpin ' + stateOf(visits[x.j.id]) + '">' + x.n + "</div>", iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(cLayer); });
+  if (pts.length) cMap.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
 }
 
 function clockBar() {
@@ -332,46 +572,81 @@ function clockBar() {
 }
 function openClock() { const f = $("clockfr"); if (!f.getAttribute("src")) f.src = "pinclock.html?embed=1"; $("clockov").classList.add("on"); }
 function closeClock() { $("clockov").classList.remove("on"); }
+// Redraws the page body but keeps the cursor, open report and scroll position steady across live updates
+function paint(html) {
+  const y = window.scrollY, ad = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {}, active = ad.note || ad.repnote || ad.repx || null, activeKey = ad.repx ? "repx" : ad.repnote ? "repnote" : "note";
+  const openRep = new Set(Array.from(document.querySelectorAll("details.rep:not([open])")).map(d => d.closest("article") && d.closest("article").id));
+  $("list").innerHTML = html;
+  openRep.forEach(id => { const d = id && document.querySelector("#" + id + " details.rep"); if (d) d.removeAttribute("open"); });
+  if (active) { const el = document.querySelector("[data-" + activeKey + '="' + active + '"]'); if (el) { el.focus(); const l = el.value.length; try { el.setSelectionRange(l, l); } catch {} } }
+  window.scrollTo(0, forceY != null ? forceY : y); forceY = null;
+}
+function openDetail(id) {
+  if (openId === id) return;
+  listY = window.scrollY; openId = id; calOpen = false; forceY = 0;
+  try { history.pushState({ o: 1 }, ""); } catch {}
+  render();
+}
+function closeDetail() {
+  if (!openId) return;
+  if (history.state && history.state.o) { try { history.back(); return; } catch {} }
+  openId = null; forceY = listY; render();
+}
+function pickDay(d) { selDate = d === todayET() ? null : d; calOpen = false; openId = null; doneTab = false; watchDay(); render(); }
 function render() {
   clockBar();
-  const t = todayET(), allJobs = todaysJobs(t);
+  const t = todayET(), vd = viewDate(), isToday = vd === t, ro = !isToday, allJobs = todaysJobs(vd);
   const isFin = j => { const st = stateOf(visits[j.id]); return st === "done" || st === "skipped"; };
-  const mineAll = allJobs.filter(j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid) && isDisp(j));
-  const waiting = allJobs.filter(j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid) && !isDisp(j)).length;
+  const crewHas = j => me && ((disp[j.id] || {}).crewIds || []).includes(me.uid);
+  const mineAll = allJobs.filter(j => crewHas(j) && (ro || isDisp(j)));
+  const waiting = ro ? 0 : allJobs.filter(j => crewHas(j) && !isDisp(j)).length;
   const anyDisp = allJobs.some(j => ((disp[j.id] || {}).crewIds || []).length);
   const mine = anyDisp && (mineChoice !== null ? mineChoice : mineAll.length > 0);
   // finished jobs move to their own Completed tab so the next job is always the first one on screen
-  const univ = anyDisp ? allJobs.filter(isDisp) : allJobs;
+  const univ = anyDisp && !ro ? allJobs.filter(isDisp) : allJobs;
   const mineJobs = mineAll.filter(j => !isFin(j)), allActive = univ.filter(j => !isFin(j)), doneJobs = univ.filter(isFin);
   const showDone = anyDisp && doneTab;
   const jobs0 = !anyDisp ? allJobs : showDone ? doneJobs : mine ? mineJobs : allActive;
   const fin = j => isFin(j) ? 1 : 0;
   const jobs = jobs0.map((j, i) => [j, i]).sort((a, b) => fin(a[0]) - fin(b[0]) || a[1] - b[1]).map(x => x[0]);
-  $("sub").textContent = dayName(t);
+  const pool = !anyDisp ? allJobs : mine ? mineAll : univ;   // the whole list this person is working, finished jobs included
+  // "Resume Day" goes to the job in progress, or else the next one waiting
+  let rid = null;
+  if (isToday) { const run = pool.find(j => stateOf(visits[j.id]) === "running"), nxt = jobs.find(j => stateOf(visits[j.id]) === "todo"); rid = (run || nxt || {}).id || null; }
+  resumeId = rid;
+  $("dock").hidden = !rid || rid === openId;
+  if (openId) {
+    const j = allJobs.find(x => x.id === openId);
+    if (j) {
+      const n = Math.max(1, (pool.findIndex(x => x.id === j.id) + 1) || (allJobs.findIndex(x => x.id === j.id) + 1));
+      $("cbar").hidden = true; $("top").innerHTML = ""; $("notes").innerHTML = ""; $("sum").innerHTML = ""; $("cmapWrap").hidden = true;
+      paint(detailHtml(j, n, ro) + ackHtml() + deniedHtml());
+      return;
+    }
+    openId = null;
+  }
+  $("top").innerHTML = topHtml(vd, isToday);
   const notes = [];
-  if (anyDisp) notes.push('<div class="acts"><button class="btn ' + (mine && !showDone ? "" : "alt") + '" data-mine="1">My jobs (' + mineJobs.length + ')</button><button class="btn ' + (!mine && !showDone ? "" : "alt") + '" data-mine="0">All jobs (' + allActive.length + ')</button><button class="btn ' + (showDone ? "" : "alt") + '" data-mine="done">Completed (' + doneJobs.length + ')</button></div>');
+  if (anyDisp) notes.push('<div class="tabs"><button class="' + (mine && !showDone ? "on" : "") + '" data-mine="1">My Schedule (' + mineJobs.length + ')</button><button class="' + (!mine && !showDone ? "on" : "") + '" data-mine="0">All Jobs (' + allActive.length + ')</button><button class="' + (showDone ? "on" : "") + '" data-mine="done">Completed (' + doneJobs.length + ")</button></div>");
   if (mine && waiting) notes.push('<div class="note off">' + waiting + " more job" + (waiting > 1 ? "s are" : " is") + " assigned to you but not dispatched yet. They show here when the office dispatches them.</div>");
   if (offline) notes.push('<div class="note off">No connection: showing the list saved on this phone' + (sheet && sheet.syncedAt ? " (updated " + esc(timeET(sheet.syncedAt)) + ")" : "") + ". Start, Finish and notes still work and save when the signal returns.</div>");
   $("notes").innerHTML = notes.join("");
+  const ev = eventsHtml(vd);
   if (!jobs.length) {
     $("sum").innerHTML = "";
-    $("list").innerHTML = showDone ? '<div class="empty"><b>Nothing completed yet</b>Finished jobs show here.</div>' : mine && mineAll.length ? '<div class="empty"><b>All your jobs are done. Nice work!</b>See them under Completed.</div>' : mine ? '<div class="empty"><b>Nothing assigned to you today</b>Tap All jobs to see the full list.</div>' : sheet ? '<div class="empty"><b>No jobs for today</b>Nothing is scheduled in the Service Autopilot reports for today.</div>' : '<div class="empty"><b>No job list yet</b>The Work Calendar hasn\'t loaded. Check back in a few minutes.</div>';
+    const word = isToday ? "today" : "this day";
+    paint((showDone ? '<div class="empty"><b>Nothing completed yet</b>Finished jobs show here.</div>' : mine && mineAll.length ? '<div class="empty"><b>All your jobs are done. Nice work!</b>See them under Completed.</div>' : mine ? '<div class="empty"><b>Nothing assigned to you ' + word + '</b>Tap All Jobs to see the full list.</div>' : sheet ? '<div class="empty"><b>No jobs for ' + word + '</b>Nothing is scheduled in the Service Autopilot reports for ' + word + ".</div>" : '<div class="empty"><b>No job list yet</b>The Work Calendar hasn\'t loaded. Check back in a few minutes.</div>') + ev + ackHtml() + deniedHtml());
+    renderMap(jobs);
     return;
   }
-  const pool = !anyDisp ? allJobs : mine ? mineAll : univ;   // the whole list this person is working, finished jobs included
   const done = pool.filter(j => stateOf(visits[j.id]) === "done").length, skp = pool.filter(j => stateOf(visits[j.id]) === "skipped").length;
   let drive = pool.reduce((s, j) => { const v = visits[j.id]; return s + (v && v.startAt && typeof v.driveMins === "number" ? v.driveMins : 0); }, 0);
   const lastEnd = Object.values(visits).filter(v => v && v.by === (me && me.uid) && v.endAt).map(v => new Date(v.endAt).getTime()).sort((a, b) => a - b).pop();
-  const back = lastEnd && myGeo && myGeo.arrivedAt && new Date(myGeo.arrivedAt).getTime() > lastEnd ? Math.round((new Date(myGeo.arrivedAt).getTime() - lastEnd) / 60000) : 0;
+  const back = isToday && lastEnd && myGeo && myGeo.arrivedAt && new Date(myGeo.arrivedAt).getTime() > lastEnd ? Math.round((new Date(myGeo.arrivedAt).getTime() - lastEnd) / 60000) : 0;
   const onsite = jobs.reduce((s, j) => { const v = visits[j.id]; return s + (v && v.startAt && v.endAt ? mins(v.startAt, v.endAt) : 0); }, 0);
-  $("sum").innerHTML = (showDone ? "" : "<span>" + jobs.length + " to do</span>") + "<span>" + done + " completed job" + (done === 1 ? "" : "s") + "</span>" + (skp ? "<span>" + skp + " skipped</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "") + ((drive += back) ? "<span>" + hm(drive) + " driving</span>" : "");
-  // keep typing state and scroll position steady across live updates
-  const y = window.scrollY, ad = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {}, active = ad.note || ad.repnote || ad.repx || null, activeKey = ad.repx ? "repx" : ad.repnote ? "repnote" : "note";
-  const openRep = new Set(Array.from(document.querySelectorAll("details.rep:not([open])")).map(d => d.closest("article") && d.closest("article").id));
-  $("list").innerHTML = jobs.map(jobHtml).join("") + ackHtml() + deniedHtml();
-  openRep.forEach(id => { const d = id && document.querySelector("#" + id + " details.rep"); if (d) d.removeAttribute("open"); });
-  if (active) { const el = document.querySelector("[data-" + activeKey + '="' + active + '"]'); if (el) { el.focus(); const l = el.value.length; try { el.setSelectionRange(l, l); } catch {} } }
-  window.scrollTo(0, y);
+  $("sum").innerHTML = (showDone ? "" : "<span>" + jobs.length + (ro ? " scheduled" : " to do") + "</span>") + "<span>" + done + " completed job" + (done === 1 ? "" : "s") + "</span>" + (skp ? "<span>" + skp + " skipped</span>" : "") + (onsite ? "<span>" + hm(onsite) + " on site</span>" : "") + ((drive += back) ? "<span>" + hm(drive) + " driving</span>" : "");
+  paint('<div class="rows">' + jobs.map((j, i) => rowHtml(j, i + 1, ro)).join("") + "</div>" + ev + ackHtml() + deniedHtml());
+  renderMap(jobs);
 }
 
 /* ----- Start: read the office notes first, form pre-filled from the last visit ----- */
@@ -385,7 +660,7 @@ function deniedHtml() {
 }
 function ackHtml() {
   if (!acking) return "";
-  const j = todaysJobs(todayET()).find(x => x.id === acking.id); if (!j) return "";
+  const j = todaysJobs(viewDate()).find(x => x.id === acking.id); if (!j) return "";
   return '<div class="shade"><div class="sheet"><h2>' + esc(j.client) + '</h2><div class="sync">Read these before you start.</div>' +
     acking.notes.map(n => '<div class="n"><small>' + esc(n.from) + "</small>" + esc(n.text) + "</div>").join("") +
     '<div class="acts"><button class="btn big" data-ackok="' + esc(j.id) + '">✔ I read this. Start job</button><button class="btn alt" data-ackno="1">Cancel</button></div></div></div>';
@@ -423,14 +698,15 @@ async function beginJob(j, info, btn) {
   if (info && info.notes.length) patch.ack = { at: now, by: myName, notes: info.notes.map(n => n.from) };
   const r = (visits[j.id] || {}).rep || {};
   if (info) patch.rep = { ...info.prefill, ...r, prefilled: Object.keys(info.prefill).length > 0, petPrior: info.petPrior || 0 };
-  await act(j, patch, btn);
+  if (await act(j, patch, btn)) openDetail(j.id);   // the job screen opens by itself once the job starts
 }
 async function finishJob(j, btn) {
   const v = visits[j.id] || {}, r = v.rep || {}, np = (r.photos || []).length;
   if (np < MIN_PICS) { alert("Add at least 1 after photo before you finish. The customer's report and status depend on it."); return; }
   if (btn) btn.disabled = true;
   const soil = await soilTemp(j), now = new Date().toISOString();
-  await act(j, { status: "done", endAt: now, crewNames: ((disp[j.id] || {}).crew || []).slice(), photoWaived: false, rep: { ...r, status: "ready", readyAt: now, readyBy: myName, soil } }, btn);
+  const okf = await act(j, { status: "done", endAt: now, crewNames: ((disp[j.id] || {}).crew || []).slice(), photoWaived: false, rep: { ...r, status: "ready", readyAt: now, readyBy: myName, soil } }, btn);
+  if (okf) closeDetail();   // back to the list, where the next job waits
   toTop();
 }
 // After a job is finished the list re-sorts (done jobs sink), so jump to the top where the next job waits.
@@ -572,9 +848,19 @@ async function addPhotos(j, files) {
 }
 
 document.addEventListener("click", async e => {
+  const row = e.target.closest("[data-open]");
+  if (row && !e.target.closest("button, a")) { openDetail(row.dataset.open); return; }
   const b = e.target.closest("button"); if (!b) return;
-  const find = id => todaysJobs(todayET()).find(j => j.id === id);
+  const find = id => todaysJobs(viewDate()).find(j => j.id === id);
   const d = b.dataset;
+  if (d.back) { closeDetail(); return; }
+  if (d.view) { mapOn = d.view === "map"; render(); return; }
+  if (d.cal) { calOpen = !calOpen; calMonth = viewDate().slice(0, 7); render(); return; }
+  if (d.calmove) { const [y, m] = calMonth.split("-").map(Number), dt = new Date(Date.UTC(y, m - 1 + Number(d.calmove), 1)); calMonth = dt.getUTCFullYear() + "-" + String(dt.getUTCMonth() + 1).padStart(2, "0"); render(); return; }
+  if (d.day) { pickDay(d.day); return; }
+  if (d.gotoday) { pickDay(todayET()); return; }
+  if (d.wcal) { try { (window.parent !== window ? window.parent : window).location.hash = "#tool/calendar"; } catch (er) { location.href = "../#tool/calendar"; } return; }
+  if (d.resume) { if (resumeId) openDetail(resumeId); return; }
   if (d.addphoto) { photoJob = d.addphoto; const pk = $("picker"); pk.value = ""; pk.click(); return; }
   if (d.mine) { doneTab = d.mine === "done"; if (!doneTab) mineChoice = d.mine === "1"; render(); return; }
   if (d.rep) { const j = find(d.job); if (!j) return; const r = (visits[j.id] || {}).rep || {}; await repSave(j, { [d.rep]: r[d.rep] === d.val ? "" : d.val }); return; }
@@ -616,43 +902,62 @@ document.addEventListener("click", async e => {
 document.addEventListener("input", e => { const t = e.target.dataset || {}; if (t.repx) drafts["x:" + t.repx] = e.target.value; else if (t.note) drafts[t.note] = e.target.value; else if (t.repnote) drafts["r:" + t.repnote] = e.target.value; });
 document.addEventListener("change", async e => {
   const t = e.target, d = t.dataset || {};
-  if (d.repsel) { const j = todaysJobs(todayET()).find(x => x.id === d.job); if (j) await repSave(j, { [d.repsel]: t.value }); }
+  if (d.repsel) { const j = todaysJobs(viewDate()).find(x => x.id === d.job); if (j) await repSave(j, { [d.repsel]: t.value }); }
   else if (t.id === "skipWhy") { skipSel = Number(t.value) || 0; render(); }
   else if (t.id === "skipNoMail") { skipNoMail = t.checked; render(); }
   else if (t.id === "noticeKind") { noticeSel = t.value; render(); }
   else if (t.id === "noticeDate") { noticeDate = t.value; }
   else if (t.id === "cnpicker") {
-    const j = todaysJobs(todayET()).find(x => x.id === (skipping || noticing)), f = (t.files || [])[0]; t.value = ""; if (!j || !f || !f.type.startsWith("image/")) return;
+    const j = todaysJobs(viewDate()).find(x => x.id === (skipping || noticing)), f = (t.files || [])[0]; t.value = ""; if (!j || !f || !f.type.startsWith("image/")) return;
     cnp = { url: "", busy: true }; render();
     try { cnp = { url: await uploadNoticePhoto(f, j.client), busy: false }; } catch (er) { console.warn(er); cnp = { url: "", busy: false }; alert("The photo didn't upload. It needs a signal. Try again when you have one."); }
     render();
   }
-  else if (t.id === "picker") { const j = todaysJobs(todayET()).find(x => x.id === photoJob); const files = Array.from(t.files || []); t.value = ""; if (j && files.length) await addPhotos(j, files); }
+  else if (t.id === "picker") { const j = todaysJobs(viewDate()).find(x => x.id === photoJob); const files = Array.from(t.files || []); t.value = ""; if (j && files.length) await addPhotos(j, files); }
 });
 document.addEventListener("focusout", async e => {
   const rx = e.target.dataset && e.target.dataset.repx;
   if (rx) {
-    const [key, jid] = rx.split("|"), j = todaysJobs(todayET()).find(x => x.id === jid); if (!j) return;
+    const [key, jid] = rx.split("|"), j = todaysJobs(viewDate()).find(x => x.id === jid); if (!j) return;
     const val = (e.target.value || "").trim();
     if (val !== (((visits[jid] || {}).rep || {})[key] || "")) { try { await repSave(j, { [key]: val }); } catch {} }
     delete drafts["x:" + rx]; return;
   }
   const rid = e.target.dataset && e.target.dataset.repnote;
   if (rid) {
-    const j = todaysJobs(todayET()).find(x => x.id === rid); if (!j) return;
+    const j = todaysJobs(viewDate()).find(x => x.id === rid); if (!j) return;
     const val = (e.target.value || "").trim(), prev = ((visits[rid] || {}).rep || {}).note || "";
     if (val === prev) { delete drafts["r:" + rid]; return; }
     try { await repSave(j, { note: val }); delete drafts["r:" + rid]; } catch { alert("Couldn't save the note. Check your signal."); }
     return;
   }
   const id = e.target.dataset && e.target.dataset.note; if (!id) return;
-  const j = todaysJobs(todayET()).find(x => x.id === id); if (!j) return;
+  const j = todaysJobs(viewDate()).find(x => x.id === id); if (!j) return;
   const val = (e.target.value || "").trim(), prev = (visits[id] && visits[id].note) || "";
   if (val === prev) { delete drafts[id]; return; }
   try { const tk = await noteTicket(j, val); await save(j, { note: val, ...tk }); delete drafts[id]; } catch { alert("Couldn't save the note. Check your signal."); }
 });
 
 /* ----- live data ----- */
+let dayUnsubs = [], dayKey = null, meUnsubs = [], meKey = null;
+function watchMe() {   // this person's clock punches and yard pings are always for today's date
+  const t = todayET(); if (!db || !me || meKey === t) return; meKey = t; myPunches = null;
+  meUnsubs.forEach(f => { try { f(); } catch {} });
+  meUnsubs = [
+    onSnapshot(query(collection(db, "punches"), where("date", "==", t), where("uid", "==", me.uid)), s => { myPunches = s.docs.map(d => d.data()); render(); }, () => {}),
+    onSnapshot(doc(db, "geo", t + "_" + me.uid), s => { myGeo = s.exists() ? s.data() : {}; render(); }, () => {})
+  ];
+}
+function watchDay() {   // dispatch records and visits for the day on screen (today unless another day is picked)
+  const d = viewDate(); if (!db || !me || dayKey === d) return; dayKey = d;
+  dayUnsubs.forEach(f => { try { f(); } catch {} }); disp = {}; visits = {};
+  dayUnsubs = [
+    onSnapshot(query(collection(db, "dispatch"), where("date", "==", d)), s => { disp = {}; s.docs.forEach(x => { disp[x.id] = x.data(); }); render(); }, () => {}),
+    onSnapshot(query(collection(db, "visits"), where("date", "==", d)), { includeMetadataChanges: true }, s => { visits = {}; s.docs.forEach(x => { visits[x.id] = { ...x.data(), _pending: x.metadata.hasPendingWrites }; }); render(); }, () => {})
+  ];
+}
+window.addEventListener("popstate", () => { if (openId) { openId = null; forceY = listY; render(); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.open) openDetail(e.target.dataset.open); });
 render();
 try {
   const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app);
@@ -662,20 +967,19 @@ try {
     me = u; myName = u.displayName || (u.email || "Staff").split("@")[0];
     try { const s = await getDoc(doc(db, "users", u.uid)); if (s.exists() && s.data().name) myName = s.data().name; if (s.exists() && s.data().role) myRole = s.data().role; } catch {}
     onSnapshot(doc(db, "config", "calendar"), s => { sheet = s.exists() ? s.data() : null; offline = false; keep(); render(); }, () => { offline = !!sheet; render(); });
-    onSnapshot(query(collection(db, "calendarJobs"), where("date", "==", todayET())), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); keep(); render(); }, () => {});
+    onSnapshot(collection(db, "calendarJobs"), s => { manual = s.docs.map(d => ({ id: d.id, ...d.data() })); keep(); render(); }, () => {});   // every day, so the day picker can show dots and other days
+    onSnapshot(query(collection(db, "calendarEvents"), where("assignedTo", "==", u.uid)), s => { events = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, () => {});   // this person's Work Calendar appointments
+    onSnapshot(doc(db, "config", "geo"), s => { try { cfgGeo = s.exists() ? JSON.parse(s.data().json || "{}") : {}; } catch { cfgGeo = {}; } render(); }, () => {});   // map pins, placed by the relay
     onSnapshot(query(collection(db, "dispatch"), where("kind", "==", "repeatNote")), s => { rnotes = s.docs.map(d => d.data()); }, () => {});
-    onSnapshot(query(collection(db, "dispatch"), where("date", "==", todayET())), s => { disp = {}; s.docs.forEach(d => { disp[d.id] = d.data(); }); render(); }, () => {});
-    onSnapshot(query(collection(db, "punches"), where("date", "==", todayET()), where("uid", "==", u.uid)), s => { myPunches = s.docs.map(d => d.data()); render(); }, () => {});
-    onSnapshot(doc(db, "geo", todayET() + "_" + u.uid), s => { myGeo = s.exists() ? s.data() : {}; render(); }, () => {});   // yard geofence pings from the relay
-    onSnapshot(query(collection(db, "visits"), where("date", "==", todayET())), { includeMetadataChanges: true }, s => {
-      visits = {}; s.docs.forEach(d => { visits[d.id] = { ...d.data(), _pending: d.metadata.hasPendingWrites }; });
-      render();
-    }, () => {});
+    watchMe(); watchDay();
   });
 } catch (e) { console.warn(e); }
 window.addEventListener("online", () => render());
 // tick the on-site minutes without redrawing the whole page; roll over at midnight
 setInterval(() => {
+  if (selDate && selDate === todayET()) selDate = null;
+  try { watchMe(); watchDay(); } catch (e) {}   // a new day starts by itself at midnight
+  document.querySelectorAll("[data-ring]").forEach(el => { const b = el.querySelector("b"); if (b) b.textContent = mins(el.dataset.ring, new Date().toISOString()) + "m"; });
   document.querySelectorAll("[data-run]").forEach(el => { const s = el.querySelector(".el"); if (s) s.textContent = hm(mins(el.dataset.run, new Date().toISOString())); });
 }, 30 * 1000);
 let shown = todayET();
