@@ -108,6 +108,7 @@ function nEmailHtml_(d) {
   if (r.grass || r.height) sum += '<div style="color:' + G + ';font-weight:bold;font-size:13px">We Cut Your ' + esc(r.grass || 'Lawn') + (r.height ? ' at ' + esc(r.height) + ' inches' : '') + '</div>';
   var gl = function (t) { return '<div style="color:' + G + ';font-weight:bold;font-size:13px;margin-top:3px">' + t + '</div>'; };
   if (r.soil) sum += gl('Soil Temps ' + esc(r.soil) + '&deg;F');
+  if (r.weather) sum += gl('Weather Conditions: ' + esc(r.weather));
   var crew = (d.crewNames || []).map(function (n) { n = String(n || '').trim(); return n.charAt(0).toUpperCase() + n.slice(1); }).filter(Boolean);
   if (crew.length) sum += gl('Your Crew Today Was ' + esc(crew.length > 1 ? crew.slice(0, -1).join(', ') + ' and ' + crew[crew.length - 1] : crew[0]));
   // weed control and hedges only show when they were done or are coming next visit (those are paid services); N/A and blank stay out
@@ -203,6 +204,7 @@ function nPetTicket_(visitId, v, r, isTest) {
   return code;
 }
 
+var RPT_HOLD_MIN = 10;   // a finished visit's report waits this long before it goes out (the check runs every 5 minutes, so it leaves 10 to 15 minutes after Finish)
 // Every 5 minutes: visits the crew marked "Send report to customer" (rep.status = ready) go out once.
 function reportTick() {
   try { msgBounceCheck_(); } catch (e) { Logger.log('Bounce check: ' + e); }
@@ -225,6 +227,7 @@ function reportTick() {
       var id = doc.name.split('/').pop(), v = {};
       Object.keys(doc.fields || {}).forEach(function (k) { v[k] = nVal_(doc.fields[k]); });
       var r = v.rep || {}, logId = 'v-' + id, st = nState_(logId);
+      var rdyMs = Date.parse(r.readyAt || ''); if (rdyMs && Date.now() - rdyMs < RPT_HOLD_MIN * 60000) return;   // held: the crew can still edit the report
       if (st === 'sent' || st === 'sent (test)') { nPatchRep_(id, { status: mode === 'test' ? 'tested' : 'sent' }); return; }
       var hit = nFind_(book, v.client, v.address) || (mode === 'test' ? { email: '', phone: '' } : null), client = String(v.client || '').trim();   // test mode still sends to YOU when the customer isn't matched
       if (!hit) { nLog_(logId, 'no contact', { client: client, address: v.address }); nPatchRep_(id, { status: 'nocontact' }); skipped++; return; }
