@@ -163,18 +163,18 @@ function section(title, hint, list, kind) {
   return list.length ? "<h2>" + esc(title) + " (" + list.length + ") <small>" + esc(hint) + "</small></h2>" + list.map(j => row(j, kind)).join("") : "";
 }
 
-// Crew Clock hours for the day, per person, from complete in/out pairs (voided and unapproved-flagged punches do not count)
+// Time Clock hours for the day, per person, from complete in/out pairs (voided and unapproved-flagged punches do not count)
 function clockHtml() {
   const by = {};
   punches.forEach(p => { if (p.voided) return; (by[p.uid] = by[p.uid] || { name: p.name, list: [], pend: 0 }); if (p.flag && !p.approved) by[p.uid].pend++; else by[p.uid].list.push(p); });
   const ids = Object.keys(by).sort((a, b) => by[a].name.localeCompare(by[b].name));
   if (!ids.length) return "";
-  return "<h2>Crew Clock <small>hours from PIN punches</small></h2>" + ids.map(id => {
+  return "<h2>Time Clock <small>hours from PIN punches</small></h2>" + ids.map(id => {
     const u = by[id], l = u.list.slice().sort((a, b) => a.at < b.at ? -1 : 1); let open = null, total = 0;
     l.forEach(p => { if (p.type === "in") { if (!open) open = p.at; } else if (open) { total += mins(open, p.at); open = null; } });
     const times = l.map(p => (p.type === "in" ? "In " : "Out ") + timeET(p.at)).join(" · ");
     return '<div class="row"><div class="main"><h3>' + esc(u.name) + (open ? '<span class="tg">Still clocked in</span>' : "") + '</h3><div class="m">' + esc(times) + "</div>" +
-      (u.pend ? '<div class="bad">' + u.pend + " punch" + (u.pend > 1 ? "es" : "") + " waiting for approval (not counted). Approve on Crew Clock.</div>" : "") + '</div><div class="t" style="margin:0;white-space:nowrap">' + (open ? "open" : hm(total)) + "</div></div>";
+      (u.pend ? '<div class="bad">' + u.pend + " punch" + (u.pend > 1 ? "es" : "") + " waiting for approval (not counted). Approve on the Time Clock.</div>" : "") + '</div><div class="t" style="margin:0;white-space:nowrap">' + (open ? "open" : hm(total)) + "</div></div>";
   }).join("");
 }
 function saLeftHtml(list) {

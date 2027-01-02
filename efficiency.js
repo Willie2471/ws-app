@@ -1,6 +1,7 @@
 /* Yesterday's efficiency on the Home page.
  *
- * Source: Firestore config/efficiency, written by WS-Calendar.gs from Service Autopilot's Completed Report (emailed ~9 PM).
+ * Sources: the crew app (visits + dispatch budgets) and Firestore config/efficiency, written by WS-Calendar.gs from Service Autopilot's
+ * Completed Report (emailed ~9 PM). See mergeDays for which one each day uses; practice "Mock" visits never count.
  * Efficiency = budgeted hours / the whole working day: 1 hour before the first clock-in to 1 hour after the last clock-out,
  * so the driving between jobs counts. (The calendar's per-job chip is a separate, per-stop pace.)
  * Home shows the percentage for the most recent day before today that has completed jobs, in green when the goal was hit
@@ -70,6 +71,35 @@ export function pitch(d, goal = GOAL, seed = 0) {
     sub: (gap <= 8 ? 'Yesterday was just ' + gap + ' point' + (gap === 1 ? '' : 's') + ' short of the ' + goal + '% goal.' : 'Yesterday came in at ' + s.pct + '%, and the goal is ' + goal + '%.') + ' You can get it today.',
     lines, btn: "Let's do it"
   };
+}
+
+/* ---------- where each day's numbers come from ----------
+ * Two sources: the crew app (visits = Start/Finish stamps, dispatch = budget hours) and SA's Completed Report (config/efficiency).
+ * - Practice visits never count: the same "Mock, ..." / "Arreola, Willie" test customers the relay skips for notices.
+ * - A day uses the crew app when it has at least as many finished jobs as SA's report for that day. If SA's report lists more jobs
+ *   than the app recorded (the crew only used the app for some stops), SA's fuller day wins, so a partial day is never scored alone.
+ * - A day only one source has uses that source. Each day carries `src` ('app' or 'sa') so the summary can say where it came from. */
+export const isPractice = client => /^Mock, /.test(String(client || '')) || String(client || '') === 'Arreola, Willie';
+const r2 = n => Math.round(n * 100) / 100;
+const hhmmET = iso => new Date(iso).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
+export function mergeDays(saDays, vis, dsp, today) {
+  const by = {};
+  Object.keys(vis || {}).forEach(id => {
+    const v = vis[id]; if (!v.startAt || !v.endAt || v.status === 'skipped' || v.date >= today || isPractice(v.client)) return;
+    const hrs = (Date.parse(v.endAt) - Date.parse(v.startAt)) / 36e5; if (!(hrs > 0)) return;
+    const men = (v.crewNames || []).length || 1, b = dsp && dsp[id] && typeof dsp[id].budgetHrs === 'number' ? dsp[id].budgetHrs : (+v.hours || 0);
+    const d = by[v.date] || (by[v.date] = { date: v.date, src: 'app', jobs: 0, budget: 0, clocked: 0, first: '', last: '', v: [] });
+    d.jobs++; d.budget += b; d.clocked += hrs * men;
+    const s0 = hhmmET(v.startAt), e0 = hhmmET(v.endAt);
+    if (!d.first || s0 < d.first) d.first = s0; if (e0 > d.last) d.last = e0;
+    d.v.push([v.client, r2(b), r2(hrs * men), men]);
+  });
+  const h = x => { const p = x.split(':'); return +p[0] + p[1] / 60; };
+  const sa = (Array.isArray(saDays) ? saDays : []).map(d => Object.assign({ src: 'sa' }, d));
+  const app = Object.keys(by).map(k => { const d = by[k], span = h(d.last) - h(d.first); d.budget = r2(d.budget); d.clocked = r2(d.clocked); d.shift = r2((span > 0 ? span : d.clocked) + 2); return d; });
+  const chosen = app.filter(d => { const x = sa.find(y => y.date === d.date); return !x || d.jobs >= x.jobs; });
+  const usedApp = {}; chosen.forEach(d => { usedApp[d.date] = 1; });
+  return sa.filter(d => !usedApp[d.date]).concat(chosen).sort((x, y) => x.date < y.date ? -1 : 1);
 }
 
 /* ---------- Home page UI (browser only) ---------- */
@@ -165,10 +195,11 @@ function summary(d, goal, titleText) {
   const kv = document.createElement('div'); kv.className = 'eff-kv';
   const row = (k, v) => { const a = document.createElement('span'), b = document.createElement('b'); a.textContent = k; b.textContent = v; kv.appendChild(a); kv.appendChild(b); };
   row('Budgeted work', s.budget + ' h'); row('Working day', s.day + ' h'); row('On site', s.onSite + ' h');
-  if (d.first && d.last) row('First in / last out', t12(d.first) + ' / ' + t12(d.last));
+  if (d.first && d.last) row('First start / last finish', t12(d.first) + ' / ' + t12(d.last));
+  if (d.src) row('Numbers from', d.src === 'app' ? 'Crew app (Start / Finish)' : 'Service Autopilot report');
   row('Jobs completed', String(s.jobs)); row('Stops at or under budget', s.onPace + ' of ' + s.total);
   card.appendChild(kv);
-  add('p', 'Efficiency = budgeted hours \u00F7 working day. The day runs from 1 hour before the first clock-in to 1 hour after the last clock-out, so driving counts.', 'dt');
+  add('p', 'Efficiency = budgeted hours \u00F7 working day. The day runs from 1 hour before the first job starts to 1 hour after the last job finishes, so driving counts.', 'dt');
   const stops = (d.v || []).map(v => ({ c: v[0], b: Math.round(v[1] * 60), u: Math.round(v[2] * 60), r: v[2] > 0 ? v[1] / v[2] : 0 })).filter(v => v.u > 0).sort((a, b) => a.r - b.r);
   if (stops.length) {
     add('h3', 'Stops, slowest first');
@@ -238,24 +269,9 @@ async function start() {
   const auth = AU.getAuth(app), db = F.getFirestore(app);
   let unsubs = [], saDays = [], vis = {}, dsp = {}, got = { c: 0, v: 0, d: 0 };
   // The app's own start/stop stamps and budget hours are the record. Days that have them replace SA's numbers; older days keep SA's.
-  const hhmm = iso => new Date(iso).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
-  const r2 = n => Math.round(n * 100) / 100;
   const merge = () => {
     if (!(got.c && got.v && got.d)) return;      // wait for all three sources so the day cannot change under the pop-up
-    const by = {};
-    Object.keys(vis).forEach(id => {
-      const v = vis[id]; if (!v.startAt || !v.endAt || v.status === 'skipped' || v.date >= todayET()) return;
-      const hrs = (Date.parse(v.endAt) - Date.parse(v.startAt)) / 36e5; if (!(hrs > 0)) return;
-      const men = (v.crewNames || []).length || 1, b = dsp[id] && typeof dsp[id].budgetHrs === 'number' ? dsp[id].budgetHrs : (+v.hours || 0);
-      const d = by[v.date] || (by[v.date] = { date: v.date, jobs: 0, budget: 0, clocked: 0, first: '', last: '', v: [] });
-      d.jobs++; d.budget += b; d.clocked += hrs * men;
-      const s0 = hhmm(v.startAt), e0 = hhmm(v.endAt);
-      if (!d.first || s0 < d.first) d.first = s0; if (e0 > d.last) d.last = e0;
-      d.v.push([v.client, r2(b), r2(hrs * men), men]);
-    });
-    const app = Object.keys(by).map(k => { const d = by[k], h = x => { const p = x.split(':'); return +p[0] + p[1] / 60; }, span = h(d.last) - h(d.first); d.budget = r2(d.budget); d.clocked = r2(d.clocked); d.shift = r2((span > 0 ? span : d.clocked) + 2); return d; });
-    const keep = saDays.filter(d => !by[d.date]);
-    paint.days = keep.concat(app).sort((x, y) => x.date < y.date ? -1 : 1);
+    paint.days = mergeDays(saDays, vis, dsp, todayET());
     paint(); maybeShow(false);
   };
   AU.onAuthStateChanged(auth, u => {
