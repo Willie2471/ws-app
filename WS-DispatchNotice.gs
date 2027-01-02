@@ -156,7 +156,8 @@ function dnEmailHtml_(greet, jobs, late, crew) {
     (late ? '' : '<p style="margin-bottom:4px"><b>A few reminders to help us do our best work:</b></p><ul style="padding-left:20px;margin-top:4px">' +
       tips.map(function (t) { return '<li style="margin:4px 0">' + t + '</li>'; }).join('') + '</ul>') +
     '<p>If you have any questions or need to make changes, please call or text us at <b>321.209.0668</b> or reply to this email.</p>' +
-    '<p style="color:' + G + ';font-weight:bold">We will see you soon!<br>WS Lawn Care Services, LLC</p></div>';
+    '<p style="color:' + G + ';font-weight:bold">We will see you soon!<br>WS Lawn Care Services, LLC</p>' +
+    '<div style="margin:18px 0 8px"><img src="' + NOTIFY_SHORT + '/email/grass.png" width="560" alt="" style="width:100%;max-width:560px;height:auto;display:block"></div></div>';
 }
 
 /** One check. dry=true only reports what it would do. */
