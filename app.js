@@ -11,7 +11,7 @@ import { todaysTip } from "./tip.js";
 const firebaseConfig = window.FIREBASE_CONFIG;   // from firebase-config.js (same file Staff Hub uses)
 const VAPID_KEY = firebaseConfig.vapidKey;
 
-const VERSION = "1.60.1";
+const VERSION = "1.61.0";
 const $ = id => document.getElementById(id);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -109,9 +109,10 @@ const pages = { home: "pHome", tool: "pTool", profile: "pProfile" };   // "train
 let depth = 0;                                   // how many screens deep we are from Home
 function go(route) {
   let [name, arg] = route.split("/");
-  if ($("tipGate").dataset.mode === "read") $("tipGate").hidden = true;
+  if (name === "tool" && arg === "time-clock") arg = "pinclock";   // old links and reminders
+  { const g = $("tipGate"); if (!g.hidden) { g.hidden = true; if (g.dataset.mode === "required") tipWaiters = []; } }   // moving to another screen closes the tip
   const lock = lockedTraining();                 // someone has a "must finish first" training: nothing else opens until it is passed
-  if (lock && !(name === "training" && arg === lock.id) && name !== "profile" && !(name === "tool" && arg === "time-clock")) { name = "training"; arg = lock.id; }
+  if (lock && !(name === "training" && arg === lock.id) && name !== "profile" && !(name === "tool" && arg === "pinclock")) { name = "training"; arg = lock.id; }
   if (name === "training" && !openTraining(arg)) name = "home";
   if (!pages[name] && name !== "training") name = "home";
   if (name === "tool" && !openTool(arg)) name = "home";
@@ -129,15 +130,12 @@ function go(route) {
 }
 function nav(route) { history.pushState({ n: depth + 1 }, "", "#" + route); go(route); }
 function goHome() {
-  const onClock = location.hash === "#tool/time-clock";
-  dropClockFrame(); if (depth > 0) history.go(-depth); else go("home");
-  // The framed SA clock can leave history steps behind that absorb the jump: make sure we really land on Home.
-  if (onClock) setTimeout(() => { if ($("app").dataset.page !== "home") go("home"); }, 350);
+  if (depth > 0) history.go(-depth); else go("home");
 }
 // Avatar: on Home it opens Profile; on every other screen it goes back to Home (as the old SuiteDash avatar did).
 $("avatarBtn").addEventListener("click", () => { if ($("app").dataset.page === "home") nav("profile"); else goHome(); });
 // Switching between screens from the side menu replaces the current one, so Back / the avatar always return Home in one step.
-function navTo(route) { if ($("app").dataset.page === "home") return nav(route); dropClockFrame(); history.replaceState({ n: depth }, "", "#" + route); go(route); }
+function navTo(route) { if ($("app").dataset.page === "home") return nav(route); history.replaceState({ n: depth }, "", "#" + route); go(route); }
 window.addEventListener("hashchange", () => { if (auth.currentUser) go(location.hash.slice(1) || "home"); });
 function startRoute() {                          // first screen after sign-in; deep links still have Home underneath
   const first = location.hash.slice(1) || (new URLSearchParams(location.search).get("channel") || new URLSearchParams(location.search).get("ticket") ? "tool/staff-hub" : "home");
@@ -251,7 +249,7 @@ function tipCleared() {
   const waiting = tipWaiters; tipWaiters = [];
   waiting.forEach(go => { try { go(); } catch {} });
 }
-// The Time Clock page calls this and only loads the clock once `go` runs.
+// The Time Clock page calls this when someone taps Clock in, and only goes on once `go` runs.
 window.wsClockTip = go => {
   tipWaiters.push(go);
   (function ask() {
@@ -282,13 +280,12 @@ $("tgOk").addEventListener("click", () => {
   setDoc(doc(db, "acks", me.uid + "_" + key), { uid: me.uid, name: me.name || "Staff", key, kind: "tip", at: serverTimestamp() }).catch(() => {});
 });
 $("tgClose").addEventListener("click", () => { $("tipGate").hidden = true; });
-// The app can stay open overnight: a Time Clock left on screen is reloaded on the new day, so the new tip comes first.
+// The app can stay open overnight: a new day brings a new tip, so anything waiting on yesterday's is dropped.
 let tipDay = (todaysTip() || {}).key || "";
 function tipNewDay() {
   const k = (todaysTip() || {}).key || "";
   if (k === tipDay) return;
   tipDay = k; $("tipGate").hidden = true; tipWaiters = [];
-  if (me && location.hash === "#tool/time-clock") { setFrame($("toolFrame"), "about:blank"); setTimeout(() => openTool("time-clock"), 100); }
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) tipNewDay(); });
 setInterval(tipNewDay, 60 * 1000);
@@ -516,7 +513,6 @@ const ICONS = {
   customer: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   dayclose: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
   crew: "M1 3h15v13H1zM16 8h4l3 3v5h-7zM5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
-  "time-clock": "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
   safety: "M12 2l9 4v6c0 5-3.8 8.6-9 10-5.2-1.4-9-5-9-10V6zM9 12l2 2 4-4",
   profile: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
 };
@@ -579,24 +575,19 @@ $("navHome").addEventListener("click", () => { if (!navPinned()) setNav("mini");
 $("navList").addEventListener("click", e => { const b = e.target.closest(".nitem"); if (b) { closeNav(); if (b.dataset.route === "safety") window.wsSafetyTip(); else navTo(b.dataset.route); } });
 phoneMQ.addEventListener("change", () => { closeNav(); if (!navPinned()) setNav("mini"); else setToggleIcon(); });
 
-/* ---------- time clock (Service Autopilot wall clock) ----------
-   The link is kept in Firestore config/timeclock (signed-in staff read it, only the admin writes it), never in this public code.
-   The same document holds the reminder settings that WS-TimeClock.gs in the push relay follows. */
-const CLOCK_PREFIX = "https://my.serviceautopilot.com/";
+/* ---------- time clock reminders ----------
+   The clock itself is our own (tools/pinclock.html). Firestore config/timeclock holds the reminder settings that WS-TimeClock.gs
+   in the push relay follows (signed-in staff read it, only the admin writes it). An old `url` field may still be in that document:
+   saving keeps it (merge) so reminders carry on until the updated relay file is pasted; nothing in the app uses it any more. */
 let clockCfg = {}, clockUnsub = () => {}, clockFilled = false;
 function watchClock() {
   clockUnsub();
   clockUnsub = onSnapshot(doc(db, "config", "timeclock"), s => { clockCfg = s.data() || {}; clockUI(); }, () => {});
 }
-window.wsClockUrl = () => { const u = String(clockCfg.url || ""); return u.startsWith(CLOCK_PREFIX) ? u : ""; };   // read by the Time Clock page and Home
-window.wsClockMissing = () => toast(isAdmin() ? "Add the time clock link in Profile first." : "The time clock isn't set up yet.");
-// The SA page adds its own history steps; remove it before moving through history.
-function dropClockFrame() { try { $("toolFrame").contentWindow.wsClockClose?.(); } catch {} }
 async function clockUI() {
   $("clockCard").hidden = !isAdmin();
-  if (!isAdmin() || clockFilled || clockCfg.url === undefined && $("clockWho").childElementCount) return;
-  if (clockCfg.url !== undefined) clockFilled = true;      // fill the form once, so typing isn't overwritten
-  $("clockUrl").value = clockCfg.url || "";
+  if (!isAdmin() || clockFilled || clockCfg.remind === undefined && clockCfg.inTime === undefined && $("clockWho").childElementCount) return;
+  if (clockCfg.remind !== undefined || clockCfg.inTime !== undefined) clockFilled = true;      // fill the form once, so typing isn't overwritten
   $("clockRemind").checked = clockCfg.remind !== false;
   $("clockIn").value = clockCfg.inTime || "07:30";
   $("clockOut").value = clockCfg.outTime || "17:00";
@@ -613,14 +604,13 @@ async function clockUI() {
   } catch { say("clockMsg", "Couldn't load the staff list. Check your signal.", "err"); }
 }
 $("clockBtn").addEventListener("click", async () => {
-  const url = $("clockUrl").value.trim(), boxes = [...document.querySelectorAll("#clockWho input")];
+  const boxes = [...document.querySelectorAll("#clockWho input")];
   const inTime = $("clockIn").value, outTime = $("clockOut").value;
-  if (!url.startsWith(CLOCK_PREFIX)) return say("clockMsg", "Paste the wall clock link. It starts with " + CLOCK_PREFIX, "err");
   if (!inTime || !outTime) return say("clockMsg", "Set both reminder times.", "err");
   if (!boxes.length) return say("clockMsg", "The staff list hasn't loaded yet.", "err");
   try {
     clockFilled = true;
-    await setDoc(doc(db, "config", "timeclock"), { url, remind: $("clockRemind").checked, inTime, outTime, uids: boxes.filter(b => b.checked).map(b => b.value) });
+    await setDoc(doc(db, "config", "timeclock"), { remind: $("clockRemind").checked, inTime, outTime, uids: boxes.filter(b => b.checked).map(b => b.value) }, { merge: true });
     say("clockMsg", "Saved.", "ok");
   } catch (e) { say("clockMsg", nice(e), "err"); }
 });

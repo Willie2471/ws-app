@@ -634,13 +634,10 @@ window.wsNotice = (function () {
     if (pushed) { pushed = false; try { history.back(); } catch (e) {} }
   }
   window.wsClockSheet = function () {
-    var url = '';
-    try { url = window.parent.wsClockUrl(); } catch (e) {}
-    if (!url) { try { window.parent.wsClockMissing(); } catch (e) {} return; }
     if (back.classList.contains('show')) return;
     frame = document.createElement('iframe');
     frame.title = 'Time Clock';
-    frame.src = 'tools/time-clock.html?sheet=1';
+    frame.src = 'tools/pinclock.html?embed=1';
     hold.appendChild(frame);
     back.classList.add('show'); fit();
     try { history.pushState({ tc: 1 }, ''); pushed = true; } catch (e) { pushed = false; }

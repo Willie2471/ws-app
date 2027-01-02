@@ -102,65 +102,14 @@ Maintenance-overdue and time-tracking badges still call their existing Apps Scri
 - **Setup:** publish `firestore.rules` (collections `training`, `trainingDone`) and paste the updated quiz script into Trails custom code.
 - **New guides:** make the guide in Trails as usual. Open it once in the Knowledge Base inside this app (as admin) and it appears in the Training page's guide list with its link filled in. Editing the video or steps in Trails updates what staff see right away, because the app opens the live guide. Guides with a quiz need a block in the Trails quiz script.
 
-## Time Clock
-Menu > **Time Clock** opens it as a full page (`tools/time-clock.html`); tapping the big time on Home opens the same page in a pop-up. The Service Autopilot wall clock is framed inside it (drawn 800px wide, cropped to the logo and keypad so SA's black bar is hidden, scaled to fit, no scrolling). Staff punch with their employee PIN.
-**Set up (admin):** Profile > Time clock: paste the wall clock link, set the two reminder times, tick who gets reminded, save.
-The link is stored in Firestore `config/timeclock`, not in this repo.
-**Reminders:** `WS-TimeClock.gs` (a fourth file in the push-relay project; run `setupTimeClock` once) checks every 5 minutes and, only on days with dispatched jobs (the Daily Dispatch report and completed jobs; Pending Dispatch alone does not count), sends a push at each time. Tapping it opens the app's Time Clock page. The app cannot see SA punches, so it reminds even if they already punched.
-**To drop reminders later:** switch off Punch reminders in Profile > Time clock.
-
-## Work Calendar
-Menu > **Work Calendar**: month, week and day views of every job. Jobs come from Service Autopilot's emailed reports (Daily Dispatch and Pending Dispatch). Overdue, moved and not-dispatched jobs are flagged.
-**Roles:** `admin`, `office` and `lead` see prices and can **Add a job** (and edit or cancel jobs added in the app, which are marked "Added in app"). Plain `staff` can view only.
-**How it works:** the "WS Dispatch Calendar Sync" Apps Script reads both Gmail labels every 15 minutes into the "WS Master Job List" Google Sheet (tabs Jobs and Changes). `WS-Calendar.gs` (a third file in the push-relay project) publishes that sheet to Firestore `config/calendar` (jobs) and `config/calendarMoney` (prices, office roles only). Jobs added in the app live in the `calendarJobs` collection.
-After merging, publish the updated `firestore.rules` (collection `calendarJobs`, document `calendarMoney`).
-
-## Completed jobs on the Work Calendar (v1.11.0)
-SA's **Completed Report** (emailed about 9 PM, Gmail label `NEED TO SEE/Completed Jobs`) is read by `WS-Calendar.gs` every 15 minutes.
-Each visit is saved on a new **Completed** tab of the master sheet, matched to the calendar job (date + client + address) and shown as **Completed** with the real start/end, time clocked and a per-job efficiency chip.
-Stages on every SA job: **Pending dispatch** (future), **Dispatched**, **Completed**, **Not completed** (a past day we hold a report for, job not on it), plus the existing Overdue / Moved tags.
-Days before the first report show **Dispatched**, not Completed: run the Completed Report in SA for those dates and email it to the same label to backfill.
-SA lists a 2-man job on two rows; they are merged into one visit. The calendar keeps 31 days (was 7).
-**Setup:** paste the new `WS-Calendar.gs` over the old one in the push-relay project, run `testCalendar` once, approve the permissions. Needs the Drive API (v3) service (the Lineup script already uses it).
-
-## Yesterday's efficiency on Home (`efficiency.js`)
-Efficiency = budgeted hours / the whole working day: 1 hour before the first job's clock-in to 1 hour after the last job's clock-out, so the driving between jobs counts (`WS-Calendar.gs` sets the 1 hour as `CMP_PAD_HOURS`).
-Home shows the newest finished day's percentage, green at or above `GOAL` (80, a starting point), red below. The first time someone opens Home on a new day, a pop-up goes with it: confetti and clapping hands for a win, encouragement and suggestions for a miss. After that, the percentage only. It starts over the next day.
-The calendar's per-job "pace" chip is separate: budgeted hours / clocked time for that one stop.
-Preview: `home.html?effdemo=win` or `?effdemo=miss`. Data: Firestore `config/efficiency`.
-
-## WS Lawn Wiz chat (Home)
-The search bar is gone. A round Lawn Wiz button at the bottom right opens the same chat sheet as before (same Apps Script answer service, same sign-in check).
-
-## Payroll hours (`WS-Payroll.gs`, relay file #5)
-- SA's Completed Report now has an "Assigned Resources" line (a group line like "William, Willie" above the jobs it covers). `WS-Calendar.gs` reads it (new `Resources` column on the Completed tab) and `payAdd_` adds one row per person per day with completed jobs to the **Payroll** tab (Date, Name, 8 hours). The script only adds rows from reports it has not read; edit or delete rows freely, and add Dec 7-10 by hand (no crew on those reports).
-- Pay periods: two weeks Mon-Sun from Dec 7, 2026 (Dec 7-20, Dec 21 - Jan 3, ...). `payTick` runs daily at 5 AM and, the Monday after a period ends, makes the PDF (Drive folder "WS Payroll Records"), logs it on the **Payroll Periods** tab, and opens a Support Ticket (Schedule / Payroll, assigned to Sandra) through Firestore plus a ticket-feed note, which is what triggers the usual alert.
-- Setup: add the file, run `setupPayroll` once. `payPreview` shows the current period's PDF; `payRunFor('2026-12-07')` redoes a finished period.
-
-## Crew page (v1.21.0, admin-only while testing)
-Menu > **Crew** (`tools/crew.html`). Shows today's jobs from the Work Calendar (`config/calendar`, i.e. the SA emailed reports) plus jobs added in the app. One shared list for the whole crew.
-Each job card has **Start**, **Finish** and **Skip** (with a reason), plus a notes box. Start/finish times and notes are saved in Firestore `visits/{date}_{job hash}` and stamped with who tapped. Works offline and saves when the signal returns.
-**Set up:** publish the updated `firestore.rules` (new `visits` collection). The tool is `adminOnly: true` in `config.js`; set it to `false` to show it to the crew once tested.
-**Next:** SA's Job Completed event marks the matching visit done; the office dispatch board assigns crew and order; efficiency reads these times instead of SA's Completed Report.
-
-## Day Close (v1.22.0, admin-only while testing)
-Menu > **Day Close** (`tools/dayclose.html`). The office view of what the crew recorded on the Crew page, for any past day (‹ ›). Sections: Done in the field (complete these in SA), Skipped (do not complete, with reason), Started-not-finished, and Nothing recorded (scheduled but the crew never tapped Start or Skip). Each done job has an **In SA** checkbox (saved on the visit as `saDone`) so Sandra can tick them off as she completes them. **Copy checklist for Sandra** puts a ready text list on the clipboard for the day-close ticket. No new Firestore rules needed (uses `visits`).
-
-## Dispatch board (v1.23.0, admin-only while testing)
-Menu > **Dispatch** (`tools/dispatch.html`). Pick a day (‹ › works for future days too). Each job from the Work Calendar gets crew chips (tap a person to assign or remove) and ↑ ↓ to set the stop order. "Assign everyone not yet assigned to" does a whole day in two taps. Saved in Firestore `dispatch/{date}_{job hash}` (same job id as Crew and Day Close): `crew` (names), `crewIds` (user ids), `order`.
-The **Crew** page now sorts by dispatch order, shows "Crew: names" on each job, and has **My jobs / All jobs** buttons (defaults to My jobs when you have been assigned something).
-**Set up:** publish the updated `firestore.rules` (new `dispatch` collection: everyone signed in reads, admin and office write).
-**Still to do:** payroll should read the crew from `dispatch` instead of SA's Assigned Resources; a "not assigned to anyone today" check for the PIN time clock.
-
-## Jobs completed in SA (v1.24.0)
-SA's **Job Completed** events (logged by the WS SA receiver into the "WS-SA Events Log" sheet) are copied into Firestore `saDone/{SA JobID}` every 5 minutes by `WS-SAEvents.gs` (add it as a file in the **WS Push Relay** Apps Script project, run `setupSAEvents` once; `saResync()` redoes everything). **Day Close** matches each event to a job by client + address + service (each event used once): matched jobs show "Completed in SA" and drop off Sandra's list, a job that SA says is done but the crew skipped or never recorded gets a red **Check this one** line (and a CHECK block in the copied checklist), and SA completions with no matching job are listed at the bottom.
-**Set up:** publish the updated `firestore.rules` (new `saDone` block, read-only for staff).
-
-## Crew Clock (v1.25.0, admin-only while testing)
-Menu > **Crew Clock** (`tools/pinclock.html`). Our own PIN clock, running alongside the SA wall clock (which stays for payroll until this is proven). First use: create a 4-digit PIN (stored only as a salted PBKDF2 hash in `pins/{uid}`, readable by that person alone; 5 wrong tries lock the keypad for 5 minutes on that phone; the admin can **Reset PIN** for someone). Clock in / out asks for the PIN and saves a punch in `punches` with the tap time (works offline).
-**Gate:** at clock-in the app checks today's Dispatch. Assigned = normal punch. Not assigned = the punch is still recorded but flagged "Needs approval" and shows to admin/office to **Approve** or **Void**. If no dispatch is set for the day, or it can't be checked offline, nothing is blocked (no dispatch = unflagged; offline = flagged for approval).
-**Set up:** publish the updated `firestore.rules` (`pins`, `punches`).
-**Later:** Day Close shows hours per person from punches; payroll reads punches + dispatch crew; flip `adminOnly` to false when ready.
+## Time Clock (our own, v1.61.0)
+Menu > **Time Clock** (`tools/pinclock.html`, tool id `pinclock`; the old `#tool/time-clock` link still opens it). Tapping the big time on Home opens the same page in a pop-up. It replaced the Service Autopilot wall clock, so punches no longer reach SA timesheets.
+First use: create a 4-digit PIN (stored only as a salted PBKDF2 hash in `pins/{uid}`, readable by that person alone; 5 wrong tries lock the keypad for 5 minutes on that phone; the admin can **Reset PIN**). Clock in / out asks for the PIN and saves a punch in `punches` with the tap time (works offline).
+**Safety tip:** tapping **Clock in** first asks for today's safety tip ("Whoa there..."). The keypad appears only after **I have read and acknowledged**. Clocking out never asks. Reading the tip early (shield on Home, menu > Safety Tip) skips the stop that day. No tip on Sundays, Thanksgiving, Christmas.
+**Gate:** at clock-in the app checks today's Dispatch. Assigned = normal punch. Not assigned = recorded but flagged "Needs approval" for admin/office to **Approve** or **Void**. No dispatch set for the day = unflagged; offline = flagged.
+**Payroll:** `WS-PayrollClock.gs` pays clocked hours (nearest quarter hour) from these punches; no punch or a punch left open falls back to the usual 8 hours.
+**Reminders:** Profile > Time clock (admin): on/off, two times, who. `WS-TimeClock.gs` (relay; run `setupTimeClock` once) sends them only on days with dispatched jobs, skips people who already punched in, and the clock-out reminder goes only to people on the clock. Tapping one opens Time Clock. Settings live in Firestore `config/timeclock`; an old `url` field there is no longer used.
+**Set up:** publish `firestore.rules` (`pins`, `punches`, `acks`).
 
 ## Payroll from dispatch + Crew Clock (v1.26.0; relay file `WS-PayrollClock.gs`)
 Add `WS-PayrollClock.gs` to the **WS Push Relay** Apps Script project (no setup to run) and apply the two-line change to `payAdd_` in `WS-Payroll.gs` (both are in this repo). For each new Completed Report, the Payroll tab now uses the app when it has data for that day: **crew** = the Dispatch board's crew (plus anyone with an approved or unflagged punch), instead of SA's default "Assigned Resources"; **hours** = clocked in/out time rounded to the nearest quarter hour, or the usual 8 if there are no punches or one is left open (Source says "clock incomplete"). Voided punches and flagged punches that were never approved are ignored. A day with no dispatch in the app behaves exactly as before. Source column values: `Report <date>`, `Dispatch`, `Dispatch + Clock`, `Report <date> + Clock`, `... (clock incomplete)`. Names come from Staff Hub profile names, so they must match how people appear on payroll.

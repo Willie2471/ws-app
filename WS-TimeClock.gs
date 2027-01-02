@@ -3,16 +3,15 @@
  * Sends the clock-in and clock-out push reminders. Tapping a reminder opens the Time Clock page in the staff app.
  *
  * Everything is set in the app: Profile > Time clock (admin). Settings live in Firestore config/timeclock:
- *   url (wall clock link), remind (on/off), inTime, outTime ("HH:mm", Eastern), uids (who gets reminded).
+ *   remind (on/off), inTime, outTime ("HH:mm", Eastern), uids (who gets reminded).
  * Reminders go out only on days that have DISPATCHED jobs (jobs on the Daily Dispatch report, which arrives about
- * 3 AM, plus completed jobs). Jobs that are only Pending Dispatch do not count. SA cannot be read, so a reminder
- * is sent even if the person already punched.
+ * 3 AM, plus completed jobs). Jobs that are only Pending Dispatch do not count.
  *
  * SETUP: pick  setupTimeClock  and Run once. Then  testClockReminder  sends a sample to the admin's phone.
  * Uses the relay's own FS, api_, doc_, users_ and send_ helpers. No new permissions.
  */
 var CLK_TZ = 'America/New_York';
-var CLK_PAGE = './?clock=1#tool/time-clock';   // a tapped reminder opens the app's Time Clock page
+var CLK_PAGE = './?clock=1#tool/pinclock';   // a tapped reminder opens the app's Time Clock page
 var CLK_WINDOW_MIN = 30;   // if a run is missed, still send up to this many minutes late, never later
 
 function setupTimeClock() {
@@ -24,7 +23,6 @@ function setupTimeClock() {
 }
 function testClockReminder() {
   var c = clkConfig_();
-  if (!c || !clkUrlOk_(c.url)) { Logger.log('Save the wall clock link in the app first (Profile > Time clock).'); return; }
   var users = users_(), n = 0;
   Object.keys(users).forEach(function (id) {
     if (users[id].role === 'admin') n += send_(users[id], { title: '⏰ Time to clock in (test)', body: 'Tap to open the time clock', tag: 'clock-test', url: CLK_PAGE }, id);
@@ -36,7 +34,7 @@ function clockTick() {
   var now = new Date(), day = clkDay_(now);
   var mins = +Utilities.formatDate(now, CLK_TZ, 'H') * 60 + +Utilities.formatDate(now, CLK_TZ, 'm');
   var c = clkConfig_();
-  if (!c || c.remind === false || !clkUrlOk_(c.url)) return;
+  if (!c || c.remind === false) return;
   var props = PropertiesService.getScriptProperties();
   [['IN', c.inTime, '⏰ Time to clock in'], ['OUT', c.outTime, '⏰ Don\'t forget to clock out']].forEach(function (s) {
     var m = String(s[1] || '').match(/^(\d{1,2}):(\d{2})$/);
@@ -58,7 +56,6 @@ function clockTick() {
 }
 
 function clkDay_(d) { return Utilities.formatDate(d, CLK_TZ, 'yyyy-MM-dd'); }
-function clkUrlOk_(u) { return String(u || '').indexOf('https://my.serviceautopilot.com/') === 0; }
 function clkConfig_() {
   var r = api_(FS + '/config/timeclock');
   if (r.code === 404) return null;

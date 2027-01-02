@@ -79,6 +79,7 @@ const hm = m => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60) + " min";
 let db = null, me = null, myName = "Staff", role = "staff", pinDoc = undefined, punches = [], dispatchDocs = null, users = [];
 // ui: { mode: "idle" | "enter" | "set1" | "set2", action: "in"|"out", buf: "", first: "", msg: {t,k} }
 let ui = { mode: "idle", buf: "" };
+let tipWait = null;   // the keypad step waiting on the safety tip
 const isOffice = () => role === "admin" || role === "office";
 
 /* ---------- PIN storage: only a salted hash, in pins/{your uid}. Nobody else can read it. ---------- */
@@ -194,7 +195,15 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   try {
     if (d.k !== undefined) return onKey(d.k);
-    if (d.a === "in" || d.a === "out") { ui = { mode: "enter", action: d.a, buf: "" }; render(); }
+    if (d.a === "out") { ui = { mode: "enter", action: "out", buf: "" }; render(); }
+    else if (d.a === "in") {
+      // Today's safety tip comes first: the app asks for it, then we show the keypad. Nobody can punch in before acknowledging it.
+      const start = () => { ui = { mode: "enter", action: "in", buf: "" }; render(); };
+      const go = () => { if (tipWait === go) { tipWait = null; start(); } };
+      tipWait = go;
+      let ask = null; try { ask = window.top.wsClockTip; } catch {}
+      if (ask) ask(go); else start();
+    }
     else if (d.a === "setpin") {
       if (pinDoc && !confirm("To change your PIN you need your current PIN first. Continue?")) return;
       ui = pinDoc ? { mode: "enter", action: "change", buf: "" } : { mode: "set1", buf: "" }; render();
@@ -212,6 +221,8 @@ function go() {
   if (role === "admin") onSnapshot(collection(db, "users"), s => { users = s.docs.map(d => ({ id: d.id, name: d.data().name || (d.data().email || "Staff").split("@")[0] })).sort((a, b) => a.name.localeCompare(b.name)); render(); }, () => {});
 }
 
+// Leaving before acknowledging the tip (Back, Close) takes the tip screen away with us.
+window.addEventListener("pagehide", () => { const w = tipWait; tipWait = null; try { window.top.wsClockTipCancel(w); } catch {} });
 render();
 try {
   const app = initializeApp(window.FIREBASE_CONFIG), auth = getAuth(app);
