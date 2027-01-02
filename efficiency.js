@@ -2,8 +2,8 @@
  *
  * Sources: the crew app (visits + dispatch budgets) and Firestore config/efficiency, written by WS-Calendar.gs from Service Autopilot's
  * Completed Report (emailed ~9 PM). See mergeDays for which one each day uses; practice "Mock" visits never count.
- * Efficiency = budgeted hours / the whole working day: 1 hour before the first clock-in to 1 hour after the last clock-out,
- * so the driving between jobs counts. (The calendar's per-job chip is a separate, per-stop pace.)
+ * Efficiency = budgeted hours / the whole working day: first clock-in to last clock-out (real punches, Firestore config/punchDays from
+ * the relay), or, for a day without a complete set of punches, 1 hour before the first job starts to 1 hour after the last one ends. (The calendar's per-job chip is a separate, per-stop pace.)
  * Home shows the percentage for the most recent day before today that has completed jobs, in green when the goal was hit
  * and red when it was not. The first time a person opens Home on a new day, a one-time pop-up goes with it: a team
  * celebration (confetti and clapping hands) when the goal was hit, or encouragement and suggestions when it was not.
@@ -55,7 +55,7 @@ const TIPS = [
 
 export function pitch(d, goal = GOAL, seed = 0) {
   const s = stats(d), hit = s.pct >= goal, gap = goal - s.pct, lines = [];
-  const dayLine = s.budget + ' h of budgeted work in a ' + s.day + ' h day (' + s.onSite + ' h on site; the rest is driving and the hour at each end).';
+  const dayLine = s.budget + ' h of budgeted work in a ' + s.day + ' h day (' + s.onSite + ' h on site; the rest is driving, breaks and setup).';
   if (hit) {
     lines.push(dayLine);
     if (s.onPace * 2 >= s.total) lines.push(s.onPace + ' of ' + s.total + ' stops came in at or under budget.');
@@ -82,7 +82,7 @@ export function pitch(d, goal = GOAL, seed = 0) {
 export const isPractice = client => /^Mock, /.test(String(client || '')) || String(client || '') === 'Arreola, Willie';
 const r2 = n => Math.round(n * 100) / 100;
 const hhmmET = iso => new Date(iso).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
-export function mergeDays(saDays, vis, dsp, today) {
+export function mergeDays(saDays, vis, dsp, punchDays, today) {
   const by = {};
   Object.keys(vis || {}).forEach(id => {
     const v = vis[id]; if (!v.startAt || !v.endAt || v.status === 'skipped' || v.date >= today || isPractice(v.client)) return;
@@ -99,7 +99,15 @@ export function mergeDays(saDays, vis, dsp, today) {
   const app = Object.keys(by).map(k => { const d = by[k], span = h(d.last) - h(d.first); d.budget = r2(d.budget); d.clocked = r2(d.clocked); d.shift = r2((span > 0 ? span : d.clocked) + 2); return d; });
   const chosen = app.filter(d => { const x = sa.find(y => y.date === d.date); return !x || d.jobs >= x.jobs; });
   const usedApp = {}; chosen.forEach(d => { usedApp[d.date] = 1; });
-  return sa.filter(d => !usedApp[d.date]).concat(chosen).sort((x, y) => x.date < y.date ? -1 : 1);
+  const days = sa.filter(d => !usedApp[d.date]).concat(chosen).sort((x, y) => x.date < y.date ? -1 : 1);
+  // The working day comes from the real clock punches (relay: config/punchDays) when that day has a complete set.
+  // Without them the day is job times plus 1 hour at each end.
+  days.forEach(d => {
+    const p = punchDays && punchDays[d.date]; if (!p || !p.first || !p.last) return;
+    const span = h(p.last) - h(p.first);
+    if (span >= 0.5 && span >= (d.clocked || 0) / Math.max(1, ...(d.v || []).map(x => x[3] || 1))) { d.shift = r2(span); d.shiftSrc = 'clock'; d.cin = p.first; d.cout = p.last; }
+  });
+  return days;
 }
 
 /* ---------- Home page UI (browser only) ---------- */
@@ -195,11 +203,12 @@ function summary(d, goal, titleText) {
   const kv = document.createElement('div'); kv.className = 'eff-kv';
   const row = (k, v) => { const a = document.createElement('span'), b = document.createElement('b'); a.textContent = k; b.textContent = v; kv.appendChild(a); kv.appendChild(b); };
   row('Budgeted work', s.budget + ' h'); row('Working day', s.day + ' h'); row('On site', s.onSite + ' h');
+  if (d.shiftSrc === 'clock') row('Clock-in / clock-out', t12(d.cin) + ' / ' + t12(d.cout));
   if (d.first && d.last) row('First start / last finish', t12(d.first) + ' / ' + t12(d.last));
   if (d.src) row('Numbers from', d.src === 'app' ? 'Crew app (Start / Finish)' : 'Service Autopilot report');
   row('Jobs completed', String(s.jobs)); row('Stops at or under budget', s.onPace + ' of ' + s.total);
   card.appendChild(kv);
-  add('p', 'Efficiency = budgeted hours \u00F7 working day. The day runs from 1 hour before the first job starts to 1 hour after the last job finishes, so driving counts.', 'dt');
+  add('p', d.shiftSrc === 'clock' ? 'Efficiency = budgeted hours \u00F7 working day. The day runs from the first clock-in to the last clock-out, so driving and breaks count.' : 'Efficiency = budgeted hours \u00F7 working day. No complete clock punches were found for this day, so the day runs from 1 hour before the first job starts to 1 hour after the last job finishes.', 'dt');
   const stops = (d.v || []).map(v => ({ c: v[0], b: Math.round(v[1] * 60), u: Math.round(v[2] * 60), r: v[2] > 0 ? v[1] / v[2] : 0 })).filter(v => v.u > 0).sort((a, b) => a.r - b.r);
   if (stops.length) {
     add('h3', 'Stops, slowest first');
@@ -267,15 +276,15 @@ async function start() {
   const A = await import(V + 'firebase-app.js'), AU = await import(V + 'firebase-auth.js'), F = await import(V + 'firebase-firestore.js');
   const app = A.getApps && A.getApps().length ? A.getApp() : A.initializeApp(cfg);
   const auth = AU.getAuth(app), db = F.getFirestore(app);
-  let unsubs = [], saDays = [], vis = {}, dsp = {}, got = { c: 0, v: 0, d: 0 };
+  let unsubs = [], saDays = [], vis = {}, dsp = {}, punchDays = {}, got = { c: 0, v: 0, d: 0, p: 0 };
   // The app's own start/stop stamps and budget hours are the record. Days that have them replace SA's numbers; older days keep SA's.
   const merge = () => {
-    if (!(got.c && got.v && got.d)) return;      // wait for all three sources so the day cannot change under the pop-up
-    paint.days = mergeDays(saDays, vis, dsp, todayET());
+    if (!(got.c && got.v && got.d && got.p)) return;      // wait for all three sources so the day cannot change under the pop-up
+    paint.days = mergeDays(saDays, vis, dsp, punchDays, todayET());
     paint(); maybeShow(false);
   };
   AU.onAuthStateChanged(auth, u => {
-    unsubs.forEach(f => f()); unsubs = []; got = { c: 0, v: 0, d: 0 };
+    unsubs.forEach(f => f()); unsubs = []; got = { c: 0, v: 0, d: 0, p: 0 };
     if (!u) { uid = ''; return; }
     uid = u.uid;
     const from = new Date(Date.now() - 20 * 864e5).toLocaleDateString('en-CA', { timeZone: TZ });
@@ -283,6 +292,10 @@ async function start() {
       try { const j = s.exists() ? JSON.parse(s.data().json || '[]') : []; saDays = Array.isArray(j) ? j : []; } catch (e) { saDays = []; }
       got.c = 1; merge();
     }, () => {}));
+    unsubs.push(F.onSnapshot(F.doc(db, 'config', 'punchDays'), s => {
+      try { const j = s.exists() ? JSON.parse(s.data().json || '{}') : {}; punchDays = j && typeof j === 'object' && !Array.isArray(j) ? j : {}; } catch (e) { punchDays = {}; }
+      got.p = 1; merge();
+    }, () => { punchDays = {}; got.p = 1; merge(); }));
     unsubs.push(F.onSnapshot(F.query(F.collection(db, 'visits'), F.where('date', '>=', from)), s => { vis = {}; s.docs.forEach(d => { vis[d.id] = d.data(); }); got.v = 1; merge(); }, () => {}));
     unsubs.push(F.onSnapshot(F.query(F.collection(db, 'dispatch'), F.where('date', '>=', from)), s => { dsp = {}; s.docs.forEach(d => { dsp[d.id] = d.data(); }); got.d = 1; merge(); }, () => {}));
   });

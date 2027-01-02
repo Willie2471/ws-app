@@ -4,6 +4,7 @@
  *   Firestore config/calendar       -> job list for the Work Calendar (no prices)
  *   Firestore config/calendarMoney  -> prices, office roles only (rules enforce it)
  *   Firestore config/efficiency     -> daily budget vs. full-day hours from the Completed Report (Home's efficiency card)
+ *   Firestore config/punchDays      -> per day, the first clock-in and last clock-out of that day's crew (the working day for efficiency)
  * Uses the relay's own FS and api_ helpers, the same way lineupTick does.
  *
  * COMPLETED JOBS: SA's "Completed Report" (emailed ~9 PM, label NEED TO SEE/Completed Jobs) is read on every run.
@@ -34,6 +35,7 @@ function calTick(force) {
     if (!sh || sh.getLastRow() < 2) return 'Master sheet has no jobs yet.';
     var props = PropertiesService.getScriptProperties(), cmpNote = '';
     try { cmpNote = cmpIngest_(ss, props); } catch (e) { cmpNote = 'Completed Report not read: ' + e; Logger.log(cmpNote); }   // never blocks the calendar
+    try { cmpPublishPunchDays_(props); } catch (e) { Logger.log('Punch days not published: ' + e); }   // nor does this
     var v = sh.getDataRange().getValues(), H = {};
     v[0].forEach(function (n, i) { H[String(n).trim()] = i; });
     function g(r, n) { var x = r[H[n]]; return x === undefined || x === null ? '' : x; }
@@ -287,4 +289,64 @@ function cmpEfficiency_(visits) {
     d.budget = cmpR_(d.budget); d.clocked = cmpR_(d.clocked); d.shift = cmpR_(span + 2 * CMP_PAD_HOURS);
     return d;
   });
+}
+
+
+/* ===================== Working day from real clock punches =====================
+ * Staff cannot read each other's punches (Firestore rules), so the relay summarizes them for Home's efficiency card.
+ * For each of the last 14 days: the crew is whoever Dispatch put on that day's jobs (all punchers if Dispatch has no crew).
+ * Voided punches and flagged punches nobody approved are ignored. The day is usable only when every crew member who punched
+ * ended on a clock-out; a punch left open means no clock day (Home then falls back to job times plus 1 h at each end).
+ * Writes config/punchDays {json: {"2027-01-02": {first:"07:31", last:"16:58", n:2}}} only when it changed. */
+function cmpFsv_(f) {
+  if (!f) return null;
+  if ('stringValue' in f) return f.stringValue;
+  if ('booleanValue' in f) return f.booleanValue;
+  if ('integerValue' in f) return Number(f.integerValue);
+  if ('arrayValue' in f) return (f.arrayValue.values || []).map(cmpFsv_);
+  return null;
+}
+function cmpQueryFrom_(coll, from) {
+  var q = api_(FS + ':runQuery', { method: 'post', payload: { structuredQuery: {
+    from: [{ collectionId: coll }],
+    where: { fieldFilter: { field: { fieldPath: 'date' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: from } } } } } });
+  if (q.code !== 200) throw new Error(coll + ' read ' + q.code + ' ' + String(q.body).slice(0, 200));
+  return JSON.parse(q.body).filter(function (x) { return x.document; }).map(function (x) { return x.document.fields || {}; });
+}
+function cmpPunchDays_(punches, dispatch, tz) {
+  var crew = {}, by = {}, out = {};
+  dispatch.forEach(function (f) {
+    var d = cmpFsv_(f.date); (cmpFsv_(f.crewIds) || []).forEach(function (u) { (crew[d] = crew[d] || {})[u] = 1; });
+  });
+  punches.forEach(function (f) {
+    if (cmpFsv_(f.voided) || (cmpFsv_(f.flag) && !cmpFsv_(f.approved))) return;
+    var d = cmpFsv_(f.date), u = cmpFsv_(f.uid), t = cmpFsv_(f.type), at = cmpFsv_(f.at);
+    if (!d || !u || !at || (t !== 'in' && t !== 'out')) return;
+    if (crew[d] && !crew[d][u]) return;
+    ((by[d] = by[d] || {})[u] = by[d][u] || []).push({ t: t, at: at });
+  });
+  Object.keys(by).forEach(function (d) {
+    var first = '', last = '', n = 0, ok = true;
+    Object.keys(by[d]).forEach(function (u) {
+      var list = by[d][u].sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }), open = null, pairs = 0;
+      list.forEach(function (p) {
+        if (p.t === 'in') { if (open === null) open = p.at; if (!first || p.at < first) first = p.at; }
+        else if (open !== null) { if (p.at > last) last = p.at; open = null; pairs++; }
+      });
+      if (open !== null) ok = false;
+      if (pairs) n++;
+    });
+    if (ok && n && first && last && last > first) out[d] = {
+      first: Utilities.formatDate(new Date(first), tz, 'HH:mm'), last: Utilities.formatDate(new Date(last), tz, 'HH:mm'), n: n };
+  });
+  return out;
+}
+function cmpPublishPunchDays_(props) {
+  var from = Utilities.formatDate(new Date(Date.now() - 14 * 864e5), CAL_TZ, 'yyyy-MM-dd');
+  var json = JSON.stringify(cmpPunchDays_(cmpQueryFrom_('punches', from), cmpQueryFrom_('dispatch', from), CAL_TZ));
+  if (props.getProperty('CAL_PSIG') === json) return;
+  var r = api_(FS + '/config/punchDays', { method: 'patch', payload: { fields: {
+    syncedAt: { stringValue: new Date().toISOString() }, json: { stringValue: json } } } });
+  if (r.code !== 200) throw new Error('punchDays write ' + r.code + ' ' + String(r.body).slice(0, 200));
+  props.setProperty('CAL_PSIG', json);
 }

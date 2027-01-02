@@ -112,8 +112,9 @@ First use: create a 4-digit PIN (stored only as a salted PBKDF2 hash in `pins/{u
 **Set up:** publish `firestore.rules` (`pins`, `punches`, `acks`).
 
 ## Home efficiency (pill and daily pop-up)
-`efficiency.js` on Home. Day efficiency = budgeted hours / working day (1 h before the first job starts to 1 h after the last one finishes). Goal 80%.
+`efficiency.js` on Home. Day efficiency = budgeted hours / working day. The working day is the first clock-in to the last clock-out of that day's crew (real Time Clock punches). A day without a complete set of punches (someone never clocked out, or none) uses 1 h before the first job starts to 1 h after the last one finishes. Goal 80%.
 **Sources (mapped in `mergeDays`):** the crew app (`visits` Start/Finish, `dispatch.budgetHrs`) and SA's Completed Report (`config/efficiency`, written by `WS-Calendar.gs`). A day uses the crew app when it has at least as many finished jobs as SA's report; if SA lists more, SA's fuller day is used so a partly recorded day is never scored alone. Test customers ("Mock, ..." and "Arreola, Willie") never count. The summary sheet says which source a day came from.
+**Clock punches:** staff cannot read each other's punches, so `WS-Calendar.gs` (relay) summarizes them every 15 minutes into `config/punchDays` (crew = whoever Dispatch assigned that day; voided and unapproved-flagged punches ignored). Home reads that doc.
 Preview: `home.html?effdemo=win` or `?effdemo=miss`. Only Home reads this data.
 
 ## Payroll from dispatch + Crew Clock (v1.26.0; relay file `WS-PayrollClock.gs`)
